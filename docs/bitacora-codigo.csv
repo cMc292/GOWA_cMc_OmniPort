@@ -11,8 +11,8 @@ P-009,2026-11-19,UI,Bloquear PLAY sin juego detectado,port/launcher.cpp,Prueba d
 P-010,2026-11-19,Empaquetado,Crear estructura vacía vfs y gamedata,scripts/make_portable.py,ZIP generado,implementado,e0a1653
 P-011,2026-11-19,UI,Permitir PLAY si hay rutas y enlaces configurados,port/launcher.cpp,Prueba con enlaces temporales,implementado,0a2b685
 P-012,2026-11-19,Selección,Resolver PS3_GAME o su carpeta padre con game_locate,port/launcher.cpp,Código compilado; falta prueba visual,implementado,2a93c3c
-P-013,2026-11-19,Empaquetado,Fijar ejecutable bueno por hash y validarlo,scripts/make_portable.py; scripts/release-exe.json,Paquete automático con 0703,verificado,9ccfc05
-P-014,2026-11-19,Empaquetado,Hardlink del ejecutable bueno dentro de build,build/GOWA-cMc.known-good.exe,Hash y ZIP,verificado,035dd22
+P-013,2026-11-19,Empaquetado,Fijar ejecutable bueno por hash y validarlo,scripts/make_portable.py; scripts/release-exe.json,Paquete automático con 0703,sustituido,9ccfc05
+P-014,2026-11-19,Empaquetado,Hardlink del ejecutable bueno dentro de build,build/GOWA-cMc.known-good.exe,Hash y ZIP,sustituido,035dd22
 P-015,2026-11-19,UI cMc,"Launcher de 11 páginas, HOME, SISTEMA, MODS, TROFEOS",port/ui_new.inc; port/launcher.cpp,Capturas HOME/SISTEMA,verificado,base
 P-016,2026-11-19,Carga,Pantalla de precarga moderna y música original,port/loading_screen.cpp; port/loading_screen_modern.inc,Uso en ejecución,verificado,base
 P-017,2026-11-19,Shaders,Precompilación de pixel shaders con DXC,ps3recomp/libs/video/rsx_d3d12_backend.c; port/precompile.cpp,"49996 encontrados, 39597 compilados, 0 fallos",verificado,base
@@ -22,6 +22,14 @@ P-020,2026-11-19,Mandos,SDL3 para PS4/PS5 además de XInput,port/input; SDL3.dll
 P-021,2026-11-19,Guardados,Copias de seguridad de partidas,port/saves.cpp,Uso en pruebas,implementado,base
 P-022,2026-11-19,Mods,Carga de mods por carpeta y .zip,port/mods.cpp,Prueba de mods,verificado,base
 P-023,2026-11-19,Pantalla,Ultrawide con HUD/menús a 16:9,ps3recomp/libs/video/rsx_d3d12_backend.c,Implementado; sin monitor ultrawide,pendiente,base
-P-024,2026-11-19,Publicación,README/LEEME generados con versión y hash,scripts/README-portable.template.md; scripts/LEEME-portable.template.txt,Revisión del paquete,verificado,035dd22
+P-024,2026-11-19,Publicación,README/LEEME generados con versión y hash,scripts/README-portable.template.md; scripts/LEEME-portable.template.txt,Revisión del paquete,sustituido,035dd22
 P-025,2026-11-19,QA,Sesión larga de juego,v0.1.6,Confirmado por el usuario: partida larga sin problemas,verificado,a6cff48
-P-026,2026-11-20,QA,Probar la release desde una ruta corta,GOWA_cMc_OmniPort v0.1.12,En el Escritorio carga y funciona; desde work/dist se bloquea,verificado,a4424e7
+P-026,2026-11-20,QA,Probar la release desde una ruta corta,GOWA_cMc_OmniPort v0.1.6,En el Escritorio funciona; desde work/dist se bloquea,verificado,a4424e7
+P-027,2026-11-20,Idiomas,Launcher en 6 idiomas y cambio en caliente al guardar,port/i18n.cpp; locale/*.lang,"6 archivos, mismas claves, cambio en caliente",verificado,b9d353b
+P-028,2026-11-20,Selección,BCUS98232 como disco y búsqueda de Update cercano,port/game_title.h; port/game_find.cpp; port/launcher.cpp,GOWA.elf generado desde Update con RPCS3,verificado,3aef3ca
+P-029,2026-11-20,Publicación,Aviso legal obligatorio y validado por el empaquetador,scripts/AVISO-LEGAL.txt; README; LEEME; make_portable.py,Texto exacto en los 3 documentos,verificado,d03a92f
+P-030,2026-11-20,Empaquetado,"v0.1.6 con ejecutable exacto del build, portable.txt y mods",scripts/make_portable.py; scripts/release-exe.json,"ZIP 6E5A..., exe A6C3..., sin ELF ni caché",verificado,98961bb
+P-031,2026-11-20,Mods,Convertir skip-intro y empaquetar mods en el portable,build/mods/skip-intro; scripts/modpack.py,TPPS6 con 2 entries; kit Python incluido,verificado,807ec12
+P-032,2026-11-20,RecompLauncher,Manifest propio y ficha pública,recomplauncher.json,HTTP 200 en la ficha; manifiesto sin BOM,verificado,b829aab
+P-033,2026-11-20,Documentación,"README con estructura fija, créditos y enlace RecompLauncher",README.md; scripts/README-portable.template.md; CREDITOS.md,Publicado en GitHub main,verificado,281e96f
+P-034,2026-11-20,Publicación,Auditoría final de v0.1.6 para publicar,work/dist/GOWA_cMc_OmniPort v0.1.6.zip,"SHA-256, legal, portable, mods, sin ELF/caché",verificado,b829aab
