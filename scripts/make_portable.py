@@ -88,7 +88,7 @@ def main() -> int:
 
     name = f"GOWA_cMc_OmniPort {version}"
     out = DIST / name
-    zpath = DIST / (name + ".zip")
+    zpath = DIST / f"GOWA_cMc_OmniPort-{version}-Windows-x64.zip"
     if out.exists():
         shutil.rmtree(out)
     if zpath.exists():

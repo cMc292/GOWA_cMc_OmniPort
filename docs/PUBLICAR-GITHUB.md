@@ -27,7 +27,7 @@ Luego:
 
 ```powershell
 gh release create v0.1.6 `
-  "work\dist\GOWA_cMc_OmniPort v0.1.6.zip" `
+  "work\dist\GOWA_cMc_OmniPort-v0.1.6-Windows-x64.zip" `
   --repo cMc292/GOWA_cMc_OmniPort `
   --title "GOWA_cMc_OmniPort v0.1.6" `
   --generate-notes

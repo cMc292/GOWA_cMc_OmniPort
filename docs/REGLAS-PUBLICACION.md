@@ -111,3 +111,13 @@ El agente debe:
 4. terminar la respuesta con un bloque de **copia y pega** para la sección `Publicar releases`.
 
 El bloque debe incluir versión, nombre del ZIP, SHA-256, SHA-256 del exe, tamaño, requisitos de publicación y un enlace o referencia a las notas. No debe incluir instrucciones internas ni rutas como `work\dist`.
+
+## 9. Nombre del asset para RecompLauncher
+
+El ZIP que se sube a GitHub debe llevar el sistema y la arquitectura en el nombre:
+
+```text
+GOWA_cMc_OmniPort-<versión>-Windows-x64.zip
+```
+
+Un nombre como `GOWA_cMc_OmniPort.v0.1.6.zip` no permite a RecompLauncher identificar la compilación de Windows x64. El manifiesto `recomplauncher.json` debe seguir en la raíz del ZIP.

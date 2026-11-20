@@ -6,7 +6,7 @@
 **Repositorio:** <https://github.com/cMc292/GOWA_cMc_OmniPort>
 **Rama:** `master`
 **Release actual:** `v0.1.6`
-**Paquete:** `work\dist\GOWA_cMc_OmniPort v0.1.6.zip`
+**Paquete:** `work\dist\GOWA_cMc_OmniPort-v0.1.6-Windows-x64.zip`
 
 Esta sesión es únicamente para publicar releases. No se usa para programar,
 recompilar ni modificar el full.
@@ -44,7 +44,7 @@ confirmación del usuario.
 ## 2. Estado del paquete
 
 ```text
-work\dist\GOWA_cMc_OmniPort v0.1.6.zip
+work\dist\GOWA_cMc_OmniPort-v0.1.6-Windows-x64.zip
 ```
 
 ```text
@@ -168,7 +168,7 @@ git -C "work\0.2.0-full" push -u origin master
 git -C "work\0.2.0-full" tag v0.1.6
 git -C "work\0.2.0-full" push origin v0.1.6
 gh release create v0.1.6 `
-  "work\dist\GOWA_cMc_OmniPort v0.1.6.zip" `
+  "work\dist\GOWA_cMc_OmniPort-v0.1.6-Windows-x64.zip" `
   --repo cMc292/GOWA_cMc_OmniPort `
   --title "GOWA_cMc_OmniPort v0.1.6" `
   --generate-notes
@@ -198,9 +198,9 @@ Crear `SHA256SUMS.txt`:
 
 ```powershell
 Get-FileHash `
-  "work\dist\GOWA_cMc_OmniPort v0.1.6.zip" `
+  "work\dist\GOWA_cMc_OmniPort-v0.1.6-Windows-x64.zip" `
   -Algorithm SHA256 |
-  ForEach-Object { "$($_.Hash)  GOWA_cMc_OmniPort v0.1.6.zip" } |
+  ForEach-Object { "$($_.Hash)  GOWA_cMc_OmniPort-v0.1.6-Windows-x64.zip" } |
   Set-Content -LiteralPath "work\dist\SHA256SUMS.txt" -Encoding ASCII
 ```
 
