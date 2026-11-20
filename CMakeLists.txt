@@ -278,6 +278,7 @@ add_executable(${PROJECT_NAME}
     port/i18n.cpp
     port/update_check.cpp
     port/update_feed.cpp
+        port/release_check.cpp
     port/report.cpp
     port/game_find.cpp
     port/game_prepare.cpp

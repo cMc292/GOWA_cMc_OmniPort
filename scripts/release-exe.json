@@ -1,5 +1,5 @@
-﻿{
-    "sha256":  "A6C3C22E9C7433846773B20C56F0EA47D52BA3DE85556BAE72FD4A48BEF43601",
-    "source":  "build/GOWA-cMc.exe",
-    "note":  "Exact full executable; console auto-hides when GOWA.elf is ready"
+{
+  "sha256": "A4F7C3D8F7BDCBCBA7830814C2B759B48D92288699DCD0DF3CA39E2FEFA08AD7",
+  "source": "build/GOWA-cMc.exe",
+  "note": "Build actual con aviso de releases de GOWA_cMc_OmniPort"
 }

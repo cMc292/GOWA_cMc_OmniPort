@@ -33,6 +33,8 @@ struct UpdateRelease {
 /* GitHub's list of releases, as JSON: the newest that is not a draft, is newer than `current` and has its page under
  * UPDATE_PAGE_PREFIX, into *out. 1 found, 0 none newer, -1 not a list of releases (or `current` not a version). */
 int update_pick(const char* json, size_t len, const char* current, UpdateRelease* out);
+int update_pick_for(const char* json, size_t len, const char* current, const char* page_prefix,
+                    UpdateRelease* out);
 
 /* What the launcher shows. */
 struct UpdateState {

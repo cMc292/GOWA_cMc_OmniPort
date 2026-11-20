@@ -26,6 +26,7 @@ publicación siguiente a `v0.1.5` y cumple las dos reglas nuevas:
   mods\skip-intro\archive\INTRO\BOOT_BCES01741.TXT
   mods\skip-intro\archive\INTRO\BOOT_BCUS98232.TXT
   ```
+- **Aviso de nuevas releases:** el launcher consulta cMc292/GOWA_cMc_OmniPort cada 6 horas y muestra la nueva versión con enlace de descarga.
 - **RecompLauncher:** incluye `recomplauncher.json` y está disponible en RecompLauncher: <https://recomplauncher.com/game/gowa-cmc-omniport>.
 - **No incluye `GOWA.elf`**: se genera en la primera ejecución.
 - **No incluye el caché de shaders**: se genera en la primera ejecución.

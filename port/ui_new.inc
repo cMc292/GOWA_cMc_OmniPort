@@ -495,8 +495,15 @@ static void new_nav(void)
         hit(R(x, y, w, NC_NAV_H), H_NEW_NAV + i);
         x += w;
     }
-    text(W("v" AR_VERSION), s_tf_small, R(WIN_W - 40, y - 22, 200, 20), NC_DESC, 1.0f,
+    text(W("v" GOWA_RELEASE_VERSION), s_tf_small, R(WIN_W - 40, y - 22, 200, 20), NC_DESC, 1.0f,
          DWRITE_TEXT_ALIGNMENT_TRAILING);
+    if (update_shown()) {
+        wchar_t b[80];
+        swprintf(b, 80, L"%ls available \x203A", W(update_ver()));
+        const D2D1_RECT_F r = R(WIN_W - 300, 48, 280, 18);
+        text(b, s_tf_small, r, NC_GOLD, 1.0f, DWRITE_TEXT_ALIGNMENT_TRAILING);
+        hit(r, H_UPDATE_OPEN);
+    }
 }
 
 /* The line that summarises the display settings. */
@@ -1335,7 +1342,7 @@ static void new_advanced(float x, float w)
     float y = top - s_new_scroll[7];
 
     new_h3(i18n_tr(L"adv.version", L"VERSIÓN"), x, &y, w);
-    new_kv(L"Port", W("v" AR_VERSION), x, &y, w);
+    new_kv(L"Port", W("v" GOWA_RELEASE_VERSION), x, &y, w);
     new_kv(i18n_tr(L"adv.game", L"Juego"), L"BCUS98232 \x00B7 1.12", x, &y, w);
     y += 10.0f;
 
@@ -1697,7 +1704,7 @@ static void draw_new_shell(void)
 
     {
         const float y = 24.0f;
-        const wchar_t* ver = W("v" AR_VERSION);
+        const wchar_t* ver = W("v" GOWA_RELEASE_VERSION);
         const wchar_t* lang = i18n_tr(L"lang.name", L"ESPAÑOL");
         const float wl = snap(text_w(lang, s_tf_small) + 26.0f);
         const float wv = snap(text_w(ver, s_tf_small) + 26.0f);

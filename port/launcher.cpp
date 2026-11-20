@@ -41,6 +41,7 @@
 #include "report.h"
 #include "version.h"
 #include "update_check.h"
+#include "release_check.h"
 #include "mods.h"
 #include "i18n.h"
 #include "loading_screen.h"   /* the header's scene and the pixel font */
@@ -1815,24 +1816,25 @@ static void draw_progress(float x, float y, float w, float frac, int warn, float
 
 /* A newer release (update_check.cpp): in gold under the version in the sidebar, and on the Play tab a notice until it
  * is closed for that release. Either opens its page. Check for updates off: neither. */
-static UpdateState s_upd;
-enum { WM_UPDATE = WM_APP + 30 };
+static UpdateState s_upd;      /* Ascension-R base */
+static UpdateState s_rel;      /* GOWA_cMc_OmniPort releases */
+enum { WM_UPDATE = WM_APP + 30, WM_RELEASE_UPDATE = WM_APP + 40 };
 
 static int update_shown(void)
 {
     const Opt* o = opt_find("launcher", "update_check");
-    return s_upd.known && (!o || opt_on(*o));
+    return s_rel.known && (!o || opt_on(*o));
 }
 
-static int update_notice(void) { return update_shown() && strcmp(s_upd.dismissed, s_upd.rel.tag) != 0; }
+static int update_notice(void) { return update_shown() && strcmp(s_rel.dismissed, s_rel.rel.tag) != 0; }
 
 /* The release's number as the sidebar shows it: its tag without the v. */
-static const char* update_ver(void) { return s_upd.rel.tag[0] == 'v' ? s_upd.rel.tag + 1 : s_upd.rel.tag; }
+static const char* update_ver(void) { return s_rel.rel.tag[0] == 'v' ? s_rel.rel.tag + 1 : s_rel.rel.tag; }
 
 static void update_open(void)
 {
-    if (!strncmp(s_upd.rel.url, UPDATE_PAGE_PREFIX, sizeof UPDATE_PAGE_PREFIX - 1))
-        ShellExecuteW(s_main, L"open", W(s_upd.rel.url), NULL, NULL, SW_SHOWNORMAL);
+    if (!strncmp(s_rel.rel.url, RELEASE_PAGE_PREFIX, sizeof RELEASE_PAGE_PREFIX - 1))
+        ShellExecuteW(s_main, L"open", W(s_rel.rel.url), NULL, NULL, SW_SHOWNORMAL);
 }
 
 static void draw_sidebar(void)
@@ -1851,7 +1853,7 @@ static void draw_sidebar(void)
         s_d->DrawBitmap(s_bm_word, wr, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
         glow_bitmap(s_bm_word_glow, wr, 0.55f);
     }
-    text(W("v" AR_VERSION), s_tf_small, R(58, 38, SIDE_W - 72, 16), hovered(H_UPDATE_OPEN) ? C_TEXT2 : C_MUTED);
+    text(W("v" GOWA_RELEASE_VERSION), s_tf_small, R(58, 38, SIDE_W - 72, 16), hovered(H_UPDATE_OPEN) ? C_TEXT2 : C_MUTED);
     if (update_shown()) {   /* in place of the day it was built: the newer release, a link to its page */
         wchar_t b[80];
         swprintf(b, 80, L"%ls available \x203A", W(update_ver()));
@@ -2005,7 +2007,7 @@ static void draw_play(void)
         frame(p, C_GOLD, 1.0f, 2.0f);
         glow_rect(p, C_GOLD, 0.6f, 2.0f);
         icon(k_ic_up, bx + 16, by + 24, C_GOLD);
-        text(s_upd.rel.prerelease ? L"NEW PRE-RELEASE" : L"NEW RELEASE", s_tf_cap, R(bx + 44, by + 14, 180, 12), C_CYAN);
+        text(s_rel.rel.prerelease ? L"NEW PRE-RELEASE" : L"NEW RELEASE", s_tf_cap, R(bx + 44, by + 14, 180, 12), C_CYAN);
         wchar_t b[80];
         swprintf(b, 80, L"%ls is out", W(update_ver()));
         const wchar_t* go = L"Download";   /* its release's page, where the downloads are */
@@ -3476,7 +3478,7 @@ case H_SAVE: if (save_all()) { apply_launcher_language(); toast(U8(i18n_tr(L"com
             break;
         case H_SAVES: open_saves(); break;
         case H_UPDATE_OPEN: update_open(); break;
-        case H_UPDATE_CLOSE: update_check_dismiss(&s_upd); break;
+        case H_UPDATE_CLOSE: release_check_dismiss(&s_rel); break;
         case H_REPORT: report_make(NULL); break;
         case H_SHADERS: clear_shaders(); break;
         case H_GAME_BROWSE: game_browse(); break;
@@ -3759,6 +3761,10 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         update_check_done(&s_upd, (unsigned long long)w);
         redraw();
         return 0;
+    case WM_RELEASE_UPDATE:
+        release_check_done(&s_rel, (unsigned long long)w);
+        redraw();
+        return 0;
 #ifdef PORT_GAME_MODULE
     case WM_KIT_BUILD:
         if (w == 1) kit_end();   /* it exited */
@@ -3839,23 +3845,23 @@ static void shot_state(int what, int on)
         if (on) { game = s_game.g; s_game.g.state = GAME_NO_ELF; }
         else s_game.g = game;
     }
-    if (what == S_UPDATE) {   /* the next pre-release (or release) after this one, known */
+    if (what == S_UPDATE) {   /* the next pre-release (or release) of this project, known */
         static UpdateState was;
         if (on) {
-            was = s_upd;
-            memset(&s_upd, 0, sizeof s_upd);
+            was = s_rel;
+            memset(&s_rel, 0, sizeof s_rel);
             ArVersion v;
-            update_version_parse(AR_VERSION, &v);
-            s_upd.known = 1;
-            s_upd.rel.prerelease = v.pre;
+            update_version_parse(GOWA_RELEASE_VERSION, &v);
+            s_rel.known = 1;
+            s_rel.rel.prerelease = v.pre;
             if (v.pre)
-                snprintf(s_upd.rel.tag, sizeof s_upd.rel.tag, "v%d.%d.%d-%s.%d", v.major, v.minor, v.patch, v.pre_label,
+                snprintf(s_rel.rel.tag, sizeof s_rel.rel.tag, "v%d.%d.%d-%s.%d", v.major, v.minor, v.patch, v.pre_label,
                          v.pre_n + 1);
             else
-                snprintf(s_upd.rel.tag, sizeof s_upd.rel.tag, "v%d.%d.%d", v.major, v.minor, v.patch + 1);
-            snprintf(s_upd.rel.url, sizeof s_upd.rel.url, "%stag/%s", UPDATE_PAGE_PREFIX, s_upd.rel.tag);
+                snprintf(s_rel.rel.tag, sizeof s_rel.rel.tag, "v%d.%d.%d", v.major, v.minor, v.patch + 1);
+            snprintf(s_rel.rel.url, sizeof s_rel.rel.url, "%stag/%s", RELEASE_PAGE_PREFIX, s_rel.rel.tag);
         } else {
-            s_upd = was;
+            s_rel = was;
         }
     }
     if (what == S_KEYS || what == S_KEYS_WAIT) {   /* the keyboard keys, and one waiting for a key; never kept */
@@ -4036,7 +4042,10 @@ extern "C" int gowa_launcher(void)
     anim(1);
     if (!s_rc.elf_ok) find_start(NULL);   /* no game yet: look for it */
     if (const Opt* u = opt_find("launcher", "update_check"))
-        if (opt_on(*u)) update_check_begin(s_main, WM_UPDATE, &s_upd);   /* a newer release on GitHub */
+        if (opt_on(*u)) {
+        update_check_begin(s_main, WM_UPDATE, &s_upd);      /* Ascension-R base, for audits */
+        release_check_begin(s_main, WM_RELEASE_UPDATE, &s_rel);   /* our own releases */
+    }
     report_offer();
     redraw();   /* what the offer's answer did (a toast) */
 
@@ -4065,6 +4074,7 @@ extern "C" int gowa_launcher(void)
     s_find.stop = 1;
     find_end();
     update_check_end();
+    release_check_end();
     DestroyWindow(s_main);
     /* Let the destroy messages through before the game opens its window. */
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }

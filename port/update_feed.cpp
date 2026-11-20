@@ -87,7 +87,7 @@ static size_t json_string(const char* s, size_t n, size_t i, char* out, size_t c
 
 static int is_space(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
 
-int update_pick(const char* s, size_t n, const char* current, UpdateRelease* out)
+int update_pick_for(const char* s, size_t n, const char* current, const char* page_prefix, UpdateRelease* out)
 {
     ArVersion cur, best;
     if (!s || !update_version_parse(current, &cur)) return -1;
@@ -149,7 +149,7 @@ int update_pick(const char* s, size_t n, const char* current, UpdateRelease* out
             if (depth == 2) {   /* a release read */
                 ArVersion v;
                 if (tag[0] && url[0] && !draft && update_version_parse(tag, &v) && update_version_cmp(v, cur) > 0 &&
-                    !strncmp(url, UPDATE_PAGE_PREFIX, sizeof UPDATE_PAGE_PREFIX - 1) &&
+                    !strncmp(url, page_prefix, strlen(page_prefix)) &&
                     (!found || update_version_cmp(v, best) > 0)) {
                     best = v;
                     found = 1;
@@ -164,4 +164,9 @@ int update_pick(const char* s, size_t n, const char* current, UpdateRelease* out
         i++;
     }
     return -1;   /* the list does not end */
+}
+
+int update_pick(const char* s, size_t n, const char* current, UpdateRelease* out)
+{
+    return update_pick_for(s, n, current, UPDATE_PAGE_PREFIX, out);
 }
