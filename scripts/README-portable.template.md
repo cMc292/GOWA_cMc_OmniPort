@@ -24,6 +24,8 @@ Repositorio y versiones:
 > legítima de **BCUS98232 1.12** con su Update. No se incluye `GOWA.elf`:
 > se genera en la primera ejecución. Consulta [Legal](#legal).
 
+<a href="https://recomplauncher.com/game/gowa-cmc-omniport"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 ## Contenido
 
 - [Estado](#estado)
@@ -83,10 +85,11 @@ configuración, los logs y el caché sigan junto al ejecutable.
 
 ### RecompLauncher
 
-El Release incluye `recomplauncher.json` con el nombre del proyecto, el
-repositorio, el ejecutable y las rutas de configuración y guardados. La ficha
-pública de RecompLauncher todavía no tiene URL; cuando se publique, esta
-sección tendrá el badge de instalación oficial.
+[![Get it on RecompLauncher](https://recomplauncher.com/assets/press/launcher/badge-dark.svg)](https://recomplauncher.com/game/gowa-cmc-omniport)
+
+También puedes instalar y actualizar el Release desde
+[RecompLauncher](https://recomplauncher.com/game/gowa-cmc-omniport).
+El paquete incluye `recomplauncher.json` para esa integración.
 
 ## Requisitos
 

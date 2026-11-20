@@ -22,6 +22,8 @@ Repositorio: <https://github.com/cMc292/GOWA_cMc_OmniPort>
 > Este repositorio no contiene archivos del juego. El port se construye y se
 > ejecuta con tu propia copia legítima. Consulta [Legal](#legal).
 
+<a href="https://recomplauncher.com/game/gowa-cmc-omniport"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 ## Contenido
 
 - [Estado](#estado)
@@ -86,10 +88,11 @@ No incluye `GOWA.elf`: se genera en la primera ejecución.
 
 ### RecompLauncher
 
-El Release incluye `recomplauncher.json` con el nombre del proyecto, el
-repositorio, el ejecutable y las rutas de configuración y guardados. La ficha
-pública de RecompLauncher todavía no tiene URL; cuando se publique, esta
-sección tendrá el badge de instalación oficial.
+[![Get it on RecompLauncher](https://recomplauncher.com/assets/press/launcher/badge-dark.svg)](https://recomplauncher.com/game/gowa-cmc-omniport)
+
+También puedes instalar y actualizar el Release desde
+[RecompLauncher](https://recomplauncher.com/game/gowa-cmc-omniport).
+El paquete incluye `recomplauncher.json` para esa integración.
 
 ## Requisitos
 
