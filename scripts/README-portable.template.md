@@ -238,13 +238,19 @@ God of War es una marca de Sony Interactive Entertainment LLC / Santa Monica Stu
 
 ## Créditos
 
-- **Ascension-R** y **ps3recomp**: motor, toolkit y runtime.
-- **FFmpeg** (LGPL), **SDL3**, **DXC**, **Cinzel** (OFL) y runtime de Microsoft.
-- **Port BCUS98232**: cMc-OmniPort.
+- **Ascension-R** — port original y motor:
+  <https://github.com/rigaz29/Ascension-R>
+- **ps3recomp** — toolkit y runtime de PS3:
+  <https://github.com/sp00nznet/ps3recomp>
+- **cMc-OmniPort** — adaptación a BCUS98232, launcher y traducciones:
+  <https://github.com/cMc292/GOWA_cMc_OmniPort>
+- **FFmpeg** (LGPL), **SDL3** (zlib), **DXC** (MIT), **zlib**, **Cinzel**
+  (SIL OFL) y runtime de Microsoft.
+- **RecompLauncher** — manifiesto de integración:
+  <https://recomplauncher.com>
 
-Lee `CREDITOS.md`, `LICENSE`, `THIRD-PARTY.txt` y `THIRD_PARTY_NOTICES.md`
-antes de redistribuir.
-
+Lee `CREDITOS.md`, `LICENSE`, `THIRD-PARTY.txt` y
+`THIRD_PARTY_NOTICES.md` antes de redistribuir.
 ## Licencia
 
 El código del proyecto está bajo la licencia **MIT**; consulta `LICENSE`.
