@@ -143,8 +143,16 @@ PROGRESS = NoProgress()
 
 
 def run(cmd, **kw):
-    say("> " + " ".join(str(c) for c in cmd))
     cmd = [str(c) for c in cmd]
+    # A tool that lives outside this process's PATH (cmake and ninja, in the
+    # Visual Studio Build Tools) is resolved through the env the command gets:
+    # Windows' CreateProcess looks only at the parent's PATH for the name.
+    env = kw.get("env")
+    if env and not os.path.isabs(cmd[0]):
+        found = shutil.which(cmd[0], path=env.get("PATH"))
+        if found:
+            cmd[0] = found
+    say("> " + " ".join(cmd))
     if not PROGRESS.listens or "stdout" in kw:
         return subprocess.run(cmd, **kw).returncode
     # kit-build reads how far a tool is from what it prints: unbuffered, line by line, into the log as it comes.
@@ -496,6 +504,18 @@ def toolchain_env():
         if cand and os.path.isfile(os.path.join(cand, "clang-cl.exe" if os.name == "nt" else "clang")):
             env["PATH"] = cand + os.pathsep + env.get("PATH", "")
             break
+    # cmake and ninja come with the Visual Studio Build Tools, but not on PATH:
+    # doctor said they were missing and `build` only worked from a vcvars shell.
+    for pf in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
+        if not pf:
+            continue
+        vs = os.path.join(pf, "Microsoft Visual Studio")
+        for year in (sorted(os.listdir(vs), reverse=True) if os.path.isdir(vs) else []):
+            ext = os.path.join(vs, year, "BuildTools", "Common7", "IDE", "CommonExtensions", "Microsoft", "CMake")
+            for d in (os.path.join(ext, "CMake", "bin"), os.path.join(ext, "Ninja")):
+                exe = "cmake.exe" if "Ninja" not in d else "ninja.exe"
+                if os.path.isfile(os.path.join(d, exe)) and d not in env.get("PATH", ""):
+                    env["PATH"] = d + os.pathsep + env.get("PATH", "")
     return env
 
 
@@ -519,11 +539,12 @@ def cmd_doctor(args):
     except ImportError:
         check("ps3recomp requirements", False,
               "pip install -r ps3recomp/requirements.txt")
-    for exe in ("git", "cmake", "ninja"):
-        path = shutil.which(exe)
-        # git only reports the submodule's branch here; cmake and ninja are needed to build.
-        check(exe, path or exe == "git", path or "not on PATH (only the submodule branch needs it)")
     env = toolchain_env()
+    for exe in ("git", "cmake", "ninja"):
+        # cmake and ninja live in the Visual Studio Build Tools, which vcvars
+        # knows about and a plain PowerShell does not: look in both.
+        path = shutil.which(exe) or (shutil.which(exe, path=env.get("PATH")) if exe != "git" else None)
+        check(exe, bool(path) or exe == "git", path or "not on PATH (only the submodule branch needs it)")
     clang = shutil.which("clang-cl", path=env.get("PATH")) if os.name == "nt" else shutil.which("clang")
     check("clang-cl" if os.name == "nt" else "clang", clang,
           clang or "install 'C++ Clang Compiler for Windows' in the VS Installer, "
