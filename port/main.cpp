@@ -1235,6 +1235,7 @@ static void rebase_missing_paths(void)
     if (slash) slash[1] = 0; else exe[0] = 0;
     char parent[1100];
     snprintf(parent, sizeof parent, "%s..\\", exe);
+    int changed = 0;
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
         const char* have = ps3_settings_str("paths", keys[i].key, NULL, NULL);
         if (!have || !*have || path_is_there(have)) continue;
@@ -1245,8 +1246,11 @@ static void rebase_missing_paths(void)
             if (!path_is_there(cand)) continue;
         }
         ps3_settings_set("paths", keys[i].key, cand);
+        changed++;
         printf("[settings] paths.%s rebased to %s\n", keys[i].key, cand);
     }
+    /* Keep it: the next start finds the copy without looking for it again. */
+    if (changed && ps3_settings_path()[0]) ps3_settings_save(ps3_settings_path());
 }
 
 /* ---------------------------------------------------------------------------
