@@ -112,6 +112,9 @@ static const char* const k_size_n[] = { "Default (720p x Windows scale)", "1280 
 static const char* const k_fps[] = { "off", "title", "overlay" };
 static const char* const k_fps_n[] = { "Off", "In the title bar", "On screen, with CPU/GPU load" };
 static const char* const k_fps_s[] = { "Off", "Title bar", "On screen" };
+static const char* const k_cas[] = { "off", "low", "medium", "high", "max" };
+static const char* const k_cas_n[] = { "Off", "Low", "Medium", "High", "Max" };
+static const char* const k_cas_s[] = { "Off", "Low", "Medium", "High", "Max" };
 static const char* const k_aniso[] = { "game", "2", "4", "8", "16" };
 static const char* const k_aniso_n[] = { "As the game sets it", "2x", "4x", "8x", "16x" };
 static const char* const k_aniso_s[] = { "Game", "2x", "4x", "8x", "16x" };
@@ -209,6 +212,12 @@ static Opt s_opt[] = {
       "does this itself in play." },
     { T_GRAPHICS, "graphics", "anisotropy", "game", "Anisotropic filtering", 0, LIST(k_aniso, k_aniso_n), k_aniso_s,
       "Sharper textures seen at an angle. The game itself asks for none." },
+    { T_GRAPHICS, "graphics", "deband", "off", "Debanding", 1, SW,
+      "Smooths the steps in dark gradients, fog and skies, with a fine grain; edges and texture stay as they are. "
+      "God of War: Ascension's fog and skies are 8-bit and band in the dark." },
+    { T_GRAPHICS, "graphics", "cas", "off", "CAS sharpening", 0, LIST(k_cas, k_cas_n), k_cas_s,
+      "Contrast adaptive sharpening after the scaling, where the scaling sharpened nothing of its own. Flat areas "
+      "keep the deband's mean, so banding is not sharpened." },
     { T_GRAPHICS, "graphics", "async_shaders", "2", "Build shaders in the background", 1, k_async, NULL, 2, NULL,
       "A new shader is built while the game goes on, instead of a stall." },
     { T_GRAPHICS, "graphics", "render_thread", "on", "Render thread", 1, SW,
@@ -920,14 +929,26 @@ static void ready_check(void)
 /* ---------------------------------------------------------------------------
  * Presets: the patch sets the Play tab offers
  * -----------------------------------------------------------------------*/
-struct Preset { const char* name; const char* desc; const char* on[6]; };
+struct Preset { const char* name; const char* desc; const char* on[6]; const char* set[12][3]; };
 static const Preset k_presets[] = {
-    { "Smooth", "The default and the fastest: no dynamic shadows, motion blur or MLAA.",
-      { "disable_mlaa", "disable_motion_blur", "disable_shadows", NULL } },
-    { "Balanced", "Keeps the dynamic shadows; no motion blur or MLAA.",
-      { "disable_mlaa", "disable_motion_blur", NULL } },
-    { "Faithful", "Everything drawn as on the PS3. The slowest.",
-      { NULL } },
+    { "Smooth", "The default and the fastest: 720p sharpened by AMD FSR 1, SMAA; no dynamic shadows or motion blur.",
+      { "disable_mlaa", "disable_motion_blur", "disable_shadows", NULL },
+      { { "graphics", "render_scale", "1" }, { "graphics", "scaling", "fsr1" }, { "graphics", "sharpening", "high" },
+        { "graphics", "frame_generation", "off" }, { "graphics", "antialiasing", "smaa" },
+        { "graphics", "anisotropy", "16" }, { "graphics", "deband", "off" }, { "graphics", "cas", "off" },
+        { NULL } } },
+    { "Balanced", "1080p by AMD FSR 1, dynamic shadows, full-size bloom and debanding; no motion blur.",
+      { "disable_mlaa", "disable_motion_blur", NULL },
+      { { "graphics", "render_scale", "1.5" }, { "graphics", "scaling", "fsr1" }, { "graphics", "sharpening", "medium" },
+        { "graphics", "frame_generation", "off" }, { "graphics", "antialiasing", "smaa" },
+        { "graphics", "anisotropy", "16" }, { "graphics", "deband", "on" }, { "graphics", "cas", "off" },
+        { NULL } } },
+    { "Ultra", "Every effect at its most: window resolution, SMAA, ambient occlusion, debanding. The slowest.",
+      { "disable_mlaa", "disable_mesh_trimming", NULL },
+      { { "graphics", "render_scale", "native" }, { "graphics", "scaling", "bilinear" }, { "graphics", "sharpening", "high" },
+        { "graphics", "frame_generation", "off" }, { "graphics", "antialiasing", "smaa" },
+        { "graphics", "anisotropy", "16" }, { "graphics", "deband", "on" }, { "graphics", "cas", "off" },
+        { NULL } } },
 };
 enum { N_PRESET = sizeof k_presets / sizeof k_presets[0] };
 
@@ -936,12 +957,16 @@ static int preset_has(const Preset& p, const char* id)
     for (int i = 0; p.on[i]; i++) if (!strcmp(p.on[i], id)) return 1;
     return 0;
 }
-/* The preset the patches match, or -1. */
+/* The preset the patches and the settings match, or -1. */
 static int preset_now(void)
 {
     for (int k = 0; k < N_PRESET; k++) {
         int same = 1;
         for (int i = 0; i < s_npopt && same; i++) same = opt_on(s_popt[i]) == preset_has(k_presets[k], s_popt[i].key);
+        for (int i = 0; k_presets[k].set[i][0] && same; i++) {
+            const Opt* o = opt_find(k_presets[k].set[i][0], k_presets[k].set[i][1]);
+            same = !o || ps3_settings_ieq(o->cur, k_presets[k].set[i][2]);
+        }
         if (same) return k;
     }
     return -1;
@@ -949,6 +974,8 @@ static int preset_now(void)
 static void preset_apply(int k)
 {
     for (int i = 0; i < s_npopt; i++) opt_set(s_popt[i], preset_has(k_presets[k], s_popt[i].key) ? "on" : "off");
+    for (int i = 0; k_presets[k].set[i][0]; i++)
+        if (Opt* o = opt_find(k_presets[k].set[i][0], k_presets[k].set[i][1])) opt_set(*o, k_presets[k].set[i][2]);
 }
 
 /* ---------------------------------------------------------------------------
