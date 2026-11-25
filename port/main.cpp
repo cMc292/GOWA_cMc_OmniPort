@@ -1233,13 +1233,17 @@ static void default_settings_path(char* out, size_t n, const char* argv0)
     if (slash) slash[1] = 0; else exe[0] = 0;
     snprintf(out, n, "%sgowa_cmc_omniport.ini", exe);
 #ifdef _WIN32
-    char old_name[1100], marker[1100];
-    snprintf(old_name, sizeof old_name, "%sgowa.ini", exe);
+    char old_name[1100], legacy_name[1100], marker[1100];
+    snprintf(old_name, sizeof old_name, "%sascension-r.ini", exe);
+    snprintf(legacy_name, sizeof legacy_name, "%sgowa.ini", exe);
     snprintf(marker, sizeof marker, "%sportable.txt", exe);
     if (GetFileAttributesA(out) != INVALID_FILE_ATTRIBUTES || GetFileAttributesA(old_name) != INVALID_FILE_ATTRIBUTES ||
-        GetFileAttributesA(marker) != INVALID_FILE_ATTRIBUTES) {
-        /* The name before the rename: copied once, and the old file is left as it is. */
-        CopyFileA(old_name, out, TRUE);
+        GetFileAttributesA(legacy_name) != INVALID_FILE_ATTRIBUTES || GetFileAttributesA(marker) != INVALID_FILE_ATTRIBUTES) {
+        /* The names before this one: copied once, and the old file is left as it is. */
+        if (GetFileAttributesA(out) == INVALID_FILE_ATTRIBUTES) {
+            if (GetFileAttributesA(old_name) != INVALID_FILE_ATTRIBUTES) CopyFileA(old_name, out, TRUE);
+            else if (GetFileAttributesA(legacy_name) != INVALID_FILE_ATTRIBUTES) CopyFileA(legacy_name, out, TRUE);
+        }
         return;
     }
     const char* local = getenv("LOCALAPPDATA");
@@ -1247,6 +1251,14 @@ static void default_settings_path(char* out, size_t n, const char* argv0)
         char dir[1100];
         snprintf(dir, sizeof dir, "%s\\GOWA_cMc_OmniPort", local);
         CreateDirectoryA(dir, NULL);
+        /* The folder before the rename: its settings are copied once, so an upgrade keeps them. */
+        char legacy_dir[1100], legacy_ini[1140], target[1140];
+        snprintf(legacy_dir, sizeof legacy_dir, "%s\\Ascension-R", local);
+        snprintf(legacy_ini, sizeof legacy_ini, "%s\\ascension-r.ini", legacy_dir);
+        snprintf(target, sizeof target, "%s\\gowa_cmc_omniport.ini", dir);
+        if (GetFileAttributesA(legacy_ini) != INVALID_FILE_ATTRIBUTES &&
+            GetFileAttributesA(target) == INVALID_FILE_ATTRIBUTES)
+            CopyFileA(legacy_ini, target, TRUE);
         snprintf(out, n, "%s\\gowa_cmc_omniport.ini", dir);
     }
 #endif
