@@ -2986,13 +2986,12 @@ def ini_set(lines, section, key, value, keep=False):
 def write_settings(ffmpeg):
     """build/gowa-cmc.ini: this machine's paths, so GOWA-cMc.exe starts
     without this script. A player's settings in the file are kept."""
-    path = os.path.join(BUILD, "gowa-cmc.ini")
-    old_name = os.path.join(BUILD, "gowa.ini")
-    if not os.path.exists(path) and os.path.exists(old_name):
-        shutil.copyfile(old_name, path)  # the name before the rename; the old file stays as it is
-    legacy = os.path.join(BUILD, "ascension-r.ini")
-    if not os.path.exists(path) and os.path.exists(legacy):
-        shutil.copyfile(legacy, path)  # the name before the BCUS rename; the old file stays as it is
+    path = os.path.join(BUILD, "gowa_cmc_omniport.ini")
+    for earlier in ("gowa-cmc.ini", "gowa.ini", "ascension-r.ini"):
+        old_name = os.path.join(BUILD, earlier)
+        if not os.path.exists(path) and os.path.exists(old_name):
+            shutil.copyfile(old_name, path)  # a name before this one; the old file stays as it is
+            break
     lines = []
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
