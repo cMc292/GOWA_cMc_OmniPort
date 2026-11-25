@@ -53,7 +53,7 @@ Unpack the new version over this folder: that is all it takes. Your settings, sa
 launcher made from your game, are in %LOCALAPPDATA%\Ascension-R (see WHERE YOUR FILES GO), and the new version takes
 them from there: do not delete that folder, your saves are in it.
 
-If this folder has ascension-r.ini or a gamedata folder beside GOWA-cMc.exe (portable.txt, or a settings file put
+If this folder has gowa_cmc_omniport.ini or a gamedata folder beside GOWA-cMc.exe (portable.txt, or a settings file put
 here), your files are in this folder instead: unpack over it, and do not delete it. Otherwise a new folder works too,
 and the old one can go once the new one runs.
 @KIT_UPDATE@

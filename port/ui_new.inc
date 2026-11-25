@@ -81,7 +81,7 @@ static const wchar_t* new_page_sub(int p)
     };
     static const wchar_t* fallback[11] = {
         L"",
-        L"Ajustes de imagen. Se guardan en ascension-r.ini; el juego lee los mismos.",
+        L"Ajustes de imagen. Se guardan en gowa_cmc_omniport.ini; el juego lee los mismos.",
         L"Ventana, sincronizaci\x00F3n y l\x00EDmite de fotogramas.",
         L"Teclado, mando y zona muerta.",
         L"Parches del juego que se aplican al arrancar.",

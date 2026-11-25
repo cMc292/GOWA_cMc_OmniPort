@@ -160,7 +160,7 @@ def main() -> int:
     if lic.is_file():
         shutil.copy2(lic, out / "_src" / "ffmpeg" / "LICENSE.txt")
 
-    (out / "ascension-r.ini").write_text(CONFIG, encoding="utf-8", newline="\n")
+    (out / "gowa_cmc_omniport.ini").write_text(CONFIG, encoding="utf-8", newline="\n")
     manifest = FULL / "recomplauncher.json"
     if manifest.is_file():
         shutil.copy2(manifest, out / "recomplauncher.json")
@@ -209,7 +209,7 @@ def main() -> int:
         if flat(notice) not in flat(text):
             raise SystemExit(f"mandatory legal notice missing or altered in {name}")
 
-    for cfg in ("ascension-r.ini",):
+    for cfg in ("gowa_cmc_omniport.ini", "ascension-r.ini"):
         text = (out / cfg).read_text(encoding="utf-8")
         if "C:\\" in text or "D:\\" in text or "E:\\" in text:
             raise SystemExit(f"absolute path left in {cfg}")
