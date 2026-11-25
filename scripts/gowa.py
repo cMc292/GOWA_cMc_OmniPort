@@ -1410,12 +1410,42 @@ def copy_fsr():
 
 def copy_vc_runtime(env):
     """The C++ runtime beside the exe, for a PC without the Visual C++ Redistributable. The FSR DLLs need it too."""
+    # vcvars64.bat sets VCToolsRedistDir in most installs, but not in every one:
+    # the Build Tools of this machine leave it unset, and the runtime was then
+    # never copied (no vcruntime140_1.dll beside the exe). The same folders are
+    # found from the tools' own path, and from the install roots, as a fallback.
+    roots = []
     redist = os.path.join(env.get("VCToolsRedistDir", ""), "x64")
-    crt = [d for d in (os.listdir(redist) if os.path.isdir(redist) else []) if re.match(r"Microsoft\.VC\d+\.CRT$", d)]
-    if not crt:
+    if os.path.isdir(redist):
+        roots.append(redist)
+    tools = env.get("VCToolsInstallDir") or ""
+    if tools:
+        base = os.path.normpath(os.path.join(tools, "..", "..", "Redist", "MSVC"))
+        if os.path.isdir(base):
+            roots += [os.path.join(base, d, "x64") for d in sorted(os.listdir(base), reverse=True)]
+    for pf in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
+        if not pf:
+            continue
+        vs = os.path.join(pf, "Microsoft Visual Studio")
+        for year in (sorted(os.listdir(vs), reverse=True) if os.path.isdir(vs) else []):
+            base = os.path.join(vs, year, "BuildTools", "VC", "Redist", "MSVC")
+            if os.path.isdir(base):
+                roots += [os.path.join(base, d, "x64") for d in sorted(os.listdir(base), reverse=True)]
+    src = None
+    for r in roots:
+        if not os.path.isdir(r):
+            continue   # a "v143" entry that is not a folder, and the like
+        try:
+            names = os.listdir(r)
+        except OSError:
+            continue
+        crt = [d for d in names if re.match(r"Microsoft\.VC\d+\.CRT$", d)]
+        if crt and all(os.path.isfile(os.path.join(r, crt[0], f)) for f in VC_DLLS):
+            src = os.path.join(r, crt[0])
+            break
+    if not src:
         say("note: no Visual C++ redistributable files; the exe needs the runtime installed")
         return
-    src = os.path.join(redist, crt[0])
     for f in VC_DLLS:
         to = os.path.join(BUILD, f)
         if not os.path.isfile(to) or os.path.getmtime(to) != os.path.getmtime(os.path.join(src, f)):
