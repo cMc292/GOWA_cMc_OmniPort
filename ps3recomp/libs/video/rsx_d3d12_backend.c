@@ -9423,6 +9423,24 @@ static int dr_tex_depth_fmt(const D3D12DrawRecord* dr, int u)
  * on unit 5 with GEQUAL and bilinear filtering. Their descriptors for the
  * decompiler and a key over them, 0 with none. A layout the decompiler does
  * not translate (float depth, mips, cube) is left as it was. */
+/* RSX_SHADOW_LOG=1: once per (format, filter, function), what the title's
+ * shadow units are, so a pixelated shadow can be told from its format (D16
+ * quantises) or its filter (point is one texel). */
+static void shadow_log_unit(u32 fmt, u32 filter, u32 func, u32 w, u32 h, u32 enabled, u32 mips)
+{
+    static struct { u32 fmt, filter, func, w, h, en, mips; } seen[32];
+    static int n;
+    if (!getenv("RSX_SHADOW_LOG")) return;
+    for (int i = 0; i < n; i++)
+        if (seen[i].fmt == fmt && seen[i].filter == filter && seen[i].func == func &&
+            seen[i].w == w && seen[i].h == h && seen[i].en == enabled && seen[i].mips == mips) return;
+    if (n >= 32) return;
+    seen[n].fmt = fmt; seen[n].filter = filter; seen[n].func = func;
+    seen[n].w = w; seen[n].h = h; seen[n].en = enabled; seen[n].mips = mips; n++;
+    printf("[shadow] unit fmt=0x%02X (base 0x%02X) filter=0x%X minf=%u magf=%u func=%u enabled=%u mips=%u size=%ux%u\n",
+           fmt & 0xFFu, fmt & 0x9Fu, filter, (filter >> 16) & 7u, (filter >> 24) & 7u, func, enabled, mips, w, h);
+}
+
 static u64 dr_shadow_descs(const D3D12DrawRecord* dr, rsx_fp_shadow_desc sd[16])
 {
     memset(sd, 0, 16 * sizeof *sd);
@@ -9432,6 +9450,7 @@ static u64 dr_shadow_descs(const D3D12DrawRecord* dr, rsx_fp_shadow_desc sd[16])
         if (!dr_tex_depth_fmt(dr, u)) continue;
         rsx_fp_shadow_desc_from_texture(&sd[u], dr->tex[u].fmt, 2u, dr->tex[u].cube, dr->tex[u].mips,
                                         dr->tex[u].filter, dr->tex[u].addr, dr->tex[u].ctrl0);
+        shadow_log_unit(dr->tex[u].fmt, dr->tex[u].filter, sd[u].func, dr->tex[u].w, dr->tex[u].h, sd[u].enabled, dr->tex[u].mips);
         if (sd[u].enabled != 1) { memset(&sd[u], 0, sizeof sd[u]); continue; }
         any = 1;
         k = (k ^ (u64)(u + 1)) * 1099511628211ull;
