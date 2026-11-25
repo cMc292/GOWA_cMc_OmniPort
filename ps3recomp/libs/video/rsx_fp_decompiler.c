@@ -588,7 +588,11 @@ static void fp_shadow_helper(Out* p, u32 unit, u32 cube_mask,
      * 28x58 to 370x444, where one texel covers several screen pixels). */
     {
         const char* f = ps3_settings_str("graphics", "shadow_filter", "RSX_SHADOW_PCF", "game");
+        { static int told_value; if (!told_value) { told_value = 1;
+            printf("[shadow] shadow_filter value = '%s'\n", f ? f : "(null)"); } }
         if (ps3_settings_ieq(f, "smooth")) {
+            static int told;
+            if (!told) { told = 1; printf("[shadow] smooth PCF 3x3 (graphics.shadow_filter=smooth)\n"); }
             out_puts(p, "    float2 position = uv * size - 0.5;\n"
                 "    float2 base = floor(position);\n");
             for (int j = -1; j <= 1; j++) {
