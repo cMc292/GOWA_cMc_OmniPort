@@ -308,7 +308,7 @@ static void marker_write(const std::string& cache, const uint32_t stats[3])
 {
     FILE* f = fopen((cache + ".precompiled").c_str(), "wb");
     if (!f) return;
-    fprintf(f, "Ascension-R %s\n%u compiled, %u had, %u failed\n", AR_VERSION, stats[0], stats[1], stats[2]);
+    fprintf(f, "GOWA_cMc_OmniPort %s\n%u compiled, %u had, %u failed\n", AR_VERSION, stats[0], stats[1], stats[2]);
     fclose(f);
 }
 
@@ -610,7 +610,7 @@ extern "C" int gowa_prebuild(void)
     }
     FILE* f = fopen((sc + ".dxil.prebuilt.done").c_str(), "wb");
     if (f) {
-        fprintf(f, "Ascension-R %s\n%u found, %u compiled, %u had, %u failed\n", AR_VERSION, (unsigned)ptr.size(),
+        fprintf(f, "GOWA_cMc_OmniPort %s\n%u found, %u compiled, %u had, %u failed\n", AR_VERSION, (unsigned)ptr.size(),
                 stats[0], stats[1], stats[2]);
         fclose(f);
     }

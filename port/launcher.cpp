@@ -3074,7 +3074,7 @@ static void kit_log(void)
 
 
 /* --- reporting a problem ------------------------------------------------------- */
-static const wchar_t k_issue_url[] = L"https://github.com/rigaz29/Ascension-R/issues/new?template=problem.yml";
+static const wchar_t k_issue_url[] = L"https://github.com/cMc292/GOWA_cMc_OmniPort/issues/new?template=problem.yml";
 
 /* Not imported: only version 6 of comctl32 has it. */
 typedef HRESULT (WINAPI *task_dialog_fn)(const TASKDIALOGCONFIG*, int*, int*, BOOL*);

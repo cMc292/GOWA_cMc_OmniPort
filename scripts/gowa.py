@@ -533,12 +533,8 @@ def cmd_doctor(args):
               if env.get("INCLUDE") else "install VS Build Tools with C++ workload")
 
     say("repository")
-    git = shutil.which("git")
-    branch = (subprocess.run(["git", "-C", PS3RECOMP, "rev-parse", "--abbrev-ref", "HEAD"],
-                             capture_output=True, text=True).stdout.strip() if git
-              else "present (git not installed: branch unknown)")
-    check("ps3recomp submodule", os.path.exists(os.path.join(TOOLS, "ppu_lifter.py")),
-          "git submodule update --init" if not os.path.exists(TOOLS) else branch)
+    check("ps3recomp vendored", os.path.exists(os.path.join(TOOLS, "ppu_lifter.py")),
+          "ps3recomp/tools present" if os.path.exists(TOOLS) else "ps3recomp/tools is missing")
     if os.name == "nt":
         dxc = find_dxc()
         say("  [%s] %-22s %s" % ("ok" if dxc else "--", "DXC", dxc or
@@ -1487,12 +1483,10 @@ def git_text(cwd, *a):
 
 
 def release_tree_problems():
-    """A release is built from what is committed and pushed. scratch/ in the submodule is not built."""
-    out = git_text(ROOT, "status", "--porcelain", "--ignore-submodules=dirty").splitlines()
-    out += [l for l in git_text(PS3RECOMP, "status", "--porcelain").splitlines() if not l.split(None, 1)[-1].startswith("scratch/")]
-    for repo in (ROOT, PS3RECOMP):
-        if not git_text(repo, "branch", "-r", "--contains", "HEAD"):
-            out.append("%s: HEAD is not pushed" % os.path.basename(repo))
+    """A release is built from what is committed and pushed (ps3recomp is vendored here)."""
+    out = git_text(ROOT, "status", "--porcelain").splitlines()
+    if not git_text(ROOT, "branch", "-r", "--contains", "HEAD"):
+        out.append("%s: HEAD is not pushed" % os.path.basename(ROOT))
     return out
 
 
@@ -1884,9 +1878,8 @@ def cmd_package(args):
         shutil.copy2(dll_map, out)
     shutil.copy2(os.path.join(FFMPEG_HOME, FFMPEG_TARBALL), out)
     clang = subprocess.run([shutil.which("clang-cl", path=env.get("PATH")), "--version"], stdout=subprocess.PIPE, text=True).stdout
-    info = ["Ascension-R %s %s" % (version, RELEASES[args.release]["name"]) + ("  TEST PACKAGE, not for release" if args.test else ""),
+    info = ["%s %s %s" % (NAME, version, RELEASES[args.release]["name"]) + ("  TEST PACKAGE, not for release" if args.test else ""),
             "port      " + git_text(ROOT, "rev-parse", "HEAD"),
-            "ps3recomp " + git_text(PS3RECOMP, "rev-parse", "HEAD"),
             "exe SHA-256 " + sha256(os.path.join(stage, EXE_NAME + ".exe")),
             "zip SHA-256 " + sha256(zip_path),
             "compiler  " + clang.splitlines()[0],

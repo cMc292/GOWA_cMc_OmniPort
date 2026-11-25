@@ -28,7 +28,7 @@ struct UpdateRelease {
 };
 
 /* Where every release's page is. A page anywhere else is not offered. */
-#define UPDATE_PAGE_PREFIX "https://github.com/rigaz29/Ascension-R/releases/"
+#define UPDATE_PAGE_PREFIX "https://github.com/cMc292/GOWA_cMc_OmniPort/releases/"
 
 /* GitHub's list of releases, as JSON: the newest that is not a draft, is newer than `current` and has its page under
  * UPDATE_PAGE_PREFIX, into *out. 1 found, 0 none newer, -1 not a list of releases (or `current` not a version). */

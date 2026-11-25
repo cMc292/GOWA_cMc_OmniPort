@@ -170,7 +170,7 @@ static void work_folder(const wchar_t* data, wchar_t* work, size_t n)
     wchar_t shared[MAX_PATH];
     if (!GetEnvironmentVariableW(L"ProgramData", shared, MAX_PATH)) return;
     RemoveDirectoryW(work);
-    swprintf(work, n, L"%ls\\Ascension-R\\decrypt", shared);
+    swprintf(work, n, L"%ls\\GOWA_cMc_OmniPort\\decrypt", shared);
     make_path(work);
 }
 
@@ -727,7 +727,7 @@ static int http_download(const wchar_t* url, const wchar_t* file, GameProgress* 
     f->p = p;
     f->file = INVALID_HANDLE_VALUE;
     InitializeCriticalSection(&f->cs);
-    f->session = WinHttpOpen(L"Ascension-R", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    f->session = WinHttpOpen(L"GOWA_cMc_OmniPort", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     int ok = 0, stalled = 0;
     if (!f->session) {
         fail(err, en, L"Could not start the download");

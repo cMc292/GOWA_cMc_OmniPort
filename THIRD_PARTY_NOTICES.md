@@ -5,7 +5,7 @@
 `CMakeLists.txt`, `port/main.cpp`, `port/stubs.cpp` and `config.toml` started as copies
 of `templates/project/` from [ps3recomp](https://github.com/sp00nznet/ps3recomp),
 and `tools/hle_coverage.py` imports ps3recomp's `tools/`. The runtime itself is
-the `ps3recomp/` submodule (fork: [rigaz29/ps3recomp](https://github.com/rigaz29/ps3recomp)).
+the `ps3recomp/` (vendored copy) (fork: [rigaz29/ps3recomp](https://github.com/rigaz29/ps3recomp)).
 
 ```
 MIT License

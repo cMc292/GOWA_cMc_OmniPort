@@ -794,7 +794,7 @@ static void compose(ULONGLONG t, const Progress& p)
     if (right[0]) text(px1 - 12 - text_w(right, 1), py0 + 52, 1, cream, shadow, right);
     text(px0 + 12, py0 + 64, 1, muted, shadow, foot);
     char ver[48];
-    snprintf(ver, sizeof ver, "Ascension-R %s", AR_VERSION);
+    snprintf(ver, sizeof ver, "GOWA_cMc_OmniPort %s", AR_VERSION);
     upper(ver);
     text(px1 - 12 - text_w(ver, 1), py0 + 64, 1, muted, shadow, ver);
 }
@@ -976,7 +976,7 @@ static DWORD WINAPI ui_main(LPVOID)
     wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(1));   /* the program's (app.rc) */
     wc.hIconSm = (HICON)LoadImageW(wc.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
                                    GetSystemMetrics(SM_CYSMICON), 0);
-    wc.lpszClassName = L"ascension_r_loading";
+    wc.lpszClassName = L"gowa_cmc_omniport_loading";
     RegisterClassExW(&wc);
     UINT dpi = 96;
     {
@@ -996,7 +996,7 @@ static DWORD WINAPI ui_main(LPVOID)
     }
     const char* title = getenv("PS3_TITLE");
     wchar_t wtitle[128];
-    swprintf(wtitle, 128, L"%hs", title && *title ? title : "Ascension-R");
+    swprintf(wtitle, 128, L"%hs", title && *title ? title : "GOWA_cMc_OmniPort");
     const int borderless = ps3_settings_ieq(ps3_settings_str("display", "mode", NULL, "windowed"), "borderless");
     /* The monitor the game's window will open on (the launcher's, rsx_d3d12_backend_open_on), else the main display
      * borderless and where Windows puts it in a window, as the game's window does. */
@@ -1068,7 +1068,7 @@ static int marker_current(const std::string& cache)
     if (!got) return 0;
     line[strcspn(line, "\r\n")] = 0;
     char want[64];
-    snprintf(want, sizeof want, "Ascension-R %s", AR_VERSION);
+    snprintf(want, sizeof want, "GOWA_cMc_OmniPort %s", AR_VERSION);
     return !strcmp(line, want);
 }
 
@@ -1176,7 +1176,7 @@ static int pixel_needed(const std::string& cache)
     fclose(f);
     line[strcspn(line, "\r\n")] = 0;
     char want[64];
-    snprintf(want, sizeof want, "Ascension-R %s", AR_VERSION);
+    snprintf(want, sizeof want, "GOWA_cMc_OmniPort %s", AR_VERSION);
     return !got || strcmp(line, want) != 0;
 }
 

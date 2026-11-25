@@ -4,7 +4,7 @@
  * One GET of the repository's releases from api.github.com, with WinHTTP as game_prepare.cpp's downloads (Windows'
  * proxy settings, TLS), on a thread of its own: the launcher never waits for it, and a PC with no network sees
  * nothing. GitHub lets a client with no account ask 60 times an hour; this asks at most once every six hours, and
- * says who it is in its User-Agent ("Ascension-R/<version>") as GitHub wants, and nothing else.
+ * says who it is in its User-Agent ("GOWA_cMc_OmniPort/<version>") as GitHub wants, and nothing else.
  *
  * update_check.txt, beside the settings file, keeps what the last answer said, so the notice shows at once at the next
  * start and the settings file is not written behind the player's back:
@@ -106,7 +106,7 @@ static int fetch(std::string& out)
     if (!ses) return 0;
     WinHttpSetTimeouts(ses, 5000, 5000, 5000, 5000);
     HINTERNET con = WinHttpConnect(ses, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
-    HINTERNET req = con ? WinHttpOpenRequest(con, L"GET", L"/repos/rigaz29/Ascension-R/releases?per_page=30", NULL,
+    HINTERNET req = con ? WinHttpOpenRequest(con, L"GET", L"/repos/cMc292/GOWA_cMc_OmniPort/releases?per_page=30", NULL,
                                              WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)
                         : NULL;
     int ok = 0;

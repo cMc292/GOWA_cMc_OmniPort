@@ -153,8 +153,8 @@ int portable_copy_from(const wchar_t* from_dir, const wchar_t* to_dir, char* not
     const std::wstring from = trimmed(from_dir), to = trimmed(to_dir);
     Plan p;
     walk(from, to, L"", p, 1);
-    if (has(to + L"\\ascension-r.ini") && !rewrite_settings(to + L"\\ascension-r.ini", from, to))
-        fail(p, to + L"\\ascension-r.ini");
+    if (has(to + L"\\gowa_cmc_omniport.ini") && !rewrite_settings(to + L"\\gowa_cmc_omniport.ini", from, to))
+        fail(p, to + L"\\gowa_cmc_omniport.ini");
     unsigned linked = 0;
     for (const auto& l : p.links) {
         const std::wstring link = to + L"\\" + l.first;
@@ -185,24 +185,24 @@ void portable_offer(const char* settings, char* note, size_t n)
     if (cut == std::wstring::npos) return;
     dir.resize(cut);
     /* A folder portable.txt marks, with none of the program's files in it yet. */
-    if (!has(dir + L"\\portable.txt") || has(dir + L"\\ascension-r.ini") || has(dir + L"\\gamedata") ||
+    if (!has(dir + L"\\portable.txt") || has(dir + L"\\gowa_cmc_omniport.ini") || has(dir + L"\\gamedata") ||
         has(dir + L"\\game-code") || has(dir + L"\\GOWA.elf"))
         return;
     wchar_t local[1024];
     const DWORD k = GetEnvironmentVariableW(L"LOCALAPPDATA", local, 1024);
     if (!k || k >= 1024) return;
-    const std::wstring from = std::wstring(local) + L"\\Ascension-R";
-    if (!has(from + L"\\ascension-r.ini") || !_wcsicmp(trimmed(from).c_str(), trimmed(dir).c_str())) return;
+    const std::wstring from = std::wstring(local) + L"\\GOWA_cMc_OmniPort";
+    if (!has(from + L"\\gowa_cmc_omniport.ini") || !_wcsicmp(trimmed(from).c_str(), trimmed(dir).c_str())) return;
     Plan plan;
     walk(from, dir, L"", plan, 0);
     wchar_t ask[2400];
     swprintf(ask, sizeof ask / sizeof ask[0],
-             L"This copy of Ascension-R keeps its files in its own folder (portable.txt), and that folder has none "
+             L"This copy of GOWA_cMc_OmniPort keeps its files in its own folder (portable.txt), and that folder has none "
              L"yet.\n\nYour settings, saves, decrypted game, built game code and shaders are in\n%ls\n\nCopy them here "
              L"(%.0f MB)? That folder stays as it is.\n\nNo: this folder starts empty. The game is found, decrypted "
              L"and built again, and your saves stay in the other folder.",
              from.c_str(), plan.bytes / 1048576.0 + 0.5);
-    if (MessageBoxW(NULL, ask, L"Ascension-R", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST) != IDYES) {
+    if (MessageBoxW(NULL, ask, L"GOWA_cMc_OmniPort", MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST) != IDYES) {
         if (note && n) snprintf(note, n, "[portable] a new portable folder: the files of %s not copied (the "
                                          "player's choice)", utf8(from).c_str());
         return;
@@ -212,7 +212,7 @@ void portable_offer(const char* settings, char* note, size_t n)
         wchar_t warn[1700];
         swprintf(warn, sizeof warn / sizeof warn[0], L"Not everything could be copied:\n\n%hs\n\nThe rest is here. "
                  L"What is missing is made again when it is needed.", done);
-        MessageBoxW(NULL, warn, L"Ascension-R", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);
+        MessageBoxW(NULL, warn, L"GOWA_cMc_OmniPort", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);
     }
     if (note && n) snprintf(note, n, "%s", done);
 }

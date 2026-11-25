@@ -23,48 +23,48 @@
       "format": "ini",
       "file": [
         {
-          "path": "{install}/ascension-r.ini",
-          "if": "{install}/ascension-r.ini"
+          "path": "{install}/gowa_cmc_omniport.ini",
+          "if": "{install}/gowa_cmc_omniport.ini"
         },
         {
-          "path": "{install}/ascension-r.ini",
+          "path": "{install}/gowa_cmc_omniport.ini",
           "if": "{install}/portable.txt"
         },
         {
-          "path": "{local}/Ascension-R/ascension-r.ini"
+          "path": "{local}/GOWA_cMc_OmniPort/gowa_cmc_omniport.ini"
         }
       ]
     }
   ],
   "saves": [
     "{install}/gamedata/dev_hdd0/home/00000001/savedata",
-    "{local}/Ascension-R/gamedata/dev_hdd0/home/00000001/savedata"
+    "{local}/GOWA_cMc_OmniPort/gamedata/dev_hdd0/home/00000001/savedata"
   ],
   "folders": {
     "saves": [
       {
         "path": "{install}/gamedata/dev_hdd0/home/00000001/savedata",
-        "if": "{install}/ascension-r.ini"
+        "if": "{install}/gowa_cmc_omniport.ini"
       },
       {
         "path": "{install}/gamedata/dev_hdd0/home/00000001/savedata",
         "if": "{install}/portable.txt"
       },
       {
-        "path": "{local}/Ascension-R/gamedata/dev_hdd0/home/00000001/savedata"
+        "path": "{local}/GOWA_cMc_OmniPort/gamedata/dev_hdd0/home/00000001/savedata"
       }
     ],
     "logs": [
       {
         "path": "{install}/logs",
-        "if": "{install}/ascension-r.ini"
+        "if": "{install}/gowa_cmc_omniport.ini"
       },
       {
         "path": "{install}/logs",
         "if": "{install}/portable.txt"
       },
       {
-        "path": "{local}/Ascension-R/logs"
+        "path": "{local}/GOWA_cMc_OmniPort/logs"
       }
     ]
   },

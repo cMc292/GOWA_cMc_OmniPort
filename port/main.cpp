@@ -293,7 +293,7 @@ static DWORD WINAPI frame_clock(LPVOID)
     if (const char* e = getenv("GOWA_FRAME_CLOCK_PRIO"))
         SetThreadPriority(GetCurrentThread(), atoi(e));
     const char* title = getenv("PS3_TITLE");
-    if (!title || !*title) title = "Ascension-R";
+    if (!title || !*title) title = "GOWA_cMc_OmniPort";
 
 #if defined(_WIN32)
     /* The title's view-projection: c264-c267 in 85 of the 102 vertex programs of a level,
@@ -1231,7 +1231,7 @@ static void default_settings_path(char* out, size_t n, const char* argv0)
     char* bslash = strrchr(exe, '\\');
     if (bslash && (!slash || bslash > slash)) slash = bslash;
     if (slash) slash[1] = 0; else exe[0] = 0;
-    snprintf(out, n, "%sascension-r.ini", exe);
+    snprintf(out, n, "%sgowa_cmc_omniport.ini", exe);
 #ifdef _WIN32
     char old_name[1100], marker[1100];
     snprintf(old_name, sizeof old_name, "%sgowa.ini", exe);
@@ -1245,9 +1245,9 @@ static void default_settings_path(char* out, size_t n, const char* argv0)
     const char* local = getenv("LOCALAPPDATA");
     if (local && *local) {
         char dir[1100];
-        snprintf(dir, sizeof dir, "%s\\Ascension-R", local);
+        snprintf(dir, sizeof dir, "%s\\GOWA_cMc_OmniPort", local);
         CreateDirectoryA(dir, NULL);
-        snprintf(out, n, "%s\\ascension-r.ini", dir);
+        snprintf(out, n, "%s\\gowa_cmc_omniport.ini", dir);
     }
 #endif
 }
@@ -1740,7 +1740,7 @@ static void game_open_failed(const char* gpath, const char* hpath)
                        L"launcher's System tab."
                      : L"It needs the whole game, as RPCS3 or the game's PKG installs it. Pick that folder in the "
                        L"launcher's System tab.");
-        MessageBoxW(NULL, m, L"Ascension-R", MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
+        MessageBoxW(NULL, m, L"GOWA_cMc_OmniPort", MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
     }
     /* Ended as when the window closes, by another process: guest threads are still running and may hold locks an exit
      * needs, and with frame generation on its swap chain may be up already. */
