@@ -2999,9 +2999,12 @@ def write_settings(ffmpeg):
     else:
         lines = ["; GOWA-cMc settings. [paths] is written by `gowa.py build`;",
                  "; the other sections are the player's.", ""]
-    ini_set(lines, "paths", "elf", game_elf())
-    ini_set(lines, "paths", "vfs", os.path.join(ROOT, "vfs"))
-    ini_set(lines, "paths", "hdd0", HDD0)
+    # A game root that is already there is kept: a disc copy's vfs (the launcher
+    # fills it with USRDIR/ARCHIVES) is not ROOT/vfs, and writing ROOT/vfs over
+    # it leaves the game without its archives (it quits at boot).
+    ini_set(lines, "paths", "elf", game_elf(), keep=True)
+    ini_set(lines, "paths", "vfs", os.path.join(ROOT, "vfs"), keep=True)
+    ini_set(lines, "paths", "hdd0", HDD0, keep=True)
     if ffmpeg:
         ini_set(lines, "paths", "ffmpeg", os.path.join(ffmpeg, "bin"))
     ini_set(lines, "graphics", "shader_cache", os.path.join(BUILD, "d3d12_shader_cache.bin"), keep=True)
