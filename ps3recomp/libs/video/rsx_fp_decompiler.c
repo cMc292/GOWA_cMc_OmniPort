@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "ps3emu/log_first.h"
+#include "ps3emu/ps3_settings.h"
 
 /* RSX_CENSUS: what the decompiled programs use. Per instruction: the RSX
  * precision field (DWORD0 [23:22]: 0 fp32, 1 fp16, 2 fx12) and an fp16 (H)
@@ -581,6 +582,36 @@ static void fp_shadow_helper(Out* p, u32 unit, u32 cube_mask,
             tex, unit, unit);
         out_puts(p, text);
         return;
+    }
+    /* graphics.shadow_filter = game (the title's own 2x2, the default) or smooth
+     * (a 3x3 tent over visibility, for the small shadow maps this title builds:
+     * 28x58 to 370x444, where one texel covers several screen pixels). */
+    {
+        const char* f = ps3_settings_str("graphics", "shadow_filter", "RSX_SHADOW_PCF", "game");
+        if (ps3_settings_ieq(f, "smooth")) {
+            out_puts(p, "    float2 position = uv * size - 0.5;\n"
+                "    float2 base = floor(position);\n");
+            for (int j = -1; j <= 1; j++) {
+                for (int i = -1; i <= 1; i++) {
+                    const int w = ((i == 0) ? 2 : 1) * ((j == 0) ? 2 : 1);
+                    snprintf(text, sizeof text,
+                        "    float c%d%d = _rsx_shadow_cmp%u(reference, %s.SampleLevel(rsx_samp[%u], "
+                        "(base + float2(%d.5, %d.5)) / size, 0.0).r);\n",
+                        i + 1, j + 1, unit, tex, unit, i, j);
+                    out_puts(p, text);
+                    snprintf(text, sizeof text, "    float w%d%d = %d.0f;\n", i + 1, j + 1, w);
+                    out_puts(p, text);
+                }
+            }
+            out_puts(p, "    float sum = 0.0;\n");
+            for (int j = 0; j < 3; j++)
+                for (int i = 0; i < 3; i++) {
+                    snprintf(text, sizeof text, "    sum += c%d%d * w%d%d;\n", i + 1, j + 1, i + 1, j + 1);
+                    out_puts(p, text);
+                }
+            out_puts(p, "    return (float4)(sum / 16.0);\n}\n");
+            return;
+        }
     }
     out_puts(p, "    float2 position = uv * size - 0.5;\n"
         "    float2 base = floor(position); float2 fraction = position - base;\n");
