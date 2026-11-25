@@ -1211,6 +1211,44 @@ static DWORD WINAPI thread_table(LPVOID arg)
 }
 #endif
 
+/* A copy of the port moved to another folder keeps the [paths] of where it was
+ * built: vfs, dev_hdd0 and the ELF stop existing and the game cannot start. Each
+ * one that is missing is looked for beside the program (and one folder up), where
+ * a build tree or a portable copy keeps it, and written back so it stays found. */
+static int path_is_there(const char* p)
+{
+    DWORD a = GetFileAttributesA(p);
+    return a != INVALID_FILE_ATTRIBUTES;
+}
+
+static void rebase_missing_paths(void)
+{
+    static const struct { const char* key; const char* rel; } keys[] = {
+        { "vfs",  "vfs" },
+        { "hdd0", "gamedata\\dev_hdd0" },
+        { "elf",  "GOWA.elf" },
+    };
+    char exe[1024];
+    DWORD len = GetModuleFileNameA(NULL, exe, sizeof exe);
+    if (!len || len >= sizeof exe) return;
+    char* slash = strrchr(exe, '\\');
+    if (slash) slash[1] = 0; else exe[0] = 0;
+    char parent[1100];
+    snprintf(parent, sizeof parent, "%s..\\", exe);
+    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
+        const char* have = ps3_settings_str("paths", keys[i].key, NULL, NULL);
+        if (!have || !*have || path_is_there(have)) continue;
+        char cand[1400];
+        snprintf(cand, sizeof cand, "%s%s", exe, keys[i].rel);
+        if (!path_is_there(cand)) {
+            snprintf(cand, sizeof cand, "%s%s", parent, keys[i].rel);
+            if (!path_is_there(cand)) continue;
+        }
+        ps3_settings_set("paths", keys[i].key, cand);
+        printf("[settings] paths.%s rebased to %s\n", keys[i].key, cand);
+    }
+}
+
 /* ---------------------------------------------------------------------------
  * Settings and the title's environment
  * -----------------------------------------------------------------------*/
@@ -1829,6 +1867,7 @@ int main(int argc, char** argv)
     pgo_writer_start();
 #endif
     const int src = ps3_settings_load(settings);
+    rebase_missing_paths();
     gowa_port_defaults();
     printf("[settings] %s: %s\n", settings,
            src == 0 ? "loaded" : src == 1 ? "no file, defaults" : "could not be read, defaults");

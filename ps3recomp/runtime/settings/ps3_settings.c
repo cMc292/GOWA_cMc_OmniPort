@@ -172,10 +172,20 @@ int ps3_settings_load(const char* path)
     if (!f) return errno == ENOENT ? 1 : -1;
     char buf[4096];
     int rc = 0;
+    int first = 1;
     while (fgets(buf, sizeof buf, f)) {
-        size_t n = strlen(buf);
-        while (n && (buf[n - 1] == '\n' || buf[n - 1] == '\r')) n--;
-        if (push_line(s_nlines, dup_n(buf, n))) { rc = -1; break; }
+        /* An editor that saves UTF-8 writes a BOM before the first line; without
+         * skipping it the first [section] never matches and every path is lost. */
+        const char* line = buf;
+        if (first) {
+            first = 0;
+            if ((unsigned char)line[0] == 0xEF && (unsigned char)line[1] == 0xBB &&
+                (unsigned char)line[2] == 0xBF)
+                line += 3;
+        }
+        size_t n = strlen(line);
+        while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) n--;
+        if (push_line(s_nlines, dup_n(line, n))) { rc = -1; break; }
     }
     fclose(f);
     return rc;
