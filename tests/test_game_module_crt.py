@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The C runtime the Kit's game DLL calls is in its table (port/game_module.h).
 
-The Kit builds ascension_game.dll on the player's PC against nothing: no import library and no C runtime. What it calls
+The Kit builds gowa_cmc_omniport_game.dll on the player's PC against nothing: no import library and no C runtime. What it calls
 of the C runtime comes through the program's table, GAME_MODULE_CRT and GAME_MODULE_IMPORTS. A native routine that
 calls one more function links in the one exe of a source build, and the DLL's link fails, on the player's PC: calloc
 and atol in native/spu_edge_memo.c did, and only the alpha.4 package found it. CI has no game to build the DLL from,

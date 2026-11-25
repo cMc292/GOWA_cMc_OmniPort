@@ -90,7 +90,7 @@ own, muted, deaf to the player's controllers and keyboard, on an hdd0 of its own
 only read) with a copy of the shader cache. The build then optimizes with what it counted (clang's profile-guided
 optimization): 2-3% more frames in Sparta's fight on the test laptop, for about 15 minutes more a build and 3 GB of free
 disk space while it runs. A training that does not get through is made once more, then the build goes on without it;
-`game-code\ascension_game.ini` says `pgo = on (...)`, `none (why)` or `off`. Turned on after a build, Play builds the
+`game-code\gowa_cmc_omniport_game.ini` says `pgo = on (...)`, `none (why)` or `off`. Turned on after a build, Play builds the
 game's code again with it ([note](notes/2026-11-14-kit-pgo.md)).
 
 ## Which graphics card

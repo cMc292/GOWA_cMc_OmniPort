@@ -1,6 +1,6 @@
 # The game's DLL without Visual Studio (2026-11-10)
 
-The second step of the Kit release, after the DLL split (`2026-11-10-game-module.md`): `ascension_game.dll` is built
+The second step of the Kit release, after the DLL split (`2026-11-10-game-module.md`): `gowa_cmc_omniport_game.dll` is built
 with clang-cl and lld-link alone, the way the Kit's setup will build it on a player's PC.
 
     py scripts/gowa.py module [--jobs N] [--out DIR]

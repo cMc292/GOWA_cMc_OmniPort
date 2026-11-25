@@ -370,14 +370,14 @@ KIT_TEXT = {
         "This Kit holds no code of the game. The launcher builds it on your PC from your copy, once, after the decrypting:\n"
         "ten minutes or more, with how far it is and the time left on the Play tab. Stop ends it, and Build goes on where it\n"
         "stopped. It runs at a low priority and needs about 1.5 GB of free disk space while it works. What it leaves is\n"
-        "game-code\\ascension_game.dll, about 80 MB, beside your settings (see WHERE YOUR FILES GO). It is made from your\n"
+        "game-code\\gowa_cmc_omniport_game.dll, about 80 MB, beside your settings (see WHERE YOUR FILES GO). It is made from your\n"
         "copy of the game: keep it to yourself.\n"
         "\n"
         "With Optimise for this PC (System tab, off at first) the build makes a training copy first, which plays the\n"
         "game's opening by itself for about seven minutes in a window of its own, muted, on a profile of its own that\n"
         "leaves your saves alone: leave that window open. The build then uses what it counted, and the game runs 2-3%\n"
         "faster on the test laptop (Sparta's fight). It needs about 3 GB of free disk space and adds about 15 minutes\n"
-        "to each build. If anything goes wrong there, the build goes on without it; game-code\\ascension_game.ini says\n"
+        "to each build. If anything goes wrong there, the build goes on without it; game-code\\gowa_cmc_omniport_game.ini says\n"
         "which way it went. Turned on after a build, Play builds the game's code again with it.\n"
         "\n"
         "The kit folder beside Ascension-R.exe holds what builds it: Python @KIT_PYTHON@, clang and lld @KIT_LLVM@, and the\n"
@@ -1556,7 +1556,7 @@ def release_problems(stage, env):
 # much of the game's ELF one may hold. A file this port makes: a run of 256 bytes, or 1 KB in all (the Kit's exe shares
 # 65 bytes with it, a table of the C runtime; the Prebuilt's exe 1.1 MB). The makers' binaries (the Python, LLVM, the
 # DLLs beside the exe) hold the tables of the libraries the game uses too, zlib's CRC-32 table among them: 16 KB, 64 KB.
-GAME_NAMES = {"eboot.bin", "param.sfo", "local.json", "ascension_game.dll", "ascension_game.ini", "lifted.txt"}
+GAME_NAMES = {"eboot.bin", "param.sfo", "local.json", "gowa_cmc_omniport_game.dll", "gowa_cmc_omniport_game.ini", "lifted.txt"}
 GAME_TYPES = {".elf", ".self", ".sprx", ".prx", ".pkg", ".rap", ".rif", ".edat", ".sdat", ".psarc", ".iso", ".pup", ".bik",
               ".pam", ".at3", ".dds", ".gtf", ".pad", ".map", ".obj", ".lib", ".pdb", ".exp", ".stamp"}
 GAME_FOLDERS = {"analysis", "build-module", "game-code", "gamedata", "generated_spu", "logs", "recompiled", "spu", "vfs", "work"}
@@ -1676,7 +1676,7 @@ def audit_text(version, test, found, kit_id, secs, dll_sha):
                                                                       " (%s)" % lon[2] if lon[2] else "")
     points = [
         "No file is the game's or made from it, by its name, type or folder (an ELF, SELF, PKG, PSARC, EDAT, RAP, "
-        "EBOOT.BIN, PARAM.SFO, ascension_game.dll, a map, an object; game-code, recompiled, spu, analysis, work), or by "
+        "EBOOT.BIN, PARAM.SFO, gowa_cmc_omniport_game.dll, a map, an object; game-code, recompiled, spu, analysis, work), or by "
         "its first bytes.",
         "GOWA.elf, SHA-256 %s: its windows of 64 bytes at every 32nd offset, those with more than 8 different bytes, "
         "were looked for at every offset of every file. In the files this port made (the exe, the Kit's own files, "
@@ -1692,7 +1692,7 @@ def audit_text(version, test, found, kit_id, secs, dll_sha):
         "This PC: no path of it, Windows user name, git name or e-mail in any file but the licenses.",
         "Imports: every program and library finds what it imports beside it or in System32.",
         "kit\\ is the Kit its kit-id.txt names, %s, before and after the build below." % kit_id,
-        "The Kit builds: its own Python ran kit-build on this tree's GOWA.elf in %.0f s. ascension_game.dll has SHA-256 "
+        "The Kit builds: its own Python ran kit-build on this tree's GOWA.elf in %.0f s. gowa_cmc_omniport_game.dll has SHA-256 "
         "%s; no path or time goes into it, so a player's build of it should be this same file." % (secs, dll_sha)]
     lines = ["Ascension-R %s Kit: what was looked at before it was zipped (gowa.py package kit)%s"
              % (version, ", a TEST PACKAGE" if test else ""), "",
@@ -1735,8 +1735,8 @@ def kit_build_check(kit):
     if not done:
         die("the Kit does not build the game's DLL: %s (%s)" % (err or "it stopped (%d): %s" % (p.returncode, last),
                                                                   os.path.join(out, "build.log")))
-    mapf = os.path.join(out, "ascension_game.map")
-    shutil.copyfile(os.path.join(out, "work", "build-module", "ascension_game.map"), mapf)
+    mapf = os.path.join(out, "gowa_cmc_omniport_game.map")
+    shutil.copyfile(os.path.join(out, "work", "build-module", "gowa_cmc_omniport_game.map"), mapf)
     shutil.rmtree(os.path.join(out, "work"), ignore_errors=True)
     return time.monotonic() - t0, os.path.join(out, MODULE_DLL), mapf
 
@@ -1892,7 +1892,7 @@ def cmd_package(args):
                  "Python    %s, python.org's embeddable package, zip SHA-256 %s" % (KIT_PYTHON, KIT_PYTHON_SHA256),
                  "LLVM      %s (llvm-project %s)" % llvm,
                  "          clang-cl.exe SHA-256 %s, lld-link.exe SHA-256 %s" % tuple(sha256(t) for t in theirs),
-                 "kit-build %.0f s here; ascension_game.dll SHA-256 %s, ascension_game.map beside this file" % (secs, sha256(dll))]
+                 "kit-build %.0f s here; gowa_cmc_omniport_game.dll SHA-256 %s, gowa_cmc_omniport_game.map beside this file" % (secs, sha256(dll))]
     with open(os.path.join(out, "build-info.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(info) + "\n")
     if kit:
@@ -1912,7 +1912,7 @@ KIT_DIR = os.path.join(ROOT, "port", "kit")
 # The Visual C++ the code is compiled as. clang-cl takes the installed one's version when it finds one, 19.33 when it
 # does not; one fixed version gives the same objects on every PC, and the same as CMake's here.
 KIT_MSVC = "19.51.36247"
-MODULE_DLL = "ascension_game.dll"
+MODULE_DLL = "gowa_cmc_omniport_game.dll"
 MODULE_DEFINES_SPU = ("SPU_USE_DISPATCH_MT", "SPU_INLINE_MFC_PARAMS", "PS3_GAME_MODULE", "SPU_LS_NO_DIAG", "SPU_FLOAT_RZ_ONLY")
 
 
@@ -2179,7 +2179,7 @@ def cmd_module(args):
     say("[module] linking")
     # /Brepro: the time stamps are a hash of the DLL, so the same sources give the same file on every PC.
     step("lld-link", [os.path.join(llvm, "lld-link.exe"), "/nologo", "/dll", "/NODEFAULTLIB", "/NOENTRY", "/MANIFEST:NO", "/machine:x64",
-                      "/INCREMENTAL:NO", "/Brepro", "/MAP:" + os.path.join(out, "ascension_game.map"), "/OUT:" + dll, "@" + rsp] + libs,
+                      "/INCREMENTAL:NO", "/Brepro", "/MAP:" + os.path.join(out, "gowa_cmc_omniport_game.map"), "/OUT:" + dll, "@" + rsp] + libs,
          clean)
     el = time.monotonic() - t0
     if stats:
@@ -2223,7 +2223,7 @@ KIT_LLVM_LICENSES = ("llvm", "clang", "lld", "compiler-rt")   # compiler-rt: the
 # The lifted PPU code in this many files whatever the PC, so that every PC compiles the same sources.
 KIT_CHUNKS = 96
 # Where kit-build leaves the DLL: <the settings' folder>\game-code (port/game_module_host.c).
-KIT_INI = "ascension_game.ini"
+KIT_INI = "gowa_cmc_omniport_game.ini"
 # What kit-build makes in GOWA_WORK, and so what it removes when the DLL is in place.
 KIT_WORK_MADE = ("analysis", "recompiled", "recompiled.new", "spu", "build-module", "build-train", "train", "lifted.txt")
 
@@ -2384,7 +2384,7 @@ class KitProgress(NoProgress):
 def cmd_kit_build(args):
     """The Kit's step on a player's PC, which the launcher runs: GOWA_ELF checked against the build this port was made
     from, analyzed and lifted into GOWA_WORK, the DLL compiled and linked there (`module`), then put into --out with
-    what it was made from (ascension_game.ini), and what it made in GOWA_WORK removed. A stopped build goes on from the
+    what it was made from (gowa_cmc_omniport_game.ini), and what it made in GOWA_WORK removed. A stopped build goes on from the
     lift it finished and the objects it made. For the launcher it writes only "@" lines; the rest goes to build.log
     in --out."""
     import time
@@ -2463,7 +2463,7 @@ def kit_build(out, jobs, args, t0):
     secs = int(time.monotonic() - t0)
     ini = os.path.join(out, KIT_INI)
     with open(ini + ".new", "w", encoding="utf-8", newline="\n") as f:
-        f.write("; ascension_game.dll beside this file was built on this PC from the game's GOWA.elf by gowa.py kit-build.\n"
+        f.write("; gowa_cmc_omniport_game.dll beside this file was built on this PC from the game's GOWA.elf by gowa.py kit-build.\n"
                 "; The launcher builds it again when the program or the Kit is another version.\n"
                 "abi = %d\nkit = %s\nelf = %s\nseconds = %d\npgo = %s\n" % (abi, kit, GAME_ELF_SHA256, secs, pgo_note))
     os.replace(ini + ".new", ini)
@@ -2587,7 +2587,7 @@ def junction_off(link):
 
 def kit_pgo_profile(out, jobs):
     """The training copy built (instrumented), played (kit_train) and its counters merged: the profile and what
-    ascension_game.ini says of it, or (None, why not), and the build goes on without one."""
+    gowa_cmc_omniport_game.ini says of it, or (None, why not), and the build goes on without one."""
     import time
     t0 = time.monotonic()
     train = os.path.join(WORK, "train")
@@ -3393,7 +3393,7 @@ def main():
     p.add_argument("--replace", action="store_true", help="replace the folder if it is there")
     p = sub.add_parser("kit-build", help="the Kit's build on a player's PC, which the launcher runs: GOWA_ELF lifted and "
                                          "built into GOWA_WORK, the DLL put into --out")
-    p.add_argument("--out", required=True, help="where the DLL goes, with build.log and ascension_game.ini")
+    p.add_argument("--out", required=True, help="where the DLL goes, with build.log and gowa_cmc_omniport_game.ini")
     p.add_argument("--jobs", default="auto", help="compiles at a time (default: the cores, 384 MB of free memory each)")
     p.add_argument("--keep-work", action="store_true", help="leave what it made in GOWA_WORK")
     p.add_argument("--pgo", action="store_true",

@@ -51,7 +51,7 @@ Ascension-R-0.1.0-alpha.1-windows.zip
   licenses\
 ```
 
-Built on the player's PC, under the data folder: the decrypted `GOWA.elf` and `libsre.prx`, the lifted sources, the objects, and `ascension_game.dll`.
+Built on the player's PC, under the data folder: the decrypted `GOWA.elf` and `libsre.prx`, the lifted sources, the objects, and `gowa_cmc_omniport_game.dll`.
 
 ## Phases
 
@@ -76,7 +76,7 @@ Built on the player's PC, under the data folder: the decrypted `GOWA.elf` and `l
 
 ### 3. Split the program from the game: 5-8 days, the gate
 
-- The game's part becomes `ascension_game.dll`, built with no CRT and no Windows SDK against the host's own import library: `/GS-`, `memcpy` and the math from the host, printf
+- The game's part becomes `gowa_cmc_omniport_game.dll`, built with no CRT and no Windows SDK against the host's own import library: `/GS-`, `memcpy` and the math from the host, printf
   through a host function, `__declspec(thread)` with constant initialisers only.
 - The host loads it, and refuses one built for another ABI version.
 - **Gate:** the fight bench, static against split, two runs a side in ABBA order. Lifted time per flip from samples within 2%, as flips/s is too noisy.

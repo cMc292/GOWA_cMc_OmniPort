@@ -1,7 +1,7 @@
 /*
  * Ascension-R -- the DLL side of the game's code (PORT_GAME_MODULE, the Kit release; game_module.h)
  *
- * Built with no C runtime and no entry point. ascension_game_init takes the program's table, then runs the constructors
+ * Built with no C runtime and no entry point. gowa_cmc_omniport_game_init takes the program's table, then runs the constructors
  * the lifted SPU code registers itself from, which the C runtime would have run before main in one exe.
  */
 #include "game_module.h"
@@ -121,12 +121,12 @@ static void pgo_writer_start(void)
 /* The vertex pass's text, for the precompile (port/precompile.cpp), which loads the DLL for it alone: nothing to set
  * up before, the text is the DLL's constant. */
 extern const char* edge_gpul_vertex_pass_hlsl(void);
-__declspec(dllexport) const char* ascension_game_vertex_pass(void)
+__declspec(dllexport) const char* gowa_cmc_omniport_game_vertex_pass(void)
 {
     return edge_gpul_vertex_pass_hlsl();
 }
 
-__declspec(dllexport) int ascension_game_init(const GameModuleHost* h, GameModuleOut* out)
+__declspec(dllexport) int gowa_cmc_omniport_game_init(const GameModuleHost* h, GameModuleOut* out)
 {
     out->thread_id = GetCurrentThreadId();
     out->tls_index = _tls_index;

@@ -17,7 +17,7 @@ copy of the shader cache. Each one went past the point where the player's stoppe
 |---|---|---|
 | A | the whole folder | the brightness screen at 55 s |
 | B | `USRDIR/PATCHES` hidden, by a temporary probe in `cellFsOpen` and `cellFsStat` | the same |
-| C | the Kit's build: the game's code in `ascension_game.dll`, 22,320 functions as in theirs | the same |
+| C | the Kit's build: the game's code in `gowa_cmc_omniport_game.dll`, 22,320 functions as in theirs | the same |
 | D | A, with cross pressed (`PAD_SCRIPT`, `0x4000`) | past it: the first save made, the menu's scene drawn |
 
 - **The Kit's module.** C ruled it out.
@@ -133,7 +133,7 @@ in the game's code. Their report holds three sessions.
   - `TPPS1-ENGLISH.PSARC`, `TPPS5-ENGLISH.PSARC` and `DCDS-ENGLISH.PSARC`.
 
   The other two, `SOUND/PS3_BE/ANNOUNCER.CSV` and `WAD/PS3_BE/R_MULTIPLAYER.WAD.PATCH`, are in 1.12's `TPPS.PSARC`.
-- **The main thread's stack.** The player gave return addresses in their `ascension_game.dll`.
+- **The main thread's stack.** The player gave return addresses in their `gowa_cmc_omniport_game.dll`.
   - The three outer ones follow calls in this tree's Kit build too: `func_00010410`, `func_00010534` and
     `func_00010230`, which calls `func_00367D00`.
   - The inner ones do not, since this tree's DLL is laid out otherwise than alpha.3's (84.9 MB here, 81.0 MB

@@ -19,7 +19,7 @@
  * The vertex pass, the port's one compute program for EDGE's lighting on the GPU (native/spu_edge_gpulight.c),
  * is built too, on a thread of its own while the archives are read and the programs compiled: in play the CPU lit
  * the draws until it was there (33 s at a first start after it changed, the frame rate down to 8 at the first
- * level). Its text is the game DLL's in the Kit (ascension_game_vertex_pass, the DLL loaded for that alone), the
+ * level). Its text is the game DLL's in the Kit (gowa_cmc_omniport_game_vertex_pass, the DLL loaded for that alone), the
  * program's own otherwise; it is one more program in the progress. Without it (no DLL, an older one, a compile
  * that fails) the game compiles it at its first lit draw, as before.
  *
@@ -342,7 +342,7 @@ static const char* vertex_pass_text(char* why, size_t why_len)
     HMODULE dll = LoadLibraryExW(p, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!dll) { snprintf(why, why_len, "the game DLL did not load (%lu)", GetLastError()); return NULL; }
     typedef const char* (*VertexPassFn)(void);
-    const VertexPassFn f = (VertexPassFn)(void*)GetProcAddress(dll, "ascension_game_vertex_pass");
+    const VertexPassFn f = (VertexPassFn)(void*)GetProcAddress(dll, "gowa_cmc_omniport_game_vertex_pass");
     if (!f) { snprintf(why, why_len, "the game DLL is from before the vertex pass's precompile"); return NULL; }
     return f();      /* the DLL stays loaded: the text is its constant */
 }

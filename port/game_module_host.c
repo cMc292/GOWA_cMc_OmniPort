@@ -76,13 +76,13 @@ int game_module_where(wchar_t* path, size_t n)
     const DWORD len = GetModuleFileNameW(NULL, p, MAX_PATH);
     wchar_t* slash = len && len < MAX_PATH ? wcsrchr(p, L'\\') : NULL;
     if (slash) {
-        wcscpy(slash + 1, L"ascension_game.dll");
+        wcscpy(slash + 1, L"gowa_cmc_omniport_game.dll");
         if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) {
             swprintf(path, n, L"%ls", p);
             return 1;
         }
     }
-    game_module_built(path, n, L"ascension_game.dll");
+    game_module_built(path, n, L"gowa_cmc_omniport_game.dll");
     return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES ? 2 : 0;
 }
 
@@ -120,10 +120,10 @@ int game_module_state(void)
     game_module_kit(p, sizeof p / sizeof p[0], L"kit-id.txt");
     first_line(p, kit, sizeof kit);
     if (where == 0) return kit[0] ? 1 : 3;
-    /* Built here: ascension_game.ini says for what (gowa.py kit-build). */
+    /* Built here: gowa_cmc_omniport_game.ini says for what (gowa.py kit-build). */
     int abi = -1;
     char built_kit[96] = "", line[200];
-    game_module_built(p, sizeof p / sizeof p[0], L"ascension_game.ini");
+    game_module_built(p, sizeof p / sizeof p[0], L"gowa_cmc_omniport_game.ini");
     FILE* f = _wfopen(p, L"rb");
     const int said = f != NULL;
     if (f) {
@@ -138,14 +138,14 @@ int game_module_state(void)
     return abi == GAME_MODULE_ABI && !strcmp(kit, built_kit) ? 0 : 2;
 }
 
-/* Whether the game's code built here was built with Optimise for this PC: its ascension_game.ini says "pgo = on (...)",
+/* Whether the game's code built here was built with Optimise for this PC: its gowa_cmc_omniport_game.ini says "pgo = on (...)",
  * or "pgo = none (...)" when the training did not get through, against "pgo = off" or no such line (gowa.py kit-build). */
 int game_module_pgo(void)
 {
     wchar_t p[MAX_PATH + 64];
     char line[200];
     int pgo = 0;
-    game_module_built(p, sizeof p / sizeof p[0], L"ascension_game.ini");
+    game_module_built(p, sizeof p / sizeof p[0], L"gowa_cmc_omniport_game.ini");
     FILE* f = _wfopen(p, L"rb");
     if (!f) return 0;
     while (fgets(line, sizeof line, f))
@@ -159,7 +159,7 @@ int game_module_load(void)
 {
     wchar_t path[MAX_PATH + 64];
     if (!game_module_where(path, sizeof path / sizeof path[0])) {
-        fprintf(stderr, "[module] no ascension_game.dll beside the program or in %ls: the launcher builds it\n", path);
+        fprintf(stderr, "[module] no gowa_cmc_omniport_game.dll beside the program or in %ls: the launcher builds it\n", path);
         return 0;
     }
     HMODULE dll = LoadLibraryExW(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
@@ -167,7 +167,7 @@ int game_module_load(void)
         fprintf(stderr, "[module] could not load %ls: error %lu\n", path, GetLastError());
         return 0;
     }
-    const GameModuleInit init = (GameModuleInit)(void*)GetProcAddress(dll, "ascension_game_init");
+    const GameModuleInit init = (GameModuleInit)(void*)GetProcAddress(dll, "gowa_cmc_omniport_game_init");
     host_fill();
     if (!init || !init(&s_api, &s_module)) {
         fprintf(stderr, "[module] %ls was built for another version of this program\n", path);

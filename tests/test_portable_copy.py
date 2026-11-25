@@ -93,7 +93,7 @@ class PortableCopy(unittest.TestCase):
             "shader_cache = %s/d3d12_shader_cache.bin\nscaling = fsr3\n" % (o, o.upper(), o, fwd)).encode())
         self.put(o, "GOWA.elf", data=b"\x7fELF made up")
         self.put(o, "d3d12_shader_cache.bin.dxil", data=b"cache" * 100)
-        self.put(o, "game-code", "ascension_game.dll", data=b"MZ dll")
+        self.put(o, "game-code", "gowa_cmc_omniport_game.dll", data=b"MZ dll")
         self.put(o, "game-code", "work", "analysis", "big.bin", data=b"w" * 5000)
         self.put(o, "logs", "session-1.log", data=b"log")
         self.put(o, "gamedata", "dev_hdd0", "home", "00000001", "savedata", "BCUS98232-PROFDATA-0", "SAVEDATA",
@@ -136,7 +136,7 @@ class PortableCopy(unittest.TestCase):
         self.assertEqual(failed, 0, note)
         self.assertIn("[portable] copied from", note)
         n = self.new
-        for rel in ("GOWA.elf", "d3d12_shader_cache.bin.dxil", os.path.join("game-code", "ascension_game.dll"),
+        for rel in ("GOWA.elf", "d3d12_shader_cache.bin.dxil", os.path.join("game-code", "gowa_cmc_omniport_game.dll"),
                     os.path.join("gamedata", "dev_hdd0", "home", "00000001", "savedata", "BCUS98232-PROFDATA-0",
                                  "SAVEDATA"),
                     os.path.join("gamedata", "dev_hdd0", "game", "NPUA80918-DATA", "USRDIR", "x.bin")):

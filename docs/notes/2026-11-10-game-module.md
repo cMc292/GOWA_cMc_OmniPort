@@ -1,7 +1,7 @@
 # The game's code as a DLL of its own (2026-11-10)
 
 The Kit release builds the code translated from the game on the player's PC. Its first step: that code goes into
-`ascension_game.dll`, and the program is built without it. `PORT_GAME_MODULE` (CMake, off by default) switches it. Off,
+`gowa_cmc_omniport_game.dll`, and the program is built without it. `PORT_GAME_MODULE` (CMake, off by default) switches it. Off,
 the build is one exe as before, which is what the Prebuilt release ships.
 
     GOWA_BUILD_DIR=build-kit py scripts/gowa.py build -D PORT_GAME_MODULE=ON
@@ -24,7 +24,7 @@ The other way, the program takes only the lifted function table. `port/` calls n
 ## How
 
 - `port/game_module.h` lists all of it. The program fills one table (`game_module_host.c`) and the DLL takes it in
-  `ascension_game_init` (`game_module.c`). Each function becomes a thunk of one jump; each data item a copy, made once
+  `gowa_cmc_omniport_game_init` (`game_module.c`). Each function becomes a thunk of one jump; each data item a copy, made once
   (`game_module_sync`) after the patches are applied and before the guest runs, so lifted code reads it as before.
 - The DLL is linked with `/NODEFAULTLIB /NOENTRY`. It runs its own constructors, where the lifted SPU code registers
   itself, and defines `_fltused`, `__chkstk` and the TLS directory that the C runtime would otherwise provide.
@@ -51,7 +51,7 @@ The other way, the program takes only the lifted function table. `port/` calls n
 
 - Prebuilt unchanged: built after this change, its `.text`, `.data`, `.pdata`, `.tls`, `.rsrc` and `.reloc` are byte
   for byte those of the exe before. `.rdata` differs only in the 15 bytes of the two commit names.
-- Kit: `Ascension-R.exe` 3.4 MB, `ascension_game.dll` 84.9 MB. The DLL imports one function and exports one.
+- Kit: `Ascension-R.exe` 3.4 MB, `gowa_cmc_omniport_game.dll` 84.9 MB. The DLL imports one function and exports one.
 - Gate: the fight in the test saves (`logs/user-p2c`, no damage to Kratos, FSR 1 at 1280x720), 8 runs in the order
   Prebuilt, Kit, Kit, Prebuilt, Kit, Prebuilt, Prebuilt, Kit, with 9 windows from 5 to 95 s after the load:
 

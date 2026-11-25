@@ -266,7 +266,7 @@ The Kit's DLL from this GOWA.elf is phase 6's whole run (the same file as NPUA80
 |---|---|
 | first start | the launcher searched by itself: the EU disc and its update on E:, `Game folder set` |
 | decrypt | at once after it: EBOOT.BIN 4.5 s, GOWA.SELF with 2 narrow keys 0.6 s, `4bf75c89...`; no key in the log |
-| build | at once after it, 5:44: `ascension_game.dll` `f317f78f...`, the DLL NPUA80918's GOWA.elf makes (alpha.13's) |
+| build | at once after it, 5:44: `gowa_cmc_omniport_game.dll` `f317f78f...`, the DLL NPUA80918's GOWA.elf makes (alpha.13's) |
 | first play | the shader precompile 243 s; the language prompt (Cross), the movie 142 s, New Game, the opening level |
 | save, quit, load | a second start's New Game saved its first checkpoint 97 s into the level; a third start's Continue Game loaded it, into Megaera's fight |
 | French, German | first starts on fresh hdd0s with `system.language` fr and de: the menus and the welcome note in each |

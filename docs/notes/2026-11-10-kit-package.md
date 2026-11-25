@@ -16,7 +16,7 @@ The fourth step of the Kit release, after the DLL split, the toolchain and the s
 3. `release_problems`, now over every file: every program and library finds what it imports beside it or in
    System32, and no file but the licenses holds a path of this PC, the Windows user name, or the git name or e-mail.
 4. `package_audit` looks at every file for the game:
-   - by name, type and folder (an ELF, SELF, PKG, PSARC, EDAT, RAP, EBOOT.BIN, PARAM.SFO, `ascension_game.dll`, a
+   - by name, type and folder (an ELF, SELF, PKG, PSARC, EDAT, RAP, EBOOT.BIN, PARAM.SFO, `gowa_cmc_omniport_game.dll`, a
      map, an object; `game-code`, `recompiled`, `spu`, `analysis`, `work`), and by its first bytes;
    - lifted code: more than 2,000 lines with `ctx->gpr[` (the hand-written routines have at most 310);
    - PS3 keys (`check_repo`) in every file this port makes;

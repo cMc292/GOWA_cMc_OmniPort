@@ -1,7 +1,7 @@
 /*
  * Ascension-R -- what the game's code needs from the program when it is a DLL of its own
  *
- * The Kit release (PORT_GAME_MODULE) builds the game's code into ascension_game.dll on the player's PC, against nothing:
+ * The Kit release (PORT_GAME_MODULE) builds the game's code into gowa_cmc_omniport_game.dll on the player's PC, against nothing:
  * no import library, no C runtime. The program fills one table with what the DLL calls (game_module_host.c), and the DLL
  * goes through it (game_module.c). The lists are every symbol the lifted code and the native routines take from outside
  * themselves; a new one is a link error of the DLL, and goes here.

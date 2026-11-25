@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every function scripts/ppu_hooks.json has the lift call is in the Kit's table (port/game_module.h).
 
-The lifted code calls a hook by name, and in the Kit's ascension_game.dll that name is one jump through the table the
+The lifted code calls a hook by name, and in the Kit's gowa_cmc_omniport_game.dll that name is one jump through the table the
 program fills, GAME_MODULE_FUNCS. A hook left out of it links in the one exe of a source build and fails the DLL's
 link on the player's PC. CI has no game to build the DLL from, so this compares the two lists.
 

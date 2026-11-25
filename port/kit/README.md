@@ -1,6 +1,6 @@
 # The Kit's toolchain files
 
-What the Kit release needs to build the game's DLL (`ascension_game.dll`) on a player's PC with clang-cl and
+What the Kit release needs to build the game's DLL (`gowa_cmc_omniport_game.dll`) on a player's PC with clang-cl and
 lld-link alone: no Visual Studio, no Windows SDK, no import library of a C runtime.
 
 - `include/`: the C library declarations that the lifted code and the native routines use (`stdio.h`, `stdlib.h`,

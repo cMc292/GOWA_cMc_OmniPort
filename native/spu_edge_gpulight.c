@@ -988,7 +988,7 @@ static const char s_eg_hlsl[] =
     "}\n";
 static const char* eg_hlsl(void) { return s_eg_hlsl; }
 
-/* The text, for the precompile (port/precompile.cpp; the Kit's DLL hands it over as ascension_game_vertex_pass):
+/* The text, for the precompile (port/precompile.cpp; the Kit's DLL hands it over as gowa_cmc_omniport_game_vertex_pass):
  * built into the shader cache before the game starts, it is read from there at the first lit draw. */
 const char* edge_gpul_vertex_pass_hlsl(void) { return s_eg_hlsl; }
 
