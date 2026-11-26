@@ -90,7 +90,7 @@ const Row k_rows[] = {
 };
 
 struct Cat { const wchar_t* name; int first, n; };
-const Cat k_cats[] = { { L"Pantalla", 0, 3 }, { L"Escalado", 3, 3 }, { L"Fotogramas", 6, 3 }, { L"Imagen", 9, 7 } };
+const Cat k_cats[] = { { L"Pantalla", 0, 3 }, { L"Escalado", 3, 3 }, { L"Fotogramas", 6, 4 }, { L"Imagen", 10, 7 } };
 enum { NCAT = 4, NROW = (int)(sizeof k_rows / sizeof k_rows[0]) };
 
 /* The panel's own units. */
