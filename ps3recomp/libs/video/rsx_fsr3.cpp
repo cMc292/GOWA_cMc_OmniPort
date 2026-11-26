@@ -535,6 +535,12 @@ void rsx_fsr3_fg_destroy(void)
  * of the rate it is judged on. */
 void rsx_fsr3_fg_floor(double fps) { s_floor = fps; }
 
+/* XeSS: the depth and motion targets, and the pass' own objects, without FSR's upscaler context. */
+int rsx_fsr3_motion_targets(void* device, unsigned render_w, unsigned render_h)
+{
+    return fsr3_targets((ID3D12Device*)device, render_w, render_h);
+}
+
 /* XeSS: the motion vectors and the depth this module computes, and the units they are in. */
 void rsx_fsr3_set_motion_units(float sx, float sy) { s_motion_units_x = sx; s_motion_units_y = sy; }
 void rsx_fsr3_get_textures(void** motion, void** depth)
@@ -568,6 +574,32 @@ static bool fsr3_cut(const fsr3_camera& a, const fsr3_camera& b)
     double d[3] = { a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2] };
     const double moved = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     return turn < FSR3_CUT_COS || moved > FSR3_CUT_MOVE * a.znear || fabs(a.fov - b.fov) > FSR3_CUT_FOV * a.fov;
+}
+
+/* XeSS: the depth and the motion vectors, made by this module's own pass, without going through the FSR upscaler's
+ * state (rsx_fsr3_prepare keeps the frame's history for it): the caller hands the camera of this frame and of the
+ * last one, and 0 history means the pass starts over. Returns 1 when the pass ran. */
+int rsx_fsr3_motion_pass(void* cmd, const void* depth_tex, const void* objects_tex,
+                         const float* cam_now, const float* cam_prev, float z_scale, float z_offset)
+{
+    if (!cmd || !depth_tex || !cam_now || !fsr3_inputs_init(s_dev)) return 0;
+    fsr3_camera a, b;
+    if (!fsr3_pose(cam_now, z_scale, z_offset, &a)) return 0;
+    double inv[4][4], rep[4][4];
+    if (!m4_inverse(a.m, inv)) return 0;
+    const int prev_ok = cam_prev && fsr3_pose(cam_prev, z_scale, z_offset, &b) && !fsr3_cut(a, b);
+    for (int r = 0; r < 4; r++)
+        for (int k = 0; k < 4; k++) {
+            double v = r == k ? 1.0 : 0.0;
+            if (prev_ok) {
+                v = 0.0;
+                for (int i = 0; i < 4; i++) v += b.m[r][i] * inv[i][k];
+            }
+            rep[r][k] = v;
+        }
+    fsr3_inputs((ID3D12GraphicsCommandList*)cmd, (ID3D12Resource*)depth_tex, (ID3D12Resource*)objects_tex, rep,
+                z_scale, z_offset);
+    return 1;
 }
 
 int rsx_fsr3_prepare(void* cmd_list, const rsx_fsr3_frame* f)

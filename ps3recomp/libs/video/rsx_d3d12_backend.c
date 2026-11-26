@@ -7492,23 +7492,17 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
         s_xess_want = 0;
         return 0;
     }
-    /* The motion this port computes is in UV units; XeSS takes pixels. */
-    printf("[xess] run: %ux%u -> %ux%u, hud %d, prepared %d%c", s_d3d.pw, s_d3d.ph, s_d3d.bb_w, s_d3d.bb_h,
-           s_fg.copied, s_fg.depth_ok, 10);
-    /* The motion pass is FSR's: its upscaler's objects are what rsx_fsr3_prepare expects to find made (up_run
-     * makes them the frame before). They are unused by XeSS, but prepare needs them. */
-    if (!s_up.ready) {
-        const float sharp = s_d3d.pp_stops < 0.0f ? -1.0f : 1.0f - s_d3d.pp_stops;
-        if (!rsx_fsr3_up_create(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph, sharp)) {
-            s_xess_want = 0;
-            return 0;
-        }
-        s_up.ready = 1;
-    }
+    /* The motion this port computes is in UV units; XeSS takes pixels. The pass is this port's own (not the FSR
+     * upscaler's history): the fields the marker copied are what it needs. */
+    if (!rsx_fsr3_motion_targets(s_d3d.device, s_d3d.pw, s_d3d.ph)) { s_xess_want = 0; return 0; }
     rsx_fsr3_set_motion_units((float)s_d3d.pw, (float)s_d3d.ph);
-    rsx_fsr3_frame f;
-    fg_desc(&f);
-    if (!rsx_fsr3_prepare(s_d3d.cmd_list, &f)) return 0;
+    static float cam_prev[16];
+    static int cam_prev_ok;
+    if (!rsx_fsr3_motion_pass(s_d3d.cmd_list, s_fg.depth, NULL, s_fg.cam, cam_prev_ok ? cam_prev : NULL,
+                              s_fg.z_scale, s_fg.z_offset))
+        return 0;
+    memcpy(cam_prev, s_fg.cam, sizeof cam_prev);
+    cam_prev_ok = 1;
     void* motion = NULL;
     void* depth = NULL;
     rsx_fsr3_get_textures(&motion, &depth);
