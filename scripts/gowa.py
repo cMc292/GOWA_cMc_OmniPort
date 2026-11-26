@@ -1400,6 +1400,7 @@ def cmd_build(args):
     if not rc:
         write_settings(ffmpeg)
         copy_dxc()
+    copy_locale()
         copy_fsr()
         copy_sdl3(sdl3)
         copy_vc_runtime(env)
@@ -1419,6 +1420,18 @@ def copy_dxc():
         to = os.path.join(BUILD, f)
         if not os.path.isfile(to) or os.path.getmtime(to) != os.path.getmtime(os.path.join(src, f)):
             shutil.copy2(os.path.join(src, f), to)
+
+
+def copy_locale():
+    """The launcher's locale\\<code>.lang files beside the exe (i18n.cpp reads them from there)."""
+    src = os.path.join(ROOT, "locale")
+    if not os.path.isdir(src):
+        return
+    dst = os.path.join(BUILD, "locale")
+    os.makedirs(dst, exist_ok=True)
+    for name in os.listdir(src):
+        if name.endswith(".lang"):
+            shutil.copy2(os.path.join(src, name), os.path.join(dst, name))
 
 
 def copy_sdl3(sdl3):

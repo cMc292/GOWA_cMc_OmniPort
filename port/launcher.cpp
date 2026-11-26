@@ -1412,9 +1412,10 @@ static IDWriteTextLayout* layout(const wchar_t* s, IDWriteTextFormat* f, float w
     return l;
 }
 /* Text in a box, its first pixel on a whole device pixel. */
-static void text(const wchar_t* s, IDWriteTextFormat* f, D2D1_RECT_F r, unsigned rgb, float a = 1.0f,
+static void text(const wchar_t* s0, IDWriteTextFormat* f, D2D1_RECT_F r, unsigned rgb, float a = 1.0f,
                  DWRITE_TEXT_ALIGNMENT al = DWRITE_TEXT_ALIGNMENT_LEADING)
 {
+    const wchar_t* s = tr_any(s0);
     const float w = r.right - r.left, h = r.bottom - r.top;
     IDWriteTextLayout* l = NULL;
     if (!s || !*s || w <= 0.0f || h <= 0.0f) return;
@@ -1429,8 +1430,9 @@ static void text(const wchar_t* s, IDWriteTextFormat* f, D2D1_RECT_F r, unsigned
     l->Release();
 }
 /* How wide a text is on one line. */
-static float text_w(const wchar_t* s, IDWriteTextFormat* f)
+static float text_w(const wchar_t* s0, IDWriteTextFormat* f)
 {
+    const wchar_t* s = tr_any(s0);
     IDWriteTextLayout* l = layout(s, f, 4096.0f, 256.0f);
     float w = 0.0f;
     if (l) {

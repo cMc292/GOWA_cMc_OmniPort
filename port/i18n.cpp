@@ -106,6 +106,14 @@ const wchar_t* i18n_tr(const wchar_t* key, const wchar_t* fallback)
     return it == g_text.end() || it->second.empty() ? fallback : it->second.c_str();
 }
 
+/* Any drawn text, by its English: translated when the chosen locale has it, else as it is. */
+const wchar_t* tr_any(const wchar_t* s)
+{
+    if (!s || !*s) return s;
+    const auto it = g_text.find(s);
+    return it == g_text.end() || it->second.empty() ? s : it->second.c_str();
+}
+
 const wchar_t* i18n_language(void)
 {
     return g_language.c_str();
