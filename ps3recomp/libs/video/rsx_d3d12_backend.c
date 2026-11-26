@@ -1132,7 +1132,10 @@ static void rdoc_request(void)
 static int s_fg_mode;       /* 0 off, 1 passthrough, 2 on */
 static int s_xess_want;     /* graphics.scaling = xess: XeSS upscales the scene */
 static int fg_targets(void);
-static int s_xess_reset = 1; /* its history starts over on the first frame, and after a resize */
+static int s_xess_reset = 1;
+/* graphics.scaling = xess picked while playing: the context is made after a Present (its init records its own
+ * work), and taking it away is just to stop calling it. -1 none, 0 off, 1 on. */
+static int s_xess_live_req = -1; /* its history starts over on the first frame, and after a resize */
 /* The swap chain is FSR 3's (wrapped at the boot): its format cannot be changed, nor its buffers resized behind
  * AMD's chain, so the live HDR and resolution changes stand down while it is. */
 static int s_swap_wrapped;
@@ -18614,8 +18617,17 @@ static void live_settings(void)
         const char* sc = ps3_settings_str("graphics", "scaling", NULL, "bilinear");
         const int mode = ps3_settings_ieq(sc, "fsr1") ? 2 : ps3_settings_ieq(sc, "sharp") ? 1 : 0;
         const int is3 = ps3_settings_ieq(sc, "fsr3");
-        if (was < 0) was = s_up.want ? 3 : s_d3d.pp_mode;
-        else if (is3 && was != 3) {
+        const int isx = ps3_settings_ieq(sc, "xess");
+        if (was < 0) was = s_xess_want ? 4 : s_up.want ? 3 : s_d3d.pp_mode;
+        else if (isx && was != 4) {
+            was = 4;
+            s_xess_live_req = 1;
+            printf("[D3D12] scaling = XeSS (live, after the next Present)%c", 10);
+        } else if (!isx && was == 4) {
+            was = mode;
+            s_xess_live_req = 0;
+            printf("[D3D12] scaling: XeSS off (live)%c", 10);
+        } else if (is3 && was != 3) {
             was = 3;
             printf("[D3D12] scaling = fsr3 needs a start (its own swap chain); the rest applies now%c", 10);
         } else if (!is3 && mode != s_d3d.pp_mode) {
@@ -19376,6 +19388,32 @@ skip_dump_consider: ;
             if (!hdr_live(want)) {
                 ps3_settings_set("display", "hdr", s_hdr ? "on" : "off");
                 ps3_settings_save(NULL);
+            }
+        }
+        if (s_xess_live_req >= 0) {
+            const int want = s_xess_live_req;
+            s_xess_live_req = -1;
+            if (!want) {
+                s_xess_want = 0;
+                rsx_xess_destroy();
+                printf("[D3D12] XeSS: off%c", 10);
+            } else if (!(s_swap_wrapped || s_fg_mode || s_up.want)) {
+                /* The HUD-less targets carry the UAV flag and the presentation's views only when they are made
+                 * knowing XeSS may write them: they are made again here. */
+                rsx_xess_destroy();
+                s_xess_want = 1;
+                for (int i = 0; i < 2; i++)
+                    if (s_fg.hud_out[i]) { s_fg.hud_out[i]->lpVtbl->Release(s_fg.hud_out[i]); s_fg.hud_out[i] = NULL; }
+                s_fg_ready = 0;
+                if (!fg_targets() || !rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph)) {
+                    s_xess_want = 0;
+                    printf("[D3D12] XeSS: could not be made now; bilinear%c", 10);
+                } else {
+                    s_xess_reset = 1;
+                    printf("[D3D12] XeSS: on%c", 10);
+                }
+            } else {
+                printf("[D3D12] XeSS: stands down, FSR 3 owns the swap chain (a start applies it)%c", 10);
             }
         }
         if (s_live_rs_req > 0.0f) {
