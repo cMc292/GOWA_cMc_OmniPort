@@ -5315,9 +5315,10 @@ static int pp_init(void)
         printf("[D3D12] the upscaler is not needed: the render is the display's size (no jitter)%c", 10);
         s_up.want = 0;
     }
-    if (s_up.want && up_init(pd) != 0) {
+    if ((s_up.want || s_xess_want) && up_init(pd) != 0) {
         printf("[D3D12] the upscaler's last pass failed; FSR 1%c", 10);
         s_up.want = 0;
+        s_xess_want = 0;
     }
     /* XeSS: the context is made here, with the device, not at the first frame (its init records its own work). */
     if (s_xess_want) {
@@ -7507,7 +7508,8 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     void* depth = NULL;
     rsx_fsr3_get_textures(&motion, &depth);
     if (!motion || !depth) return 0;
-    ID3D12Resource* color = s_fg.copied ? s_fg.hud_src : disp;
+    if (!s_fg.copied || !s_fg.hud_src) return 0;   /* no clean picture this frame: the normal pass shows it */
+    ID3D12Resource* color = s_fg.hud_src;
     const D3D12_RESOURCE_STATES read = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     s_fg.hud_i ^= 1;
     ID3D12Resource* out = s_fg.hud_out[s_fg.hud_i];
@@ -7523,18 +7525,8 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     }
     grade_dispatch(out, s_fg.hud_i);
     pp_barrier(out, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, read);
-    /* XeSS' output into the back buffer through the bilinear presentation pass (its description is there whether
-     * FSR's upscaler was made or not; up_draw's own root and pipeline belong to FSR's). */
-    {
-        D3D12_CPU_DESCRIPTOR_HANDLE hv;
-        s_d3d.pp_srv_heap->lpVtbl->GetCPUDescriptorHandleForHeapStart(s_d3d.pp_srv_heap, &hv);
-        hv.ptr += PP_SLOT_UP(s_fg.hud_i, fi) * s_d3d.device->lpVtbl->GetDescriptorHandleIncrementSize(
-                      s_d3d.device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-        s_d3d.device->lpVtbl->CreateShaderResourceView(s_d3d.device, out, NULL, hv);
-        const float c[5] = { (float)s_d3d.pw, (float)s_d3d.ph, (float)s_d3d.bb_w, (float)s_d3d.bb_h, 0.0f };
-        pp_barrier(bb, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-        pp_draw(s_d3d.pp_pso, PP_SLOT_UP(s_fg.hud_i, fi), bb_rtv, c);
-    }
+    pp_barrier(bb, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    up_draw(PP_SLOT_UP(s_fg.hud_i, fi), s_fg.copied, bb_rtv);
     s_fg.ready = 1;
     return 1;
 }
