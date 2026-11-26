@@ -3481,6 +3481,10 @@ static volatile LONG s_ovn_user_hidden;   /* F10: hide/show the performance pane
 /* A key the port wants first (the graphics settings over the game, F1): 1 when it took it. */
 static int (*s_ov_key_hook)(int vk);
 void rsx_d3d12_backend_set_key_hook(int (*fn)(int vk)) { s_ov_key_hook = fn; }
+/* The presentation pass's description, kept: its shaders carry the colour grade, which the panel changes while
+ * playing, and making them again needs it. */
+static D3D12_GRAPHICS_PIPELINE_STATE_DESC s_pp_pd;
+
 static volatile LONG s_tex_drop;       /* F9: every held texture uploaded again (vp_upload_tex_slot) */
 static int s_shot_cap;                 /* RSX_CAP_SHOT: this frame's shot also captures it */
 static void ov_toast(const char* msg);
@@ -5198,6 +5202,7 @@ static int pp_init(void)
         if (i == sizeof k / sizeof k[0])
             printf("[D3D12] graphics.sharpening = %s is not off, low, medium, high or max; high\n", sh);
     }
+    s_pp_pd = pd;   /* the grade is in these shaders: they are made again when it changes */
     if (s_d3d.pp_mode == 2) {
         /* Both passes always: sharpening is one of the settings the panel changes while playing, and a pass that
          * was not made at the boot cannot be turned on later. */
@@ -18116,6 +18121,42 @@ static void drop_shadow_targets(float old)
     printf("[D3D12] shadow targets dropped: %d depth, %d colour (for %gx)%c", dss, rts, old, 10);
 }
 
+/* The presentation pass's shaders, made again with the colour grade as the settings have it now. */
+static void pp_shaders_rebuild(void)
+{
+    if (s_d3d.pp_mode != 2 || !s_pp_pd.pRootSignature) return;
+    wait_for_gpu();
+    for (int pass = 0; pass < 2; pass++) {
+        ID3DBlob* fb = (ID3DBlob*)rsx_fsr1_compile(pass, s_grade.prefix);
+        if (!fb) continue;
+        D3D12_GRAPHICS_PIPELINE_STATE_DESC pd = s_pp_pd;
+        pd.PS.pShaderBytecode = fb->lpVtbl->GetBufferPointer(fb);
+        pd.PS.BytecodeLength = fb->lpVtbl->GetBufferSize(fb);
+        ID3D12PipelineState* made = NULL;
+        if (SUCCEEDED(s_d3d.device->lpVtbl->CreateGraphicsPipelineState(s_d3d.device, &pd, &IID_ID3D12PipelineState,
+                                                                        (void**)&made))) {
+            ID3D12PipelineState** slot = pass ? &s_d3d.pp_pso_rcas : &s_d3d.pp_pso_easu;
+            if (*slot) (*slot)->lpVtbl->Release(*slot);
+            *slot = made;
+        }
+        fb->lpVtbl->Release(fb);
+    }
+}
+
+/* The cached guest pipelines, made again as the draws ask: their shaders were decompiled with the settings as
+ * they were (the shadow filter is written into the sampling code). GPU idle. */
+static void drop_vp_fp(void)
+{
+    if (!s_d3d.vp_fp_n) return;
+    wait_for_gpu();
+    for (int i = 0; i < s_d3d.vp_fp_n; i++) {
+        if (s_d3d.vp_fp[i].pso) s_d3d.vp_fp[i].pso->lpVtbl->Release(s_d3d.vp_fp[i].pso);
+        sj_release(s_d3d.vp_fp[i].job);
+    }
+    s_d3d.vp_fp_n = 0;
+    vp_fp_index_rebuild();
+}
+
 /* The settings the port's panel can change while the game runs (its EN VIVO): read again every frame, which is a
  * hash lookup, and the effects take them as they are: ambient occlusion makes or drops its own target and skips its
  * pass when it is off, and a shadow map's factor is in the size of the surfaces it makes, so those are dropped and
@@ -18127,6 +18168,40 @@ static void live_settings(void)
     if (want != s_ao) {
         s_ao = want;
         printf("[D3D12] ambient occlusion: %s (live)%c", want == 2 ? "high" : want ? "on" : "off", 10);
+    }
+
+    /* Contrast and vibrance: their grade is written into the shaders that end the picture, guest programs and the
+     * presentation pass alike, so those are made again (a short hitch, as the shadow filter's). */
+    {
+        static const float vib[5] = { 0.0f, 0.2f, 0.4f, 0.6f, 0.9f };
+        static const float con[5] = { 0.0f, 0.15f, 0.3f, 0.45f, 0.65f };
+        const float v = grade_level("vibrance", vib), k = grade_level("contrast", con);
+        static float was_v = -1.0f, was_k = -1.0f;
+        if (was_v < 0.0f) { was_v = s_grade.v; was_k = s_grade.k; }
+        if (v != was_v || k != was_k) {
+            was_v = v;
+            was_k = k;
+            grade_read();
+            printf("[D3D12] colour grade: vibrance %.2f, contrast %.2f (live, the shaders are made again)%c",
+                   s_grade.v, s_grade.k, 10);
+            drop_vp_fp();
+            pp_shaders_rebuild();
+        }
+    }
+
+    /* The shadow filter is written into the decompiled sampling code, so a change means the cached pipelines are
+     * made again (a short hitch the first time each one is used). */
+    {
+        static int was = -1;
+        const int now = ps3_settings_ieq(ps3_settings_str("graphics", "shadow_filter", "D3D12_SHADOW_FILTER", "game"),
+                                         "smooth");
+        if (was < 0) was = now;
+        else if (now != was) {
+            was = now;
+            printf("[D3D12] shadow filter: %s (live, the guest's programs are made again)%c",
+                   now ? "smooth" : "the game's", 10);
+            drop_vp_fp();
+        }
     }
 
     /* Anisotropy: the level lives in each sampler, so the samplers made so far (a cache by guest state) are
