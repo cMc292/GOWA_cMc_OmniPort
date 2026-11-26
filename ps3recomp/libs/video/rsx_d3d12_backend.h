@@ -71,6 +71,8 @@ void rsx_d3d12_backend_trophy(const char* caption, const char* name, int grade,
 /* How much wider than the title's 16:9 the picture is to be: 1 unless display.ultrawide is on and the monitor the game is on
  * (or display.window_size, windowed) is wider. */
 float rsx_d3d12_backend_wide_ratio(void);
+/* A key handler the port installs for the game's window: 1 when it took the key. */
+void rsx_d3d12_backend_set_key_hook(int (*fn)(int vk));
 
 /* Where the game's window opens: on the monitor with this point on it (a launcher's window, say), given before the window is
  * made; centred in its work area, or covering it borderless. Without one, Windows places the window. */

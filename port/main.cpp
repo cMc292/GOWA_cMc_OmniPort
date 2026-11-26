@@ -1518,6 +1518,7 @@ extern "C" int gowa_prebuild(void);
 
 /* A variable the title needs, unless the environment already has one. */
 extern "C" void gowa_skel_prop_start(void);   /* skel_prop.c */
+extern "C" void gowa_ingsettings_start(void);   /* ingsettings.cpp */
 
 static void env_default(const char* name, const char* value)
 {
@@ -2030,6 +2031,7 @@ int main(int argc, char** argv)
     gowa_title_patches_apply();   /* [patches]: the ones switched on (patches.cpp) */
     gowa_cheats_apply();          /* [cheats]: cheats.cpp */
     gowa_trophies_start();        /* a notice for each trophy unlocked: trophies.cpp */
+    gowa_ingsettings_start();     /* the graphics settings over the game, F1 (ingsettings.cpp) */
 #ifdef PORT_GAME_MODULE
     game_module_sync();
 #endif

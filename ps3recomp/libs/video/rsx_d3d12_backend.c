@@ -3478,6 +3478,9 @@ static int  s_borderless;
 static RECT s_windowed_rect;   /* the frame's rectangle before going borderless */
 static volatile LONG s_shot_pending;   /* F12: write the next presented frame (shot_png) */
 static volatile LONG s_ovn_user_hidden;   /* F10: hide/show the performance panel */
+/* A key the port wants first (the graphics settings over the game, F1): 1 when it took it. */
+static int (*s_ov_key_hook)(int vk);
+void rsx_d3d12_backend_set_key_hook(int (*fn)(int vk)) { s_ov_key_hook = fn; }
 static volatile LONG s_tex_drop;       /* F9: every held texture uploaded again (vp_upload_tex_slot) */
 static int s_shot_cap;                 /* RSX_CAP_SHOT: this frame's shot also captures it */
 static void ov_toast(const char* msg);
@@ -3639,6 +3642,7 @@ static LRESULT CALLBACK d3d12_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         break;   /* Alt+F4 and the rest: the default */
     case WM_KEYDOWN:
         if (ps3_sysdlg_key((int)wp)) return 0;   /* a system question up takes Enter, Esc and the arrows */
+        if (s_ov_key_hook && s_ov_key_hook((int)wp)) return 0;
         if (wp == VK_F11) {
             if (!(lp & (1 << 30))) {
                 d3d12_set_borderless(hwnd, !s_borderless);

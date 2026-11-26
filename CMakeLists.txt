@@ -283,6 +283,7 @@ add_executable(${PROJECT_NAME}
     port/game_find.cpp
     port/game_prepare.cpp
     port/skel_prop.c
+    port/ingsettings.cpp
     port/edge_prop.c
     port/portable_copy.cpp
     port/stubs.cpp
