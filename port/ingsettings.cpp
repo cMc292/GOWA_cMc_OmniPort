@@ -358,13 +358,22 @@ void show_panel(int on)
         const float kh = fh / (float)DH;
         if (kh < k) k = kh;
         k *= 0.78f;                 /* a margin of picture round it */
-        if (k > 1.5f) k = 1.5f;
+        if (k > 1.2f) k = 1.2f;
         if (k < 0.5f) k = 0.5f;
         s_k = k;
         s_w = S(DW);
         s_h = S(DH);
-        const int px = fr.left + (fw - s_w) / 2;
-        const int py = fr.top + (fh - s_h) / 2;
+        /* Centred in the game's frame, then kept inside the monitor's work area: a frame that reports more than
+         * the screen shows leaves the panel where it can be seen. */
+        RECT work = monitor_work();
+        if (s_w > work.right - work.left - S(40)) { s_k *= (work.right - work.left - S(40)) / (float)s_w; s_w = S(DW); s_h = S(DH); }
+        if (s_h > work.bottom - work.top - S(40)) { s_k *= (work.bottom - work.top - S(40)) / (float)s_h; s_w = S(DW); s_h = S(DH); }
+        int px = fr.left + (fw - s_w) / 2;
+        int py = fr.top + (fh - s_h) / 2;
+        if (px + s_w > work.right) px = work.right - s_w - S(16);
+        if (py + s_h > work.bottom) py = work.bottom - s_h - S(16);
+        if (px < work.left + S(16)) px = work.left + S(16);
+        if (py < work.top + S(16)) py = work.top + S(16);
         s_row = k_cats[s_cat].first;
         SetWindowPos(s_win, HWND_TOPMOST, px, py, s_w, s_h, SWP_SHOWWINDOW);
         save_backdrop();
