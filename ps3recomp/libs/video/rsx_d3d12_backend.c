@@ -3483,6 +3483,10 @@ static u32    s_lock_n  = 0;
 static int  s_borderless;
 static RECT s_windowed_rect;   /* the frame's rectangle before going borderless */
 static volatile LONG s_shot_pending;   /* F12: write the next presented frame (shot_png) */
+/* F2: modo foto. The port's own overlays come off the picture and the frame is written as a PNG: paused with the
+ * game's own start button, what is captured is the game without the port's marks. The game's HUD is another
+ * thing (it is in the picture; see the notes). */
+static volatile LONG s_photo_hide;
 static volatile LONG s_ovn_user_hidden;   /* F10: hide/show the performance panel */
 /* A key the port wants first (the graphics settings over the game, F1): 1 when it took it. */
 static int (*s_ov_key_hook)(int vk);
@@ -3729,6 +3733,13 @@ static LRESULT CALLBACK d3d12_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
         } else if (wp == VK_F12) {
             if (!(lp & (1 << 30))) InterlockedExchange(&s_shot_pending, 1);
+        } else if (wp == VK_F2) {
+            if (!(lp & (1 << 30))) {
+                const LONG on = InterlockedCompareExchange(&s_photo_hide, 0, 0);
+                InterlockedExchange(&s_photo_hide, on ? 0 : 1);
+                if (!on) InterlockedExchange(&s_shot_pending, 1);
+                printf("[D3D12] photo mode: %s%c", on ? "off" : "on (overlays hidden, the frame is written)", 10);
+            }
         } else if (wp == VK_F9) {
             /* Every texture read again from the game's memory: if that mends a broken picture,
              * what broke was the copy held here, not the game's bytes (issue #9). */
@@ -6880,6 +6891,7 @@ static void ovd_render(const PS3SysDialog* d, u32 font_px, u32* pw, u32* ph)
 static void ov_draw(u32 fi, D3D12_CPU_DESCRIPTOR_HANDLE rtv)
 {
     if (!s_d3d.ov_pso) return;
+    if (InterlockedCompareExchange(&s_photo_hide, 0, 0)) return;   /* photo mode: the picture, clean of the port */
     /* F10: poll the physical key, once per press. */
     static int s_f10_down;
     {
