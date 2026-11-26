@@ -7493,6 +7493,18 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
         return 0;
     }
     /* The motion this port computes is in UV units; XeSS takes pixels. */
+    printf("[xess] run: %ux%u -> %ux%u, hud %d, prepared %d%c", s_d3d.pw, s_d3d.ph, s_d3d.bb_w, s_d3d.bb_h,
+           s_fg.copied, s_fg.depth_ok, 10);
+    /* The motion pass is FSR's: its upscaler's objects are what rsx_fsr3_prepare expects to find made (up_run
+     * makes them the frame before). They are unused by XeSS, but prepare needs them. */
+    if (!s_up.ready) {
+        const float sharp = s_d3d.pp_stops < 0.0f ? -1.0f : 1.0f - s_d3d.pp_stops;
+        if (!rsx_fsr3_up_create(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph, sharp)) {
+            s_xess_want = 0;
+            return 0;
+        }
+        s_up.ready = 1;
+    }
     rsx_fsr3_set_motion_units((float)s_d3d.pw, (float)s_d3d.ph);
     rsx_fsr3_frame f;
     fg_desc(&f);
@@ -7507,6 +7519,8 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     ID3D12Resource* out = s_fg.hud_out[s_fg.hud_i];
     pp_barrier(color, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, read);
     pp_barrier(out, read, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    printf("[xess] execute, color %p motion %p depth %p out %p%c", (void*)color, motion, depth, (void*)out, 10);
+    fflush(stdout);
     const int ok = rsx_xess_frame(s_d3d.cmd_list, color, motion, depth, out, 0.0f, 0.0f, 0);
     pp_barrier(color, read, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     if (!ok) {
