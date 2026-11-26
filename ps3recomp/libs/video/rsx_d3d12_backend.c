@@ -18088,10 +18088,24 @@ static void rf_vp_end(void)
     s_rf.vp_on = 0;
 }
 
+/* The settings the port's panel can change while the game runs (its EN VIVO): read again every frame, which is a
+ * hash lookup, and the effects take them as they are: ambient occlusion makes or drops its own target and skips its
+ * pass when it is off, and the upscaler is already chosen per frame. */
+static void live_settings(void)
+{
+    const char* ao = ps3_settings_str("graphics", "ambient_occlusion", "D3D12_AO", "off");
+    const int want = ps3_settings_ieq(ao, "high") ? 2 : ps3_settings_ieq(ao, "on") ? 1 : 0;
+    if (want != s_ao) {
+        s_ao = want;
+        printf("[D3D12] ambient occlusion: %s (live)%c", want == 2 ? "high" : want ? "on" : "off", 10);
+    }
+}
+
 static void render_frame(void)
 {
     double _rf0 = perf_on() ? perf_now() : 0.0;
     s_ao_done = 0;   /* ambient occlusion, at most once a frame */
+    live_settings();
     if (!s_rf.open) {
         rf_open();
         rf_prepass(0, s_d3d.draw_count);
