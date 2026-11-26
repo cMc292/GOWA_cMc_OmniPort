@@ -66,6 +66,9 @@ void rsx_fsr3_up_frame(void* cmd_list, const rsx_fsr3_frame* frame, void* color,
 
 /* Frames a second under which frames are shown as they are, until it recovers. 0: never. */
 void rsx_fsr3_fg_floor(double fps);
+/* XeSS: the motion vectors and depth this module computes, and the units the motion is written in. */
+void rsx_fsr3_set_motion_units(float sx, float sy);
+void rsx_fsr3_get_textures(void** motion, void** depth);
 
 #ifdef __cplusplus
 }

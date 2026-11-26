@@ -87,6 +87,11 @@ list(APPEND HLE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/libs/video/rsx_shader_msl.c
 if(WIN32)
     list(APPEND HLE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/libs/video/rsx_fsr3.cpp")
 endif()
+# Intel XeSS (its DP4a path on non-Intel GPUs): the SDK is the port's own copy at _src/xess and the DLL is loaded
+# at run time, so a build without it still runs.
+if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../_src/xess/inc/xess/xess.h")
+    list(APPEND HLE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/libs/video/rsx_xess.cpp")
+endif()
 # cellAtrac decodes with FFmpeg's ATRAC3plus decoder as extracted by PPSSPP
 # (LGPL-2.1, kept separate in third_party/at3_standalone -- see its README).
 file(GLOB AT3_SOURCES "third_party/at3_standalone/*.cpp")

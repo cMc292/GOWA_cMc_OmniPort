@@ -61,6 +61,7 @@
 #include <d3dcompiler.h>
 #include "rsx_dxc.h"
 #include "rsx_fsr3.h"
+#include "rsx_xess.h"
 
 /* Link libraries */
 #pragma comment(lib, "d3d12.lib")
@@ -1129,6 +1130,7 @@ static void rdoc_request(void)
 #define FG_OBJ_NONE  60000.0f  /* in the target, where nothing moves */
 #define FG_OBJ_BIAS  (-64)     /* their depth against the scene's, from another program's arithmetic */
 static int s_fg_mode;       /* 0 off, 1 passthrough, 2 on */
+static int s_xess_want;     /* graphics.scaling = xess: XeSS upscales the scene */
 /* The swap chain is FSR 3's (wrapped at the boot): its format cannot be changed, nor its buffers resized behind
  * AMD's chain, so the live HDR and resolution changes stand down while it is. */
 static int s_swap_wrapped;
@@ -1142,7 +1144,7 @@ static struct {
     ID3D12RootSignature* root;
     ID3D12PipelineState* pso;
 } s_up;
-#define FG_INPUTS() (s_fg_mode == 2 || s_up.want)
+#define FG_INPUTS() (s_fg_mode == 2 || s_up.want || s_xess_want)
 static int s_fg_ready;
 static double s_fg_last;
 /* What it takes from a frame, as the batch is recorded and replayed. */
@@ -5263,6 +5265,12 @@ static int pp_init(void)
     {
         const char* sc = ps3_settings_str("graphics", "scaling", NULL, "bilinear");
         s_d3d.pp_mode = ps3_settings_ieq(sc, "fsr1") || ps3_settings_ieq(sc, "fsr3") ? 2 : ps3_settings_ieq(sc, "sharp") ? 1 : 0;
+        /* XeSS is being integrated (see docs/notes): selecting it keeps the picture on the bilinear pass until
+         * the pass is ready, rather than handing the frame to a context that is not validated yet. */
+        if (ps3_settings_ieq(sc, "xess")) {
+            printf("[D3D12] graphics.scaling = xess is not ready yet: bilinear for now%c", 10);
+        }
+        s_xess_want = 0;
         if (!s_d3d.pp_mode && !ps3_settings_ieq(sc, "bilinear"))
             printf("[D3D12] graphics.scaling = %s is not bilinear, sharp, fsr1 or fsr3; bilinear\n", sc);
         if (ps3_settings_ieq(sc, "fsr3")) {
@@ -7463,6 +7471,51 @@ static void up_draw(u32 table, int hud, D3D12_CPU_DESCRIPTOR_HANDLE rtv)
     cl->lpVtbl->DrawInstanced(cl, 3, 1, 0, 0);
 }
 
+/* The frame through XeSS (graphics.scaling = xess) and into the back buffer, left as a render target, as
+ * up_run does for FSR's upscaler. 0 when it cannot take this one. */
+static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_DESCRIPTOR_HANDLE bb_rtv)
+{
+    if (!s_xess_want || !s_fg.depth_ok || !s_fg.hud_out[0] || (s_fg.marked && !s_fg.copied) ||
+        s_d3d.bb_w < s_d3d.pw || s_d3d.bb_h < s_d3d.ph)
+        return 0;
+    if (!rsx_xess_available()) {
+        printf("[D3D12] XeSS is not there: libxess.dll beside the exe; bilinear%c", 10);
+        s_xess_want = 0;
+        return 0;
+    }
+    /* The motion this port computes is in UV units; XeSS takes pixels. */
+    rsx_fsr3_set_motion_units((float)s_d3d.pw, (float)s_d3d.ph);
+    rsx_fsr3_frame f;
+    fg_desc(&f);
+    if (!rsx_fsr3_prepare(s_d3d.cmd_list, &f)) return 0;
+    void* motion = NULL;
+    void* depth = NULL;
+    rsx_fsr3_get_textures(&motion, &depth);
+    if (!motion || !depth) return 0;
+    if (!rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph)) {
+        s_xess_want = 0;
+        return 0;
+    }
+    ID3D12Resource* color = s_fg.copied ? s_fg.hud_src : disp;
+    const D3D12_RESOURCE_STATES read = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+    s_fg.hud_i ^= 1;
+    ID3D12Resource* out = s_fg.hud_out[s_fg.hud_i];
+    pp_barrier(color, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, read);
+    pp_barrier(out, read, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    const int ok = rsx_xess_frame(s_d3d.cmd_list, color, motion, depth, out, 0.0f, 0.0f, 0);
+    pp_barrier(color, read, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    if (!ok) {
+        pp_barrier(out, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, read);
+        return 0;
+    }
+    grade_dispatch(out, s_fg.hud_i);
+    pp_barrier(out, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, read);
+    pp_barrier(bb, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    up_draw(PP_SLOT_UP(s_fg.hud_i, fi), s_fg.copied, bb_rtv);
+    s_fg.ready = 1;
+    return 1;
+}
+
 /* The frame through the upscaler and into the back buffer, left as a render target. 0 if it
  * cannot take this one: not a scene, or the context not there. */
 static int up_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_DESCRIPTOR_HANDLE bb_rtv)
@@ -7777,7 +7830,8 @@ static void hdr_start(void)
         printf("[D3D12] HDR: off with frame generation%c", 10);
         return;
     }
-    const UINT flags = s_d3d.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+    const UINT flags = (s_d3d.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0) |
+                       DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
     HRESULT hr = s_d3d.swap_chain->lpVtbl->ResizeBuffers(s_d3d.swap_chain, FRAME_COUNT, s_d3d.bb_w, s_d3d.bb_h,
                                                          DXGI_FORMAT_R10G10B10A2_UNORM, flags);
     UINT sup = 0;
@@ -7977,7 +8031,7 @@ static void present_to_backbuffer(u32 fi)
     s_wide_scene = 0;
     s_wide_flip = -1;
     pp_barrier(disp, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-    const int up = up_run(fi, disp, bb, bb_rtv);
+    const int up = xess_run(fi, disp, bb, bb_rtv) || up_run(fi, disp, bb, bb_rtv);
     if (!up) {
         fg_hudless(tmp_rtv);
         pp_chain(fi, PP_SLOT_AA_E(fi), PP_SLOT_AA_N(fi), bb_rtv, tmp_rtv, bb, D3D12_RESOURCE_STATE_PRESENT);

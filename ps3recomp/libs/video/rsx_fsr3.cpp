@@ -42,6 +42,8 @@ static unsigned s_dw, s_dh, s_rw, s_rh;
 static uint64_t s_frame_id;
 static ID3D12Resource* s_depth;     /* R32_FLOAT at the render's size */
 static ID3D12Resource* s_motion;    /* R16G16_FLOAT, in UV units, from a pixel to where it was */
+/* 1, 1: the motion as FSR takes it (UV). XeSS takes pixels: rsx_fsr3_set_motion_units(render size). */
+static float s_motion_units_x = 1.0f, s_motion_units_y = 1.0f;
 
 /* The inputs' pass: see fsr3_inputs. */
 static ID3D12RootSignature* s_in_root;
@@ -179,6 +181,7 @@ static const char s_in_hlsl[] =
     "        float2 o = objects[id.xy];\n"
     "        if (o.x < 30000.0) m = o;\n"
     "    }\n"
+    "    m *= float2(k2.y, k2.z);   /* 1 in FSR's own units; the render's size in pixels for XeSS */\n"
     "    motion_out[id.xy] = m;\n"
     "}\n";
 
@@ -300,6 +303,9 @@ static void fsr3_inputs(ID3D12GraphicsCommandList* cl, ID3D12Resource* depth, ID
     c[18] = 1.0f / (float)s_rw;
     c[19] = 1.0f / (float)s_rh;
     c[20] = objects ? 1.0f : 0.0f;
+    c[21] = s_motion_units_x;
+    c[22] = s_motion_units_y;
+    c[23] = 0.0f;
     const D3D12_RESOURCE_STATES read = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     fsr3_barrier(cl, read, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     cl->SetDescriptorHeaps(1, &s_in_heap);
@@ -528,6 +534,14 @@ void rsx_fsr3_fg_destroy(void)
  * those in a row to change: over the floor by a margin to come back, as generation costs some
  * of the rate it is judged on. */
 void rsx_fsr3_fg_floor(double fps) { s_floor = fps; }
+
+/* XeSS: the motion vectors and the depth this module computes, and the units they are in. */
+void rsx_fsr3_set_motion_units(float sx, float sy) { s_motion_units_x = sx; s_motion_units_y = sy; }
+void rsx_fsr3_get_textures(void** motion, void** depth)
+{
+    if (motion) *motion = s_motion;
+    if (depth) *depth = s_depth;
+}
 
 static void fsr3_rate(float frame_ms)
 {
