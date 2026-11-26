@@ -18274,6 +18274,38 @@ static void pp_shaders_rebuild(void)
     vsb->lpVtbl->Release(vsb);
 }
 
+/* The display target and the post chain's fractions are made at the internal resolution: a change of it makes
+ * them again at the next bind. Only those: the rest of the cache (shadow maps, the guest's own targets) is not
+ * sized from it, and dropping it as well blacked the frame. GPU idle. */
+static void drop_scale_targets(void)
+{
+    wait_for_gpu();
+    int n = 0;
+    for (int i = 0; i < MAX_OFF_RTS; i++) {
+        OffRT* r = &s_d3d.off_rt[i];
+        if (!r->res) continue;
+        const int disp = (r->off & DISP_RT_TAG) && r->w == s_d3d.width && r->h == s_d3d.height;
+        const int frac = s_post_full && rs_fraction(r->w, r->h) != 0;
+        if (disp || frac) {
+            rf_release(r->res);
+            memset(r, 0, sizeof *r);
+            n++;
+        }
+    }
+    for (int i = 0; i < MAX_OFF_DS; i++) {
+        OffDS* z = &s_d3d.off_ds[i];
+        if (!z->res) continue;
+        const int disp = z->w == s_d3d.width && z->h == s_d3d.height;
+        const int frac = s_post_full && rs_fraction(z->w, z->h) != 0;
+        if (disp || frac) {
+            rf_release(z->res);
+            memset(z, 0, sizeof *z);
+            n++;
+        }
+    }
+    printf("[D3D12] %d target(s) dropped for the new internal resolution%c", n, 10);
+}
+
 /* The cached guest pipelines, made again as the draws ask: their shaders were decompiled with the settings as
  * they were (the shadow filter is written into the sampling code). GPU idle. */
 static void drop_vp_fp(void)
@@ -18332,6 +18364,48 @@ static void live_settings(void)
             printf("[D3D12] shadow filter: %s (live, the guest's programs are made again)%c",
                    now ? "smooth" : "the game's", 10);
             drop_vp_fp();
+        }
+    }
+
+    /* Scaling: bilinear, sharp or FSR 1 change the presentation's shaders, which are made again; FSR 3 owns the
+     * upscaler and the swap chain, so it is left to the next start. */
+    {
+        static int was = -1;
+        const char* sc = ps3_settings_str("graphics", "scaling", NULL, "bilinear");
+        const int mode = ps3_settings_ieq(sc, "fsr1") ? 2 : ps3_settings_ieq(sc, "sharp") ? 1 : 0;
+        const int is3 = ps3_settings_ieq(sc, "fsr3");
+        if (was < 0) was = s_up.want ? 3 : s_d3d.pp_mode;
+        else if (is3 && was != 3) {
+            printf("[D3D12] scaling = fsr3 needs a start (its own swap chain); the rest applies now%c", 10);
+        } else if (!is3 && mode != s_d3d.pp_mode) {
+            was = mode;
+            s_d3d.pp_mode = mode;
+            s_up.want = 0;   /* FSR 3's upscaler is not used for the others */
+            printf("[D3D12] scaling: %s (live)%c", mode == 2 ? "FSR 1" : mode == 1 ? "sharp bilinear" : "bilinear", 10);
+            pp_shaders_rebuild();
+            pp_tmp_create();
+        }
+    }
+
+    /* Internal resolution: the targets made at it are dropped and made again at the new one; the swap chain does
+     * not change (it is the window's), and a scaler, if any, is made again. */
+    {
+        static float was = -1.0f;
+        const char* v = ps3_settings_str("graphics", "render_scale", "D3D12_RENDER_SCALE", "1");
+        const int native = ps3_settings_ieq(v, "native");
+        const float fit = s_d3d.bb_w / ((float)s_d3d.width * s_wide) < s_d3d.bb_h / (float)s_d3d.height
+                              ? s_d3d.bb_w / ((float)s_d3d.width * s_wide) : s_d3d.bb_h / (float)s_d3d.height;
+        float want = native ? fit : (float)atof(v);
+        if (!(want >= 1.0f)) want = 1.0f;
+        if (want > 4.0f) want = 4.0f;
+        if (was < 0.0f) was = s_rs;
+        else if (want != was && !s_fg_mode) {
+            was = want;
+            printf("[D3D12] internal resolution: %.3gx (live)%c", want, 10);
+            rs_init();
+            if (s_up.ready) { rsx_fsr3_up_destroy(); s_up.ready = 0; }
+            if (s_d3d.pp_tmp) pp_tmp_create();
+            drop_scale_targets();
         }
     }
 
