@@ -1400,7 +1400,7 @@ def cmd_build(args):
     if not rc:
         write_settings(ffmpeg)
         copy_dxc()
-    copy_locale()
+        copy_locale()
         copy_fsr()
         copy_sdl3(sdl3)
         copy_vc_runtime(env)

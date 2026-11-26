@@ -138,6 +138,9 @@ static const char* const k_aniso[] = { "game", "2", "4", "8", "16" };
 static const char* const k_aniso_n[] = { "As the game sets it", "2x", "4x", "8x", "16x" };
 static const char* const k_aniso_s[] = { "Game", "2x", "4x", "8x", "16x" };
 static const char* const k_async[] = { "0", "2" };
+static const char* const k_style[] = { "clean", "retro" };
+static const char* const k_style_n[] = { "Clean", "Retro: pixel grid and 8-bit bevels" };
+static const char* const k_style_s[] = { "Clean", "Retro" };
 static const char* const k_cap[] = { "off", "20", "30", "120", "144", "unlocked" };
 static const char* const k_cap_n[] = { "Off: the game's own 60", "20 fps, even pace", "30 fps, even pace",
                                        "120 fps (experimental)", "144 fps (experimental)", "Unlocked (experimental)" };
@@ -214,6 +217,8 @@ static Opt s_opt[] = {
       "Draws the game to the full width of a wider screen. The HUD, menus and movies stay 16:9. Takes effect at the next start." },
     { T_DISPLAY, "display", "shader_hint", "on", "Shader build indicator", 1, SW,
       "A spinner in the bottom left corner while the game's new shaders are built, as RPCS3 shows." },
+    { T_DISPLAY, "launcher", "style", "clean", "Window style", 0, LIST(k_style, k_style_n), k_style_s,
+      "Clean: the launcher as it is now. Retro: the pixel grid and 8-bit bevels back, with its scanlines and glow." },
     { T_DISPLAY, "launcher", "effects", "on", "Retro effects", 1, SW,
       "Scanlines and a neon glow in this window. The game is not changed." },
     { T_GRAPHICS, "graphics", "gpu", "discrete", "Graphics card", 0, LIST(k_gpu, k_gpu_n), k_gpu_n, NULL },   /* gpu_detect */
@@ -416,7 +421,16 @@ static int opt_on(const Opt& o)
                                     ps3_settings_ieq(o.cur, "yes")));
 }
 
-static void opt_set(Opt& o, const char* v) { snprintf(o.cur, sizeof o.cur, "%s", v ? v : ""); }
+static Opt* opt_find(const char* section, const char* key);
+static void opt_set(Opt& o, const char* v)
+{
+    snprintf(o.cur, sizeof o.cur, "%s", v ? v : "");
+    /* launcher.style: Retro brings the retro effects (scanlines, glow) back, Clean leaves them off. */
+    if (!strcmp(o.section, "launcher") && !strcmp(o.key, "style")) {
+        if (Opt* e = opt_find("launcher", "effects"))
+            snprintf(e->cur, sizeof e->cur, "%s", !strcmp(o.cur, "retro") ? "on" : "off");
+    }
+}
 
 static Opt* opt_find(const char* section, const char* key)
 {
