@@ -5218,6 +5218,12 @@ static int pp_init(void)
             pp_tmp_create();
         }
     }
+    /* With the render at the display's own size the upscaler would only add its subpixel jitter: the menus' text
+     * and logos then trembled, every frame a different half pixel, for an upscale that is the identity. */
+    if (s_up.want && s_d3d.pw == s_d3d.bb_w && s_d3d.ph == s_d3d.bb_h) {
+        printf("[D3D12] the upscaler is not needed: the render is the display's size (no jitter)%c", 10);
+        s_up.want = 0;
+    }
     if (s_up.want && up_init(pd) != 0) {
         printf("[D3D12] the upscaler's last pass failed; FSR 1%c", 10);
         s_up.want = 0;
