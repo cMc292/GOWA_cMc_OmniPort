@@ -33,4 +33,10 @@ typedef struct {
  * jobs). */
 int ej_read(const spu_context* ctx, ej_view* v, uint32_t base);
 
+/* A mod's proportions at each skinned job's start (spu_edge_prop.c): the slots are read here and handed over, and
+ * only when a mod that is on has a proportions\ folder (GOWA_MOD_PROPORTIONS). */
+void edge_prop_job(spu_context* ctx);
+/* The program's side of it (port/edge_prop.c). */
+int gowa_edge_prop(uint8_t* ls, const uint32_t* slot_lsa, const uint32_t* slot_size, const uint32_t* slot_ea);
+
 #endif

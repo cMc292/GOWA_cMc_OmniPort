@@ -1474,6 +1474,8 @@ extern "C" int gowa_precompile(void);
 extern "C" int gowa_prebuild(void);
 
 /* A variable the title needs, unless the environment already has one. */
+extern "C" void gowa_skel_prop_start(void);   /* skel_prop.c */
+
 static void env_default(const char* name, const char* value)
 {
     if (!value || !*value || getenv(name)) return;
@@ -1684,6 +1686,8 @@ static void title_environment(int pack_mods)
                                           ? gowa_textures_dump_folder() : std::wstring(),
                                 gowa_textures_xbox_icons());
         env_default("PS3_MODS_DIRS", mods_dirs(mods).c_str());
+        env_default("GOWA_MOD_PROPORTIONS", mods_proportions(mods).c_str());
+        gowa_skel_prop_start();   /* a mod's proportions, where the animation job takes the joints */
         if (!mods.mods.empty()) printf("[mods] %s\n", mods_summary(mods).c_str());
     }
     /* And the older mod folder, laid out like the PS3's paths (dev_hdd0\game\<id>\USRDIR\...), after them.

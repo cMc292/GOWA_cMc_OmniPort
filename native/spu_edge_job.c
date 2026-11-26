@@ -110,9 +110,12 @@ static void ej_stats(void)
                 }
 }
 
+void edge_prop_job(spu_context* ctx);   /* spu_edge_prop.c: a mod's proportions, before anything reads the joints */
+
 int gowa_edge_job_ad98(spu_context* ctx)
 {
     edge_memo_job();
+    edge_prop_job(ctx);
     static int on = -1, stats;
     if (on < 0) {
         const char* e = getenv("GOWA_EDGE_JOB");
