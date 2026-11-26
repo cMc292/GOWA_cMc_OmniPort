@@ -5265,14 +5265,12 @@ static int pp_init(void)
     {
         const char* sc = ps3_settings_str("graphics", "scaling", NULL, "bilinear");
         s_d3d.pp_mode = ps3_settings_ieq(sc, "fsr1") || ps3_settings_ieq(sc, "fsr3") ? 2 : ps3_settings_ieq(sc, "sharp") ? 1 : 0;
-        /* XeSS is being integrated (see docs/notes): selecting it keeps the picture on the bilinear pass until
-         * the pass is ready, rather than handing the frame to a context that is not validated yet. */
-        if (ps3_settings_ieq(sc, "xess")) {
-            printf("[D3D12] graphics.scaling = xess is not ready yet: bilinear for now%c", 10);
-        }
+        /* XeSS: the pass runs in the harness (tests/xess_harness.cpp) but crashes in the game's frame yet; the
+         * setting is kept on the bilinear pass until that is found (docs/notes/2026-11-26-xess-spike.md). */
+        if (ps3_settings_ieq(sc, "xess")) printf("[D3D12] graphics.scaling = xess is not enabled yet: bilinear%c", 10);
         s_xess_want = 0;
         if (!s_d3d.pp_mode && !ps3_settings_ieq(sc, "bilinear"))
-            printf("[D3D12] graphics.scaling = %s is not bilinear, sharp, fsr1 or fsr3; bilinear\n", sc);
+            printf("[D3D12] graphics.scaling = %s is not bilinear, sharp, fsr1, fsr3 or xess; bilinear\n", sc);
         if (ps3_settings_ieq(sc, "fsr3")) {
             s_up.want = !s_fsr3_refused && rsx_fsr3_available();
             if (!s_up.want)
@@ -5320,6 +5318,13 @@ static int pp_init(void)
     if (s_up.want && up_init(pd) != 0) {
         printf("[D3D12] the upscaler's last pass failed; FSR 1%c", 10);
         s_up.want = 0;
+    }
+    /* XeSS: the context is made here, with the device, not at the first frame (its init records its own work). */
+    if (s_xess_want) {
+        if (!rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph)) {
+            printf("[D3D12] XeSS: no context; bilinear%c", 10);
+            s_xess_want = 0;
+        }
     }
     vsb->lpVtbl->Release(vsb);
     ov_init(pd);
@@ -5380,6 +5385,10 @@ static void bb_resize(void)
         if (s_d3d.backbuffers[i]) { s_d3d.backbuffers[i]->lpVtbl->Release(s_d3d.backbuffers[i]); s_d3d.backbuffers[i] = NULL; }
     for (u32 i = 0; i < FRAME_COUNT; i++) bb_get(i);
     bb_views();
+    if (s_xess_want) {
+        rsx_xess_destroy();
+        if (!rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph)) s_xess_want = 0;
+    }
     /* The buffer index may have moved. The GPU is idle: every fence value is
      * complete, and the new frame signals one past the highest. */
     const u64 done = s_d3d.fence_values[s_d3d.frame_index];
@@ -7492,10 +7501,6 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     void* depth = NULL;
     rsx_fsr3_get_textures(&motion, &depth);
     if (!motion || !depth) return 0;
-    if (!rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph)) {
-        s_xess_want = 0;
-        return 0;
-    }
     ID3D12Resource* color = s_fg.copied ? s_fg.hud_src : disp;
     const D3D12_RESOURCE_STATES read = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     s_fg.hud_i ^= 1;
@@ -7510,8 +7515,18 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     }
     grade_dispatch(out, s_fg.hud_i);
     pp_barrier(out, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, read);
-    pp_barrier(bb, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-    up_draw(PP_SLOT_UP(s_fg.hud_i, fi), s_fg.copied, bb_rtv);
+    /* XeSS' output into the back buffer through the bilinear presentation pass (its description is there whether
+     * FSR's upscaler was made or not; up_draw's own root and pipeline belong to FSR's). */
+    {
+        D3D12_CPU_DESCRIPTOR_HANDLE hv;
+        s_d3d.pp_srv_heap->lpVtbl->GetCPUDescriptorHandleForHeapStart(s_d3d.pp_srv_heap, &hv);
+        hv.ptr += PP_SLOT_UP(s_fg.hud_i, fi) * s_d3d.device->lpVtbl->GetDescriptorHandleIncrementSize(
+                      s_d3d.device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        s_d3d.device->lpVtbl->CreateShaderResourceView(s_d3d.device, out, NULL, hv);
+        const float c[5] = { (float)s_d3d.pw, (float)s_d3d.ph, (float)s_d3d.bb_w, (float)s_d3d.bb_h, 0.0f };
+        pp_barrier(bb, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        pp_draw(s_d3d.pp_pso, PP_SLOT_UP(s_fg.hud_i, fi), bb_rtv, c);
+    }
     s_fg.ready = 1;
     return 1;
 }

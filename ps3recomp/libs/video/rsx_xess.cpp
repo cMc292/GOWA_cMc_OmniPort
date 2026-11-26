@@ -10,8 +10,8 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../../_src/xess/inc/xess/xess.h"
-#include "../../_src/xess/inc/xess/xess_d3d12.h"
+#include "../../../_src/xess/inc/xess/xess.h"
+#include "../../../_src/xess/inc/xess/xess_d3d12.h"
 
 typedef xess_result_t (*create_ctx_fn)(ID3D12Device*, xess_context_handle_t*);
 typedef xess_result_t (*init_fn)(xess_context_handle_t, const xess_d3d12_init_params_t*);
