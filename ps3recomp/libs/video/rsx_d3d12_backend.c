@@ -5439,12 +5439,9 @@ static OvTrophy* ovt_current(ULONGLONG now)
  * stats panel, for diagnosis: the loads, memory, the GPU's and the CPU's names). Read once. */
 static int d3d12_show_fps(void)
 {
-    static int v = -1;
-    if (v < 0) {
-        const char* s = ps3_settings_str("display", "show_fps", NULL, "title");
-        v = ps3_settings_ieq(s, "off") ? 0 : ps3_settings_ieq(s, "overlay") ? 2 : ps3_settings_ieq(s, "stats") ? 3 : 1;
-    }
-    return v;
+    /* Read every time: the port's panel changes it while the game runs, and the counter follows. */
+    const char* s = ps3_settings_str("display", "show_fps", NULL, "title");
+    return ps3_settings_ieq(s, "off") ? 0 : ps3_settings_ieq(s, "overlay") ? 2 : ps3_settings_ieq(s, "stats") ? 3 : 1;
 }
 
 /* The stats panel (display.show_fps = overlay), top right: how busy the GPU, the CPU and the guest's
