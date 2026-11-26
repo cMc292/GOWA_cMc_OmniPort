@@ -59,7 +59,7 @@ const Row k_rows[] = {
     { "graphics", "shadow_resolution", L"Sombras din\u00E1micas", V_SHADOW, 3, 0,
       L"El doble o el cu\u00E1druple de la resoluci\u00F3n con que la sombra se dibuja. Se aplica al momento." },
     { "display", "hdr", L"HDR", V_ONOFF, 2, 0, L"HDR10 a la pantalla: el color por encima del blanco. Se aplica al momento." },
-    { "graphics", "scaling", L"Escalado", V_SCALE, 4, 1,
+    { "graphics", "scaling", L"Escalado", V_SCALE, 4, 0,
       L"C\u00F3mo se lleva la imagen a la ventana: bilineal, sharp, AMD FSR 1 o FSR 3.1." },
     { "graphics", "sharpening", L"Nitidez FSR", V_SHARP, 5, 0,
       L"El paso de nitidez del escalado. En exceso puede verse granular. Se aplica al momento." },
@@ -379,8 +379,8 @@ void paint_into(HDC dc)
         text(dc, L"\u203A", (RECT){ vx1 - S(26), r.top, vx1, r.bottom }, C_GOLD_HI, S(20), 1, DT_CENTER, NULL);
         RECT br = { r.right - S(BADGE_W + 16), r.top + S(14), r.right - S(16), r.top + S(14) + S(BADGE_H) };
         const int st = scaling_state(i);
-        const wchar_t* badge = st == 1 ? L"SIN EFECTO" : st == 2 ? L"UI TEMBLA" : k_rows[i].restart ? L"AL REINICIAR" : L"EN VIVO";
-        const COLORREF bc = st == 1 ? C_DIM : st == 2 ? C_GOLD_HI : k_rows[i].restart ? C_GOLD : C_RED;
+        const wchar_t* badge = st == 1 ? L"SIN EFECTO" : st == 2 ? L"UI TEMBLA" : (st == 3 || k_rows[i].restart) ? L"AL REINICIAR" : L"EN VIVO";
+        const COLORREF bc = st == 1 ? C_DIM : st == 2 ? C_GOLD_HI : (st == 3 || k_rows[i].restart) ? C_GOLD : C_RED;
         pill(dc, br, C_PANEL, bc, S(12), 1);
         text(dc, badge, br, bc, S(10), 1, DT_CENTER, NULL);
     }
@@ -452,7 +452,8 @@ int scaling_state(int row)
     if (!strcmp(k_rows[row].key, "sharpening") && !rsx_d3d12_backend_upscaling()) return 1;   /* nothing scales */
     if (strcmp(k_rows[row].key, "scaling")) return 0;
     const char* sc = ps3_settings_str("graphics", "scaling", NULL, "bilinear");
-    if (!ps3_settings_ieq(sc, "fsr3")) return 0;
+    if (!ps3_settings_ieq(sc, "fsr3")) return 0;   /* bilinear, sharp and FSR 1 apply at once */
+    if (!rsx_d3d12_backend_fsr3_upscaling()) return 3;   /* FSR 3's chain needs a start */
     const char* rs = ps3_settings_str("graphics", "render_scale", NULL, "native");
     return ps3_settings_ieq(rs, "native") ? 1 : 2;
 }

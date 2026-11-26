@@ -3629,6 +3629,9 @@ void rsx_d3d12_backend_close_window(void)
 
 /* Whether the game's window is still there (the game quit or closed under the panel). */
 /* The presentation scales up (FSR 1's RCAS runs only then, and so does the port's sharpening). */
+/* FSR 3's upscaler is in use (its own swap chain: the scaling setting needs a start to leave it). */
+int rsx_d3d12_backend_fsr3_upscaling(void) { return s_up.want != 0; }
+
 int rsx_d3d12_backend_upscaling(void)
 {
     return s_d3d.bb_w > s_d3d.pw && s_d3d.bb_h > s_d3d.ph;
