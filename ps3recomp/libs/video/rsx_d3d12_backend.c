@@ -7512,8 +7512,9 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     void* depth = NULL;
     rsx_fsr3_get_textures(&motion, &depth);
     if (!motion || !depth) return 0;
-    if (!s_fg.copied || !s_fg.hud_src) return 0;   /* no clean picture this frame: the normal pass shows it */
-    ID3D12Resource* color = s_fg.hud_src;
+    /* The scene's own picture: the HUD-less copy fg_marker makes came out black in the dump (it is a clear of the
+     * display target, not the finished scene), so XeSS takes the display target itself for now. */
+    ID3D12Resource* color = disp;
     const D3D12_RESOURCE_STATES read = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     s_fg.hud_i ^= 1;
     ID3D12Resource* out = s_fg.hud_out[s_fg.hud_i];
@@ -14808,16 +14809,16 @@ static int fg_targets(void)
         rd.Width = s_d3d.bb_w; rd.Height = s_d3d.bb_h;
         rd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-        if (s_up.want) rd.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+        if (s_up.want || s_xess_want) rd.Flags |= D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
         if (FAILED(dev->lpVtbl->CreateCommittedResource(dev, &hp, D3D12_HEAP_FLAG_NONE, &rd, read, NULL,
                 &IID_ID3D12Resource, (void**)&s_fg.hud_out[i])))
             return 0;
-        if (s_up.want && s_grade.pso) {
+        if ((s_up.want || s_xess_want) && s_grade.pso) {
             D3D12_CPU_DESCRIPTOR_HANDLE hu = base;
             hu.ptr += PP_SLOT_GRADE(i) * inc;
             dev->lpVtbl->CreateUnorderedAccessView(dev, s_fg.hud_out[i], NULL, NULL, hu);
         }
-        for (u32 fi = 0; s_up.want && fi < FRAME_COUNT; fi++) {
+        for (u32 fi = 0; (s_up.want || s_xess_want) && fi < FRAME_COUNT; fi++) {
             ID3D12Resource* const t[3] = { s_fg.hud_out[i], s_d3d.render_targets[fi], s_fg.hud_src };
             for (u32 k = 0; k < 3; k++) {
                 D3D12_CPU_DESCRIPTOR_HANDLE hv = base;
