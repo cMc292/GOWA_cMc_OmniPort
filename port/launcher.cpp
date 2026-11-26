@@ -297,6 +297,8 @@ static Opt s_opt[] = {
       "The game's language: text and speech." },
     { T_SYSTEM, "launcher", "language", "auto", "Launcher language", 0, LIST(k_launcher_lang, k_launcher_lang_n), NULL,
       "The launcher's language. It is separate from the game's language." },
+    { T_DISPLAY, "display", "low_latency", "off", "Low latency", 1, SW,
+      "One frame in flight: the pad answers sooner, at a little less smoothness." },
     { T_SYSTEM, "system", "esc_quits", "off", "Esc closes the game", 1, SW,
       "Esc is not a PS3 button; off leaves it free." },
     { T_SYSTEM, "system", "esc_confirm", "on", "Esc asks before closing", 1, SW,

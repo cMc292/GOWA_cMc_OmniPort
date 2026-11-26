@@ -69,6 +69,8 @@ const Row k_rows[] = {
       L"El ritmo al que el juego entrega im\u00E1genes. En vivo se nota al momento." },
     { "display", "vsync", L"VSync", V_ONOFF, 2, 0,
       L"V\u00EDnculo con el refresco del monitor: quita el desgarro, a\u00F1ade latencia." },
+    { "display", "low_latency", L"Baja latencia", V_ONOFF, 2, 0,
+      L"Un fotograma en vuelo en vez de la cola del swap chain: el mando responde antes. Se aplica al momento." },
     { "display", "show_fps", L"Contador de FPS", V_FPS, 3, 0,
       L"El medidor de fotogramas, en la barra del t\u00EDtulo o sobre la imagen." },
     { "graphics", "contrast", L"Contraste", V_GRADE, 5, 0,

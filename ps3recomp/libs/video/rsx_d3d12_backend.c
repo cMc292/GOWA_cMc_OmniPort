@@ -3491,6 +3491,11 @@ void rsx_d3d12_backend_set_key_hook(int (*fn)(int vk)) { s_ov_key_hook = fn; }
  * playing, and making them again needs it. */
 static D3D12_GRAPHICS_PIPELINE_STATE_DESC s_pp_pd;
 
+/* display.low_latency: one frame in flight instead of the swap chain's own queue, and the wait the flip-model
+ * chain offers before a frame is built (the waitable object), so a pad press shows a frame sooner. */
+static HANDLE s_lowlat_ev;
+static int s_lowlat_want;
+
 static volatile LONG s_tex_drop;       /* F9: every held texture uploaded again (vp_upload_tex_slot) */
 static int s_shot_cap;                 /* RSX_CAP_SHOT: this frame's shot also captures it */
 static void ov_toast(const char* msg);
@@ -4135,11 +4140,22 @@ static int init_d3d12(u32 width, u32 height)
         if (tear) sc_desc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
         printf("[D3D12] D3D12_VSYNC=0: tearing %s\n", tear ? "allowed" : "not supported");
     }
+    /* The flip-model chain can hand out a waitable object: the port waits on it before a frame when
+     * display.low_latency is on, so the option applies without making the swap chain again. */
+    sc_desc.Flags |= DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
 
     IDXGISwapChain1* swap_chain1 = NULL;
     hr = factory->lpVtbl->CreateSwapChainForHwnd(
         factory, (IUnknown*)s_d3d.cmd_queue,
         s_d3d.view, &sc_desc, NULL, NULL, &swap_chain1);
+    if (SUCCEEDED(hr) && swap_chain1) {
+        IDXGISwapChain2* sc2 = NULL;
+        if (SUCCEEDED(swap_chain1->lpVtbl->QueryInterface(swap_chain1, &IID_IDXGISwapChain2, (void**)&sc2)) && sc2) {
+            s_lowlat_ev = sc2->lpVtbl->GetFrameLatencyWaitableObject(sc2);
+            sc2->lpVtbl->SetMaximumFrameLatency(sc2, 2);
+            sc2->lpVtbl->Release(sc2);
+        }
+    }
     if (FAILED(hr)) {
         printf("[D3D12] ERROR: CreateSwapChainForHwnd failed (0x%08lX)\n", hr);
         factory->lpVtbl->Release(factory);
@@ -5336,7 +5352,8 @@ static void bb_resize(void)
     HRESULT hr = s_d3d.swap_chain->lpVtbl->ResizeBuffers(
         s_d3d.swap_chain, FRAME_COUNT, w, h,
         s_hdr ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM,
-        s_d3d.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
+        (s_d3d.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0) |
+            DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT);
     if (SUCCEEDED(hr)) { s_d3d.bb_w = w; s_d3d.bb_h = h; }
     else printf("[D3D12] swap chain resize to %ux%u failed (0x%08lX)\n", w, h, hr);
     if (s_d3d.pp_tmp) pp_tmp_create();
@@ -5372,7 +5389,8 @@ static int hdr_live(int on)
         s_up.ready = 0;
         s_up.jx = s_up.jy = s_up.cx = s_up.cy = 0.0f;
     }
-    const UINT flags = s_d3d.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+    const UINT flags = (s_d3d.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0) |
+                       DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
     const DXGI_FORMAT want = on ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
     HRESULT hr = s_d3d.swap_chain->lpVtbl->ResizeBuffers(s_d3d.swap_chain, FRAME_COUNT, s_d3d.bb_w, s_d3d.bb_h, want, flags);
     if (FAILED(hr)) {
@@ -18536,6 +18554,21 @@ static void live_settings(void)
 static void render_frame(void)
 {
     double _rf0 = perf_on() ? perf_now() : 0.0;
+    /* Low latency: one frame in flight, and the wait the chain offers before the frame is built. Live. */
+    {
+        const int want = ps3_settings_bool("display", "low_latency", "D3D12_LOW_LATENCY", 0);
+        if (want != s_lowlat_want) {
+            s_lowlat_want = want;
+            IDXGISwapChain2* sc2 = NULL;
+            if (s_d3d.swap_chain && SUCCEEDED(s_d3d.swap_chain->lpVtbl->QueryInterface(
+                    s_d3d.swap_chain, &IID_IDXGISwapChain2, (void**)&sc2)) && sc2) {
+                sc2->lpVtbl->SetMaximumFrameLatency(sc2, want ? 1 : 2);
+                sc2->lpVtbl->Release(sc2);
+            }
+            printf("[D3D12] low latency: %s (max frame latency %d)%c", want ? "on" : "off", want ? 1 : 2, 10);
+        }
+        if (want && s_lowlat_ev) WaitForSingleObject(s_lowlat_ev, 50);
+    }
     s_ao_done = 0;   /* ambient occlusion, at most once a frame */
     live_settings();
     if (!s_rf.open) {
