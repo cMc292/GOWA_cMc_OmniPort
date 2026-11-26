@@ -28,7 +28,7 @@ static const float NC_PANEL_W = 604.0f, NC_NAV_H = 64.0f;
 
 enum { H_NEW_NAV = 9100, H_NEW_CTL = 9200, H_NEW_SAVE = 9300, H_NEW_DDO = 9400, H_NEW_ACT = 9500,
        H_NEW_TOOL = 9600, H_NEW_LOGACT = 9700, H_NEW_MODS = 9800, H_NEW_MODS_ACT = 9900, H_NEW_PREBUILD = 9920,
-       H_NEW_LANG = 9930 };
+       H_NEW_LANG = 9930, H_NEW_BK = 9950 };   /* H_NEW_BK: the save backups panel's rows */
 static int s_new_page = -1;         /* -1: follow s_tab */
 static int s_new_dd = -1;           /* the row whose list is open, or -1 */
 static int s_new_dirty;             /* a control changed since the last save */
@@ -1665,7 +1665,7 @@ static void new_left_page(int p)
         const wchar_t* d = es ? es->desc : (rows[i]->desc ? W(rows[i]->desc) : L"");
         total += d[0] ? 26.0f + text_h(d, s_tf_desc, w - 250) + 16.0f : 52.0f;
     }
-    if (p == 7) total += 3.0f * 56.0f;
+    if (p == 7) total += 5.0f * 56.0f;
     s_new_scroll_max[p] = total > viewH ? total - viewH + 6.0f : 0.0f;
     if (s_new_scroll[p] < 0.0f) s_new_scroll[p] = 0.0f;
     if (s_new_scroll[p] > s_new_scroll_max[p]) s_new_scroll[p] = s_new_scroll_max[p];
@@ -1679,9 +1679,11 @@ static void new_left_page(int p)
         y += h;
     }
     if (p == 7) {
-        const wchar_t* acts[3] = { i18n_tr(L"sys.open_saves", L"Abrir carpeta de guardados"), i18n_tr(L"sys.report", L"Informe de problema"), i18n_tr(L"sys.quit", L"Salir del launcher") };
-        const wchar_t* lab[3] = { i18n_tr(L"sys.open", L"ABRIR"), i18n_tr(L"sys.open", L"ABRIR"), i18n_tr(L"sys.exit", L"SALIR") };
-        for (int i = 0; i < 3; i++) {
+        const wchar_t* acts[5] = { i18n_tr(L"sys.open_saves", L"Abrir carpeta de guardados"), i18n_tr(L"sys.report", L"Informe de problema"), i18n_tr(L"sys.quit", L"Salir del launcher"),
+                                   i18n_tr(L"sys.backups", L"Copias de guardado"), i18n_tr(L"sys.find_saves", L"Buscar guardados perdidos") };
+        const wchar_t* lab[5] = { i18n_tr(L"sys.open", L"ABRIR"), i18n_tr(L"sys.open", L"ABRIR"), i18n_tr(L"sys.exit", L"SALIR"),
+                                  i18n_tr(L"sys.open", L"ABRIR"), i18n_tr(L"sys.find", L"BUSCAR") };
+        for (int i = 0; i < 5; i++) {
             const D2D1_RECT_F b = R(x + w - 150, y + 4, 140, 32);
             text(acts[i], s_tf_ui, R(x + 12, y + 6, w - 200, 26), NC_TEXT2);
             const int hot = hovered(H_NEW_ACT + i);
@@ -1700,6 +1702,54 @@ static void new_left_page(int p)
         fill(R(NC_PANEL_W - 8, top, 3, track), 0x1E262E, 0.9f);
         fill(R(NC_PANEL_W - 8, at, 3, thumb), NC_ACCENT, 0.85f);
     }
+}
+
+/* Save backups (launcher.cpp: backups_list, backup_restore): the panel the System page opens, one row a backup,
+ * newest first, each put back with its RESTAURAR button. */
+static int s_bk_open;
+static std::vector<std::wstring> s_bk;   /* "<dir>|<timestamp>" */
+static void new_backups_scan(void) { backups_list(&s_bk, 8); }
+static int new_backups_count(void) { return (int)s_bk.size(); }
+static std::wstring new_backups_key(int i) { return i >= 0 && i < (int)s_bk.size() ? s_bk[i] : std::wstring(); }
+
+static void new_backups_panel(void)
+{
+    if (!s_bk_open) return;
+    fill(R(0, 0, WIN_W, WIN_H), 0x000000, 0.55f);
+    const float w = 640.0f, h = 118.0f + 44.0f * (float)(s_bk.size() + 1);
+    const float x = (WIN_W - w) * 0.5f, y = (WIN_H - h) * 0.5f;
+    fill(R(x, y, w, h), 0x0F1519, 0.98f);
+    frame(R(x, y, w, h), NC_GOLD, 0.8f, 2.0f);
+    text(i18n_tr(L"sys.backups", L"Copias de guardado"), s_tf_small, R(x + 18, y + 12, w - 36, 20), NC_GOLD_HI);
+    text(i18n_tr(L"sys.backups.hint", L"La copia se guarda antes de escribir encima de un guardado; restaurar deja la actual a salvo."),
+         s_tf_small, R(x + 18, y + 34, w - 36, 18), NC_DESC);
+    float yy = y + 64;
+    for (int i = 0; i < (int)s_bk.size(); i++) {
+        const std::wstring& k = s_bk[(size_t)i];
+        const size_t bar = k.find(L'|');
+        wchar_t lab[200];
+        if (bar == std::wstring::npos) swprintf(lab, 200, L"%ls", k.c_str());
+        else swprintf(lab, 200, L"%ls   %ls", k.substr(0, bar).c_str(), k.substr(bar + 1).c_str());
+        text(lab, s_tf_ui, R(x + 18, yy, w - 210, 26), NC_TEXT2);
+        const D2D1_RECT_F b = R(x + w - 172, yy - 2, 152, 30);
+        const int hot = hovered(H_NEW_BK + i);
+        fill(b, NC_FIELD, 1.0f);
+        frame(b, hot ? NC_GOLD : 0x2E3842, 0.85f, 2.0f);
+        text(i18n_tr(L"sys.restore", L"RESTAURAR"), s_tf_small, b, hot ? NC_GOLD_HI : NC_TEXT, 1.0f,
+             DWRITE_TEXT_ALIGNMENT_CENTER);
+        hit(b, H_NEW_BK + i);
+        yy += 44.0f;
+    }
+    if (s_bk.empty())
+        text(i18n_tr(L"sys.no_backups", L"No hay copias todavía: se hacen al escribir encima de un guardado."),
+             s_tf_ui, R(x + 18, yy, w - 36, 26), NC_DESC);
+    const D2D1_RECT_F cb = R(x + w - 172, y + h - 44, 152, 30);
+    const int hot = hovered(H_NEW_BK + (int)s_bk.size());
+    fill(cb, NC_FIELD, 1.0f);
+    frame(cb, hot ? NC_GOLD : 0x2E3842, 0.85f, 2.0f);
+    text(i18n_tr(L"sys.close", L"CERRAR"), s_tf_small, cb, hot ? NC_GOLD_HI : NC_TEXT, 1.0f,
+         DWRITE_TEXT_ALIGNMENT_CENTER);
+    hit(cb, H_NEW_BK + (int)s_bk.size());
 }
 
 static void draw_new_shell(void)
@@ -1743,4 +1793,5 @@ static void draw_new_shell(void)
 
     new_nav();
     new_dropdown();
+    new_backups_panel();
 }

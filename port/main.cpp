@@ -78,6 +78,48 @@ int      ppu_run(uint32_t entry_opd, uint32_t stack_top);
 void     ppu_mm_fix(const unsigned char* coh);      /* PPU_MM_LEAN */
 const unsigned char* spu_coh_bits_publish(void);
 void     cellGame_init_from_paramsfo(const char* sfo_path);  /* libs/system/cellGame.c */
+/* GOWA_BOOT_WATCHDOG=<s> (default 120, 0 off): the boot hung. A window that has not opened by then is logged
+ * and the program starts itself again, at most twice (GOWA_BOOT_RETRY), as the other port does: the runs that
+ * stalled on the SPU jobs before graphics come back without the player having to notice. */
+static volatile LONG g_boot_stage;   /* 0 starting, 2 the window is open */
+static DWORD WINAPI boot_watchdog(LPVOID arg)
+{
+    (void)arg;
+    const char* e = getenv("GOWA_BOOT_WATCHDOG");
+    const int seconds = e && *e ? atoi(e) : 120;
+    if (seconds <= 0) return 0;
+    for (int i = 0; i < seconds * 4; i++) {
+        Sleep(250);
+        if (InterlockedCompareExchange(&g_boot_stage, 0, 0) >= 2) return 0;
+    }
+    if (InterlockedCompareExchange(&g_boot_stage, 0, 0) >= 2) return 0;
+    const char* r = getenv("GOWA_BOOT_RETRY");
+    const int retry = r && *r ? atoi(r) : 0;
+    fprintf(stderr, "[watchdog] the boot hung: no window after %d s (retry %d)%c", seconds, retry, 10);
+    fflush(stderr);
+    if (retry < 2) {
+        char exe[MAX_PATH], cmd[MAX_PATH + 32];
+        if (GetModuleFileNameA(NULL, exe, MAX_PATH)) {
+            char n[16];
+            snprintf(n, sizeof n, "%d", retry + 1);
+            _putenv_s("GOWA_BOOT_RETRY", n);
+            snprintf(cmd, sizeof cmd, "\"%s\" --no-launcher", exe);
+            STARTUPINFOA si;
+            PROCESS_INFORMATION pi;
+            memset(&si, 0, sizeof si);
+            si.cb = sizeof si;
+            if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+                CloseHandle(pi.hProcess);
+                CloseHandle(pi.hThread);
+                Sleep(100);
+                ExitProcess(3);
+            }
+        }
+    }
+    ExitProcess(3);
+    return 0;
+}
+
 int      spu_job_replay_main(const char* dir);           /* runtime/spu/spu_jobcap.c */
 
 /* This project's own: load whatever real system PRX modules the title needs
@@ -306,6 +348,7 @@ static DWORD WINAPI frame_clock(LPVOID)
     int rsx_ok = (rsx_backend_init(WINDOW_WIDTH, WINDOW_HEIGHT, title) == 0);
     fprintf(stderr, "[rsx] %s backend init %s\n", RSX_BACKEND_NAME,
             rsx_ok ? "OK -- window open" : "FAILED");
+    if (rsx_ok) InterlockedExchange(&g_boot_stage, 2);   /* the boot is up: the watchdog stands down */
 #ifdef _WIN32
     gowa_loading_screen_close();   /* the precompile screen, if there was one: the game's window is up */
 #endif
@@ -1828,6 +1871,8 @@ static void game_open_failed(const char* gpath, const char* hpath)
 
 int main(int argc, char** argv)
 {
+    /* A boot that never opens its window is logged and retried (boot_watchdog). */
+    CreateThread(NULL, 0, boot_watchdog, NULL, 0, NULL);
     /* gowa [--settings <file>] [--set <section.key=value>]... [--no-launcher] [<PPU ELF>]
      * The ELF defaults to [paths] elf in the settings. --no-launcher is for
      * scripts: the settings window (launcher.cpp) is not shown.

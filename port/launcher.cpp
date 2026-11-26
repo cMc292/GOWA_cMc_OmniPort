@@ -47,6 +47,7 @@
 #include "loading_screen.h"   /* the header's scene and the pixel font */
 
 #include <math.h>
+#include <algorithm>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -2517,6 +2518,160 @@ static void kb_draw(void)
 }
 
 /* All but the scene, on s_d. */
+/* --- save backups (cellSaveData's <save root>_backup\<dir>\<timestamp>) ------------------- */
+
+/* <hdd0>\home\00000001\savedata_backup, the folder a save that is overwritten is copied into. */
+static std::wstring saves_backup_root(void)
+{
+    char b[GAME_PATH_MAX];
+    if (!saves_dir(b, sizeof b)) return std::wstring();
+    wchar_t w[GAME_PATH_MAX];
+    if (!MultiByteToWideChar(CP_ACP, 0, b, -1, w, GAME_PATH_MAX)) return std::wstring();
+    return std::wstring(w) + L"_backup";
+}
+
+/* The backups there: "<dir>|<timestamp>", newest first; up to max. */
+static int backups_list(std::vector<std::wstring>* out, int max)
+{
+    out->clear();
+    const std::wstring root = saves_backup_root();
+    if (root.empty()) return 0;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((root + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    std::vector<std::wstring> dirs;
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && wcscmp(fd.cFileName, L".") && wcscmp(fd.cFileName, L".."))
+            dirs.push_back(fd.cFileName);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    for (const std::wstring& d : dirs) {
+        WIN32_FIND_DATAW t;
+        HANDLE h2 = FindFirstFileW((root + L"\\" + d + L"\\*").c_str(), &t);
+        if (h2 == INVALID_HANDLE_VALUE) continue;
+        do {
+            if ((t.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && wcscmp(t.cFileName, L".") && wcscmp(t.cFileName, L".."))
+                out->push_back(d + L"|" + t.cFileName);
+        } while (FindNextFileW(h2, &t));
+        FindClose(h2);
+    }
+    std::sort(out->begin(), out->end(), [](const std::wstring& a, const std::wstring& b) { return a > b; });
+    if ((int)out->size() > max) out->resize((size_t)max);
+    return (int)out->size();
+}
+
+/* One folder's files into another, making it; 0 when all came. */
+static int copy_tree(const std::wstring& from, const std::wstring& to)
+{
+    CreateDirectoryW(to.c_str(), NULL);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((from + L"\\*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    int bad = 0;
+    do {
+        if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+        const std::wstring a = from + L"\\" + fd.cFileName, b = to + L"\\" + fd.cFileName;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) bad |= copy_tree(a, b) != 0;
+        else if (!CopyFileW(a.c_str(), b.c_str(), FALSE)) bad = 1;
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return bad ? -1 : 0;
+}
+
+/* Put a backup of `<dir>|<timestamp>` back in the save folder, keeping the current one as a backup first. */
+static int backup_restore(const std::wstring& key, char* err, size_t n)
+{
+    const size_t bar = key.find(L'|');
+    if (bar == std::wstring::npos) return 0;
+    const std::wstring dir = key.substr(0, bar), ts = key.substr(bar + 1);
+    char sb[GAME_PATH_MAX];
+    if (!saves_dir(sb, sizeof sb)) { snprintf(err, n, "no save folder"); return 0; }
+    wchar_t cur[GAME_PATH_MAX];
+    MultiByteToWideChar(CP_ACP, 0, sb, -1, cur, GAME_PATH_MAX);
+    const std::wstring root = saves_backup_root();
+    const std::wstring from = root + L"\\" + dir + L"\\" + ts;
+    const std::wstring to = std::wstring(cur) + L"\\" + dir;
+    if (GetFileAttributesW(from.c_str()) == INVALID_FILE_ATTRIBUTES) { snprintf(err, n, "that backup is gone"); return 0; }
+    /* The save as it is now, kept like the runtime keeps one. */
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    wchar_t now[32];
+    swprintf(now, 32, L"%04u%02u%02u-%02u%02u%02u", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+    if (GetFileAttributesW(to.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        CreateDirectoryW((root + L"\\" + dir).c_str(), NULL);
+        copy_tree(to, root + L"\\" + dir + L"\\" + now);
+    }
+    if (copy_tree(from, to) != 0) { snprintf(err, n, "the files could not be copied"); return 0; }
+    snprintf(err, n, "restored %ls %ls", dir.c_str(), ts.c_str());
+    return 1;
+}
+
+/* A save folder elsewhere (a moved port, an older one): every save dir it has that this one lacks is copied in. */
+static int saves_find_lost(char* msg, size_t n)
+{
+    char cur[GAME_PATH_MAX];
+    if (!saves_dir(cur, sizeof cur)) { snprintf(msg, n, "no save folder"); return 0; }
+    wchar_t exe[GAME_PATH_MAX];
+    GetModuleFileNameW(NULL, exe, GAME_PATH_MAX);
+    if (wchar_t* e = wcsrchr(exe, L'\\')) *e = 0;
+    std::vector<std::wstring> roots = { std::wstring(exe) };
+    { wchar_t up[GAME_PATH_MAX]; wcscpy(up, exe); if (wchar_t* e = wcsrchr(up, L'\\')) *e = 0; roots.push_back(up); }
+    if (const char* la = getenv("LOCALAPPDATA")) { wchar_t w[GAME_PATH_MAX]; if (MultiByteToWideChar(CP_ACP, 0, la, -1, w, GAME_PATH_MAX)) roots.push_back(std::wstring(w) + L"\\GOWA_cMc_OmniPort"); }
+    if (const char* ad = getenv("APPDATA")) { wchar_t w[GAME_PATH_MAX]; if (MultiByteToWideChar(CP_ACP, 0, ad, -1, w, GAME_PATH_MAX)) roots.push_back(w); }
+    if (const char* up2 = getenv("USERPROFILE")) {
+        wchar_t w[GAME_PATH_MAX];
+        if (MultiByteToWideChar(CP_ACP, 0, up2, -1, w, GAME_PATH_MAX)) {
+            roots.push_back(std::wstring(w) + L"\\Desktop");
+            roots.push_back(std::wstring(w) + L"\\Downloads");
+            roots.push_back(std::wstring(w) + L"\\Documents");
+        }
+    }
+    int copied = 0, found = 0;
+    for (const std::wstring& r : roots) {
+        for (int depth = 0; depth < 4; depth++) {
+            /* the candidate's savedata: <root>\...\00000001\savedata, or one under it */
+            std::wstring base = r;
+            for (int k = 0; k < depth; k++) base += L"\\*";
+            (void)base;
+        }
+        std::vector<std::wstring> stack = { r };
+        int seen = 0;
+        while (!stack.empty() && seen < 400) {
+            const std::wstring d = stack.back();
+            stack.pop_back();
+            seen++;
+            WIN32_FIND_DATAW fd;
+            HANDLE h = FindFirstFileW((d + L"\\*").c_str(), &fd);
+            if (h == INVALID_HANDLE_VALUE) continue;
+            do {
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || !wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
+                const std::wstring sub = d + L"\\" + fd.cFileName;
+                if (!wcscmp(fd.cFileName, L"savedata") && wcsstr(d.c_str(), L"00000001")) {
+                    found++;
+                    WIN32_FIND_DATAW sd;
+                    HANDLE hs = FindFirstFileW((sub + L"\\*").c_str(), &sd);
+                    if (hs != INVALID_HANDLE_VALUE) {
+                        do {
+                            if (!(sd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || !wcscmp(sd.cFileName, L".") || !wcscmp(sd.cFileName, L"..")) continue;
+                            wchar_t dst[GAME_PATH_MAX];
+                            swprintf(dst, GAME_PATH_MAX, L"%hs\\%ls", cur, sd.cFileName);
+                            if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) {
+                                if (copy_tree(sub + L"\\" + sd.cFileName, dst) == 0) copied++;
+                            }
+                        } while (FindNextFileW(hs, &sd));
+                        FindClose(hs);
+                    }
+                    continue;
+                }
+                if (d.size() - r.size() < 200) stack.push_back(sub);
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+    }
+    snprintf(msg, n, "%d save folder(s) found, %d copied in", found, copied);
+    return copied;
+}
+
 #include "ui_new.inc"
 
 static void ui_draw(void)
@@ -3473,6 +3628,26 @@ static void act(int id)
                 }
             }
             if (s_main) InvalidateRect(s_main, NULL, FALSE);
+            return;
+        }
+        if (id == H_NEW_ACT + 3) {   /* the save backups */
+            s_bk_open = !s_bk_open;
+            if (s_bk_open) new_backups_scan();
+            return;
+        }
+        if (id == H_NEW_ACT + 4) {   /* a save folder elsewhere, from a moved or older port */
+            char m[200];
+            const int got = saves_find_lost(m, sizeof m);
+            if (got) toast(m); else toast_bad(m);
+            return;
+        }
+        if (id >= H_NEW_BK && id < H_NEW_BK + 16) {   /* a backup to put back, or close */
+            if (id == H_NEW_BK + new_backups_count()) { s_bk_open = 0; return; }
+            const std::wstring key = new_backups_key(id - H_NEW_BK);
+            char m[300];
+            if (key.empty()) return;
+            if (backup_restore(key, m, sizeof m)) { s_bk_open = 0; toast("Guardado restaurado"); }
+            else toast_bad(m);
             return;
         }
         if (id >= H_NEW_ACT && id < H_NEW_ACT + 3) {
