@@ -119,6 +119,12 @@ static const char* const k_hdrpk_n[] = { "What the display reports", "400 nits",
 static const char* const k_hdrpk_s[] = { "Auto", "400", "600", "800", "1000", "1500", "2000" };
 static const char* const k_hdrpw[] = { "100", "150", "200", "250", "300" };
 static const char* const k_hdrpw_n[] = { "100 nits", "150 nits", "200 nits", "250 nits", "300 nits" };
+static const char* const k_shres[] = { "1", "2", "4" };
+static const char* const k_shres_n[] = { "As the game draws them", "2x", "4x" };
+static const char* const k_shres_s[] = { "Game's", "2x", "4x" };
+static const char* const k_fxres[] = { "game", "internal" };
+static const char* const k_fxres_n[] = { "As the game draws them", "The internal resolution" };
+static const char* const k_fxres_s[] = { "Game's", "Internal" };
 static const char* const k_ao[] = { "off", "on", "high" };
 static const char* const k_ao_n[] = { "Off", "On", "High quality" };
 static const char* const k_ao_s[] = { "Off", "On", "High" };
@@ -233,6 +239,10 @@ static Opt s_opt[] = {
       "does this itself in play." },
     { T_GRAPHICS, "graphics", "anisotropy", "game", "Anisotropic filtering", 0, LIST(k_aniso, k_aniso_n), k_aniso_s,
       "Sharper textures seen at an angle. The game itself asks for none." },
+    { T_GRAPHICS, "graphics", "shadow_resolution", "1", "Shadow resolution", 0, LIST(k_shres, k_shres_n), k_shres_s,
+      "Shadow maps drawn larger than the game's, at any internal resolution: more detail in the shadows, at a cost." },
+    { T_GRAPHICS, "graphics", "effects_resolution", "game", "Effects resolution", 0, LIST(k_fxres, k_fxres_n), k_fxres_s,
+      "The bloom, blur and depth of field at the internal resolution instead of the game's own." },
     { T_GRAPHICS, "graphics", "ambient_occlusion", "off", "Ambient occlusion", 0, LIST(k_ao, k_ao_n), k_ao_s,
       "Soft shade where things meet and in corners and gaps, worked out from the scene's depth. Off with an"
       " ultrawide picture." },

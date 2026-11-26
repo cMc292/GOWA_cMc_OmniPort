@@ -462,6 +462,13 @@ typedef struct {
 static float s_rs = 1.0f;
 static int s_ao;        /* graphics.ambient_occlusion: 0 off, 1 on, 2 high (ao_draw) */
 static int s_ao_done;   /* drawn this frame */
+/* graphics.shadow_resolution = 1, 2 or 4: shadow maps (depth surfaces of no size the display's, nor a fraction of it)
+ * drawn that many times larger, at any internal resolution. graphics.effects_resolution = internal: the post chain's
+ * targets (a half, quarter, eighth or sixteenth of the display: bloom, blur, depth of field) drawn at the internal
+ * resolution as the display's are, by the same factors. Both go by the rules of the internal resolution above: the
+ * guest goes on seeing its own sizes. */
+static float s_shadow = 1.0f;
+static int s_post_full;
 /* display.ultrawide: the picture as much wider than the title's 16:9 as the screen is. Targets the size of the display are
  * drawn that much wider while the guest goes on seeing its own size, and the port widens the title's cameras to match. Its
  * 2D comes through those cameras too, and its movies take the aspect from the same setting, so they keep their shape in
@@ -3852,6 +3859,14 @@ static void rs_init(void)
     {
         const char* ao = ps3_settings_str("graphics", "ambient_occlusion", "D3D12_AO", "off");
         s_ao = ps3_settings_ieq(ao, "high") ? 2 : ps3_settings_ieq(ao, "on") ? 1 : 0;
+        const float sh = (float)atof(ps3_settings_str("graphics", "shadow_resolution", "D3D12_SHADOW_RES", "1"));
+        s_shadow = sh >= 4.0f ? 4.0f : sh >= 2.0f ? 2.0f : 1.0f;
+        if (s_shadow > 1.0f) printf("[D3D12] shadow maps: %gx their size%c", s_shadow, 10);
+        s_post_full = ps3_settings_ieq(ps3_settings_str("graphics", "effects_resolution", "D3D12_EFFECTS_RES", "game"),
+                                       "internal");
+        if (s_post_full && RS_ON)
+            printf("[D3D12] effects (bloom, blur, depth of field): at the internal resolution, %.3gx%c",
+                   (float)s_d3d.ph / (float)s_d3d.height, 10);
     }
     s_d3d.pw = (u32)((float)s_d3d.width * s * s_wide + 0.5f);
     s_d3d.ph = (u32)((float)s_d3d.height * s + 0.5f);
@@ -3863,6 +3878,55 @@ static int rs_class(u32 w, u32 h)
 {
     return RS_ON && w == s_d3d.width && h == s_d3d.height;
 }
+
+static int off_ds_find(u32 off);   /* the depth surface at an offset, rs_dims's colour copies */
+
+/* k when a surface of this guest size is the display's divided by k (2, 4, 8 or 16), else 0. */
+static u32 rs_fraction(u32 w, u32 h)
+{
+    for (u32 k = 2; k <= 16; k *= 2)
+        if (w * k == s_d3d.width && h * k == s_d3d.height) return k;
+    return 0;
+}
+
+/* A surface's size in D3D12 pixels and its factors, by its guest size: the display's, at the internal resolution;
+ * the post chain's fractions of it, at the same factors (exactly: copies between targets need equal ones) with
+ * graphics.effects_resolution = internal, but for float colour targets (hdr): God of War: Ascension's are the
+ * luminance chain its exposure is measured on (640x360, then 160x180, 40x45 and 8x9), whose sampling offsets are
+ * the game's own, so they stay at its size and the exposure stays the game's; shadow maps by
+ * graphics.shadow_resolution, and a colour target that is the colour copy of a shadow map (the same offset and size)
+ * with it; anything else as the guest made it. */
+static void rs_dims(u32 off, u32 w, u32 h, int depth, int hdr, u32* pw, u32* ph, float* sx, float* sy)
+{
+    *pw = w; *ph = h;
+    const float fx = (float)s_d3d.pw / (float)s_d3d.width, fy = (float)s_d3d.ph / (float)s_d3d.height;
+    if (w == s_d3d.width && h == s_d3d.height) {   /* the display's: never a shadow map */
+        if (RS_ON) { *pw = s_d3d.pw; *ph = s_d3d.ph; }
+    } else if (rs_fraction(w, h)) {
+        if (RS_ON && s_post_full && !hdr) {
+            *pw = (u32)((float)w * fx + 0.5f); *ph = (u32)((float)h * fy + 0.5f);
+            *sx = fx; *sy = fy;
+            return;
+        }
+    } else if (s_shadow > 1.0f && w && h) {
+        int shadow = depth;
+        if (!depth) {
+            const int z = off_ds_find(off);
+            shadow = z >= 0 && s_d3d.off_ds[z].w == w && s_d3d.off_ds[z].h == h && s_d3d.off_ds[z].sx > 1.0f &&
+                     s_d3d.off_ds[z].sx == s_d3d.off_ds[z].sy;
+        }
+        float f = s_shadow;
+        while (f > 1.0f && ((float)w * f > 16384.0f || (float)h * f > 16384.0f)) f *= 0.5f;   /* D3D12's largest */
+        if (shadow && f > 1.0f) {
+            *pw = (u32)((float)w * f); *ph = (u32)((float)h * f);
+            *sx = f; *sy = f;
+            return;
+        }
+    }
+    *sx = (float)*pw / (float)w; *sy = (float)*ph / (float)h;
+}
+
+
 
 /* A guest coordinate in the pixels of a target drawn f times larger. */
 static u32 rs_px(u32 v, float f)
@@ -13693,7 +13757,10 @@ static int off_rt_get(u32 off, u32 w, u32 h, u32 rsx_fmt)
     D3D12_HEAP_PROPERTIES hp = {0}; hp.Type = D3D12_HEAP_TYPE_DEFAULT;
     D3D12_RESOURCE_DESC td = {0};
     td.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-    const u32 pw = rs_class(w, h) ? s_d3d.pw : w, ph = rs_class(w, h) ? s_d3d.ph : h;
+    u32 pw, ph; float tsx, tsy;
+    const int hdr = want_fmt == DXGI_FORMAT_R16G16B16A16_FLOAT || want_fmt == DXGI_FORMAT_R32G32B32A32_FLOAT ||
+                    want_fmt == DXGI_FORMAT_R32_FLOAT || want_fmt == DXGI_FORMAT_R16G16_FLOAT;
+    rs_dims(off, w, h, 0, hdr, &pw, &ph, &tsx, &tsy);
     td.Width = pw; td.Height = ph; td.DepthOrArraySize = 1; td.MipLevels = 1;
     td.Format = want_fmt; td.SampleDesc.Count = 1;
     td.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
@@ -14558,7 +14625,12 @@ static int off_ds_get(u32 off, u32 w, u32 h)
     D3D12_HEAP_PROPERTIES hp = {0}; hp.Type = D3D12_HEAP_TYPE_DEFAULT;
     D3D12_RESOURCE_DESC td = {0};
     td.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-    const u32 pw = rs_class(w, h) ? s_d3d.pw : w, ph = rs_class(w, h) ? s_d3d.ph : h;
+    u32 pw, ph; float tsx, tsy;
+    rs_dims(off, w, h, 1, 0, &pw, &ph, &tsx, &tsy);
+    if (s_shadow > 1.0f && tsx == tsy && tsx > 1.0f && !(w == s_d3d.width && h == s_d3d.height) && !rs_fraction(w, h)) {
+        static int said;
+        if (said++ < 8) printf("[D3D12] shadow map 0x%08X %ux%u drawn at %ux%u%c", off, w, h, pw, ph, 10);
+    }
     td.Width = pw; td.Height = ph; td.DepthOrArraySize = 1; td.MipLevels = 1;
     td.Format = DXGI_FORMAT_R24G8_TYPELESS; td.SampleDesc.Count = 1;
     td.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
