@@ -3616,6 +3616,19 @@ void rsx_d3d12_backend_toggle_fullscreen(void)
     ov_toast(s_borderless ? "Borderless fullscreen" : "Windowed");
 }
 
+/* The game's window closed as Alt+F4 would close it, for the port's panel: with the panel up, the window has the
+ * focus and its Alt+F4 never reaches the game. */
+void rsx_d3d12_backend_close_window(void)
+{
+    if (s_d3d.hwnd) PostMessageA(s_d3d.hwnd, WM_CLOSE, 0, 0);
+}
+
+/* Whether the game's window is still there (the game quit or closed under the panel). */
+int rsx_d3d12_backend_window_alive(void)
+{
+    return s_d3d.hwnd && !s_d3d.window_closed && IsWindow((HWND)s_d3d.hwnd);
+}
+
 static LRESULT CALLBACK d3d12_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {

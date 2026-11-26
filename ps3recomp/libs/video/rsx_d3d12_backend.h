@@ -75,6 +75,10 @@ float rsx_d3d12_backend_wide_ratio(void);
 void rsx_d3d12_backend_set_key_hook(int (*fn)(int vk));
 /* The game window between full screen and a window (F11), for the port's own panel. */
 void rsx_d3d12_backend_toggle_fullscreen(void);
+/* Alt+F4 for the port's panel: close the game's window as if the key had reached it. */
+void rsx_d3d12_backend_close_window(void);
+/* The game's window is still open (it was not closed under the panel). */
+int rsx_d3d12_backend_window_alive(void);
 
 /* Where the game's window opens: on the monitor with this point on it (a launcher's window, say), given before the window is
  * made; centred in its work area, or covering it borderless. Without one, Windows places the window. */

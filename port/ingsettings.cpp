@@ -611,10 +611,25 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
     }
     case WM_ERASEBKGND:
         return 1;
+    /* The panel has the focus, so Alt+F4 arrives here: close the game as the key would have. */
+    case WM_SYSKEYDOWN:
+        if (w == VK_F4 && (GetKeyState(VK_MENU) & 0x8000)) {
+            rsx_d3d12_backend_close_window();
+            show_panel(0);
+            return 0;
+        }
+        return 0;
+    case WM_SYSCOMMAND:
+        if ((w & 0xFFF0) == SC_CLOSE) {
+            rsx_d3d12_backend_close_window();
+            show_panel(0);
+            return 0;
+        }
+        return 0;
     case WM_KEYDOWN:
         switch (w) {
         case VK_ESCAPE: show_panel(0); return 0;
-        case VK_F1: show_panel(0); return 0;
+        /* F1 is the poll's (thread_main): handling it here too made one press close and open the panel again. */
         case VK_F11:   /* the panel has the focus: the game window never sees the key, so do what it does */
             rsx_d3d12_backend_toggle_fullscreen();
             show_panel(0);
@@ -697,6 +712,7 @@ DWORD WINAPI thread_main(LPVOID)
         static int f1_before, f11_before;
         const int f1 = (GetAsyncKeyState(VK_F1) & 0x8000) != 0;
         const int f11 = (GetAsyncKeyState(VK_F11) & 0x8000) != 0;
+        if (!rsx_d3d12_backend_window_alive() && s_open) show_panel(0);
         if (f11 && !f11_before && s_open) show_panel(0);   /* F11 changes the window: the panel closes with it */
         if (f1 && !f1_before) show_panel(!s_open);
         f1_before = f1;
