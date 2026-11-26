@@ -373,6 +373,24 @@ static DWORD WINAPI frame_clock(LPVOID)
                     fps, (double)flip_min_us / 1000.0);
         }
     }
+    /* Unlock FPS (the title patch unlock_fps, experimental; the launcher's Frame rate cap 120, 144 or
+     * Unlocked switches it on): the title steps its world by each frame's own time, so a flip may come
+     * sooner than a vblank period, no sooner than 1/the cap s (0, Unlocked: as soon as the drain reaches
+     * it; GOWA_FPS_LIMIT or [display] fps_limit in its place; 120 when the patch was switched on by
+     * itself). VSync still holds the flips to the display's rate. Not under a cap below 60, whose own pace
+     * is set above; frame generation is off with it. */
+    bool unlocked = gowa_title_patch_wanted("unlock_fps") && !frame_cap;
+    if (unlocked) {
+        const char* cap = ps3_settings_str("display", "frame_cap", "GOWA_FRAME_CAP", "off");
+        const char* dflt = cap && ps3_settings_ieq(cap, "unlocked") ? "0" : cap && atof(cap) > 60.5 ? cap : "120";
+        const double lim = atof(ps3_settings_str("display", "fps_limit", "GOWA_FPS_LIMIT", dflt));
+        flip_min_us = lim > 0.0 ? (ULONGLONG)(1000000.0 / lim) : 0;
+        if (lim > 0.0)
+            fprintf(stderr, "[gowa] unlock fps: a flip no sooner than %.2f ms after the last (%.0f fps)\n",
+                    (double)flip_min_us / 1000.0, lim);
+        else
+            fprintf(stderr, "[gowa] unlock fps: a flip as soon as the drain reaches it\n");
+    }
     if (const char* e = getenv("GOWA_FLIP_MIN_MS")) flip_min_us = (ULONGLONG)atoi(e) * 1000;
     if (const char* e = getenv("GOWA_FLIP_MIN_US")) flip_min_us = (ULONGLONG)atoi(e);
     unsigned drain_poll_ms = 1;

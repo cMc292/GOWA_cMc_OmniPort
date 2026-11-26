@@ -138,9 +138,10 @@ static const char* const k_aniso[] = { "game", "2", "4", "8", "16" };
 static const char* const k_aniso_n[] = { "As the game sets it", "2x", "4x", "8x", "16x" };
 static const char* const k_aniso_s[] = { "Game", "2x", "4x", "8x", "16x" };
 static const char* const k_async[] = { "0", "2" };
-static const char* const k_cap[] = { "off", "20", "30" };
-static const char* const k_cap_n[] = { "Off", "20 fps, even pace", "30 fps, even pace" };
-static const char* const k_cap_s[] = { "Off", "20 fps", "30 fps" };
+static const char* const k_cap[] = { "off", "20", "30", "120", "144", "unlocked" };
+static const char* const k_cap_n[] = { "Off: the game's own 60", "20 fps, even pace", "30 fps, even pace",
+                                       "120 fps (experimental)", "144 fps (experimental)", "Unlocked (experimental)" };
+static const char* const k_cap_s[] = { "Off", "20 fps", "30 fps", "120 fps", "144 fps", "Unlocked" };
 static const char* const k_scale[] = { "bilinear", "sharp", "fsr1", "fsr3" };
 static const char* const k_scale_n[] = { "Bilinear", "Sharp bilinear", "AMD FSR 1", "AMD FSR 3.1" };
 static const char* const k_scale_s[] = { "Bilinear", "Sharp", "FSR 1", "FSR 3.1" };
