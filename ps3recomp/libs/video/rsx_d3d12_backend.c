@@ -7516,7 +7516,27 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     /* The motion this port computes is in UV units; XeSS takes pixels. The pass is this port's own (not the FSR
      * upscaler's history): the fields the marker copied are what it needs. */
     if (!rsx_fsr3_motion_targets(s_d3d.device, s_d3d.pw, s_d3d.ph)) { s_xess_want = 0; return 0; }
-    rsx_fsr3_set_motion_units((float)s_d3d.pw, (float)s_d3d.ph);
+    /* Diagnosis switches, read once: GOWA_XESS_MV=-1 turns the vectors around, GOWA_XESS_JIT=-1 the jitter,
+     * GOWA_XESS_RESET=1 starts the history over every frame. They tell an alignment fault from a motion one. */
+    static int env_read;
+    static float mv = 1.0f, jit = 1.0f;
+    static int force_reset;
+    if (!env_read) {
+        env_read = 1;
+        const char* e = getenv("GOWA_XESS_MV");
+        if (e && atof(e) < 0.0) mv = -1.0f;
+        e = getenv("GOWA_XESS_JIT");
+        if (e && atof(e) < 0.0) jit = -1.0f;
+        force_reset = getenv("GOWA_XESS_RESET") != NULL;
+        if (mv < 0.0f || jit < 0.0f || force_reset)
+            printf("[xess] switches: motion %+.0f, jitter %+.0f, reset every frame %d%c", (double)mv, (double)jit,
+                   force_reset, 10);
+        s_up.jx *= jit;
+        s_up.jy *= jit;
+        s_up.cx = 2.0f * s_up.jx / (float)s_d3d.pw;
+        s_up.cy = -2.0f * s_up.jy / (float)s_d3d.ph;
+    }
+    rsx_fsr3_set_motion_units((float)s_d3d.pw * mv, (float)s_d3d.ph * mv);
     static float cam_prev[16];
     static int cam_prev_ok;
     int reset = 1;
@@ -7525,7 +7545,7 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
         return 0;
     memcpy(cam_prev, s_fg.cam, sizeof cam_prev);
     cam_prev_ok = 1;
-    if (s_xess_reset) reset = 1;
+    if (s_xess_reset || force_reset) reset = 1;
     s_xess_reset = 0;
     void* motion = NULL;
     void* depth = NULL;
