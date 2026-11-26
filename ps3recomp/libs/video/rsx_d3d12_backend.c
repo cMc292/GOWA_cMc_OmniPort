@@ -3489,6 +3489,10 @@ static volatile LONG s_shot_pending;   /* F12: write the next presented frame (s
  * game's own start button, what is captured is the game without the port's marks. The game's HUD is another
  * thing (it is in the picture; see the notes). */
 static volatile LONG s_photo_hide;
+/* GOWA_XESS_DUMP: the picture XeSS is given and the one it gives, as PNGs, to see which of them is black. */
+static int s_xd_want, s_xd_ready;
+static ID3D12Resource* s_xd_buf[2];
+static u32 s_xd_pitch[2];
 static volatile LONG s_ovn_user_hidden;   /* F10: hide/show the performance panel */
 /* A key the port wants first (the graphics settings over the game, F1): 1 when it took it. */
 static int (*s_ov_key_hook)(int vk);
@@ -5268,6 +5272,7 @@ static int pp_init(void)
         /* XeSS: the pass runs in the harness (tests/xess_harness.cpp) but crashes in the game's frame yet; the
          * setting is kept on the bilinear pass until that is found (docs/notes/2026-11-26-xess-spike.md). */
         s_xess_want = ps3_settings_ieq(sc, "xess") ? 1 : 0;
+        s_xd_want = s_xess_want && getenv("GOWA_XESS_DUMP") != NULL;
         if (!s_d3d.pp_mode && !ps3_settings_ieq(sc, "bilinear"))
             printf("[D3D12] graphics.scaling = %s is not bilinear, sharp, fsr1, fsr3 or xess; bilinear\n", sc);
         if (ps3_settings_ieq(sc, "fsr3")) {
@@ -7524,6 +7529,43 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     }
     grade_dispatch(out, s_fg.hud_i);
     pp_barrier(out, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, read);
+    if (s_xd_want) {
+        for (int k = 0; k < 2; k++) {
+            ID3D12Resource* r = k == 0 ? color : out;
+            const u32 w = k == 0 ? s_d3d.width : s_d3d.bb_w;
+            const u32 h = k == 0 ? s_d3d.height : s_d3d.bb_h;
+            const u32 pitch = (w * 4 + 255) & ~255u;
+            if (!s_xd_buf[k] || s_xd_pitch[k] != pitch) {
+                if (s_xd_buf[k]) { s_xd_buf[k]->lpVtbl->Release(s_xd_buf[k]); s_xd_buf[k] = NULL; }
+                D3D12_HEAP_PROPERTIES hp = {0};
+                D3D12_RESOURCE_DESC rd = {0};
+                hp.Type = D3D12_HEAP_TYPE_READBACK;
+                rd.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+                rd.Width = (u64)pitch * h;
+                rd.Height = 1; rd.DepthOrArraySize = 1; rd.MipLevels = 1; rd.SampleDesc.Count = 1;
+                rd.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+                if (FAILED(s_d3d.device->lpVtbl->CreateCommittedResource(s_d3d.device, &hp, D3D12_HEAP_FLAG_NONE,
+                        &rd, D3D12_RESOURCE_STATE_COPY_DEST, NULL, &IID_ID3D12Resource, (void**)&s_xd_buf[k])))
+                    s_xd_buf[k] = NULL;
+                s_xd_pitch[k] = pitch;
+            }
+            if (!s_xd_buf[k]) continue;
+            pp_barrier(r, read, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            D3D12_TEXTURE_COPY_LOCATION d = {0}, src = {0};
+            d.pResource = s_xd_buf[k];
+            d.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+            d.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+            d.PlacedFootprint.Footprint.Width = w;
+            d.PlacedFootprint.Footprint.Height = h;
+            d.PlacedFootprint.Footprint.Depth = 1;
+            d.PlacedFootprint.Footprint.RowPitch = pitch;
+            src.pResource = r;
+            src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            s_d3d.cmd_list->lpVtbl->CopyTextureRegion(s_d3d.cmd_list, &d, 0, 0, 0, &src, NULL);
+            pp_barrier(r, D3D12_RESOURCE_STATE_COPY_SOURCE, read);
+        }
+        s_xd_ready = 1;
+    }
     pp_barrier(bb, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
     up_draw(PP_SLOT_UP(s_fg.hud_i, fi), s_fg.copied, bb_rtv);
     s_fg.ready = 1;
@@ -19093,6 +19135,15 @@ skip_dump_consider: ;
         s_dump_name = "screencopy";
         dump_backbuffer_bmp();
         s_dump_name = NULL;
+    }
+    if (s_xd_ready) {
+        wait_for_gpu();
+        shot_png(s_xd_buf[0], s_d3d.width, s_d3d.height, s_xd_pitch[0]);
+        printf("[xess] dump: the picture it was given (%ux%u)%c", s_d3d.width, s_d3d.height, 10);
+        shot_png(s_xd_buf[1], s_d3d.bb_w, s_d3d.bb_h, s_xd_pitch[1]);
+        printf("[xess] dump: the picture it gave (%ux%u)%c", s_d3d.bb_w, s_d3d.bb_h, 10);
+        s_xd_ready = 0;
+        s_xd_want = 0;
     }
     if (shot) {
         wait_for_gpu();
