@@ -7544,9 +7544,14 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
                 rd.Width = (u64)pitch * h;
                 rd.Height = 1; rd.DepthOrArraySize = 1; rd.MipLevels = 1; rd.SampleDesc.Count = 1;
                 rd.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-                if (FAILED(s_d3d.device->lpVtbl->CreateCommittedResource(s_d3d.device, &hp, D3D12_HEAP_FLAG_NONE,
-                        &rd, D3D12_RESOURCE_STATE_COPY_DEST, NULL, &IID_ID3D12Resource, (void**)&s_xd_buf[k])))
+                const HRESULT chr = s_d3d.device->lpVtbl->CreateCommittedResource(s_d3d.device, &hp,
+                    D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_COPY_DEST, NULL, &IID_ID3D12Resource,
+                    (void**)&s_xd_buf[k]);
+                if (FAILED(chr)) {
+                    fprintf(stderr, "[xess] dump buffer %d: 0x%08lX (%u bytes)%c", k, (unsigned long)chr,
+                            (unsigned)((u64)pitch * h), 10);
                     s_xd_buf[k] = NULL;
+                }
                 s_xd_pitch[k] = pitch;
             }
             if (!s_xd_buf[k]) continue;
@@ -8322,7 +8327,10 @@ static int shot_png(ID3D12Resource* buf, u32 w, u32 h, u32 pitch)
     unsigned char* line = (unsigned char*)malloc(row);
     void* mapped = NULL;
     D3D12_RANGE rr = {0, (SIZE_T)pitch * h};
-    if (!z || !line || FAILED(buf->lpVtbl->Map(buf, 0, &rr, &mapped)) || !mapped) {
+    if (!z || !line) { free(z); free(line); return 0; }
+    const HRESULT mhr = buf->lpVtbl->Map(buf, 0, &rr, &mapped);
+    if (FAILED(mhr) || !mapped) {
+        fprintf(stderr, "[D3D12] shot_png: map 0x%08lX, %ux%u pitch %u%c", (unsigned long)mhr, w, h, pitch, 10);
         free(z); free(line);
         return 0;
     }
@@ -19138,6 +19146,8 @@ skip_dump_consider: ;
     }
     if (s_xd_ready) {
         wait_for_gpu();
+        printf("[xess] dump buffers: %p %p pitches %u %u%c", (void*)s_xd_buf[0], (void*)s_xd_buf[1], s_xd_pitch[0],
+               s_xd_pitch[1], 10);
         shot_png(s_xd_buf[0], s_d3d.width, s_d3d.height, s_xd_pitch[0]);
         printf("[xess] dump: the picture it was given (%ux%u)%c", s_d3d.width, s_d3d.height, 10);
         shot_png(s_xd_buf[1], s_d3d.bb_w, s_d3d.bb_h, s_xd_pitch[1]);
