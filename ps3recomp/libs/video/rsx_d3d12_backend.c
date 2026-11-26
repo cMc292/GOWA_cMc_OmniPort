@@ -7590,7 +7590,9 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
         s_xd_ready = 1;
     }
     pp_barrier(bb, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-    up_draw(PP_SLOT_UP(s_fg.hud_i, fi), s_fg.copied, bb_rtv);
+    /* The picture handed to XeSS is the display target, which already carries the HUD: asking the presentation
+     * pass for the HUD too drew it twice. */
+    up_draw(PP_SLOT_UP(s_fg.hud_i, fi), 0, bb_rtv);
     s_fg.ready = 1;
     return 1;
 }
