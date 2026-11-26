@@ -18088,9 +18088,37 @@ static void rf_vp_end(void)
     s_rf.vp_on = 0;
 }
 
+/* The offscreen targets a shadow factor made: its size is in the surface, not in the cache key, so the ones made
+ * with the old factor are dropped and made again when next bound. Only those: the rest (the display's, the post
+ * chain's) have nothing to do with the factor, and dropping them blacked the frame. GPU idle. */
+static void drop_shadow_targets(float old)
+{
+    wait_for_gpu();
+    const float eps = 0.001f;
+    int rts = 0, dss = 0;
+    for (int i = 0; i < MAX_OFF_RTS; i++) {
+        OffRT* r = &s_d3d.off_rt[i];
+        if (r->res && r->sx > 1.0f + eps && fabsf(r->sx - old) < eps && fabsf(r->sy - old) < eps) {
+            rf_release(r->res);
+            memset(r, 0, sizeof *r);
+            rts++;
+        }
+    }
+    for (int i = 0; i < MAX_OFF_DS; i++) {
+        OffDS* z = &s_d3d.off_ds[i];
+        if (z->res && z->sx > 1.0f + eps && fabsf(z->sx - old) < eps && fabsf(z->sy - old) < eps) {
+            rf_release(z->res);
+            memset(z, 0, sizeof *z);
+            dss++;
+        }
+    }
+    printf("[D3D12] shadow targets dropped: %d depth, %d colour (for %gx)%c", dss, rts, old, 10);
+}
+
 /* The settings the port's panel can change while the game runs (its EN VIVO): read again every frame, which is a
  * hash lookup, and the effects take them as they are: ambient occlusion makes or drops its own target and skips its
- * pass when it is off, and the upscaler is already chosen per frame. */
+ * pass when it is off, and a shadow map's factor is in the size of the surfaces it makes, so those are dropped and
+ * made again. */
 static void live_settings(void)
 {
     const char* ao = ps3_settings_str("graphics", "ambient_occlusion", "D3D12_AO", "off");
@@ -18098,6 +18126,14 @@ static void live_settings(void)
     if (want != s_ao) {
         s_ao = want;
         printf("[D3D12] ambient occlusion: %s (live)%c", want == 2 ? "high" : want ? "on" : "off", 10);
+    }
+    const float sh = (float)atof(ps3_settings_str("graphics", "shadow_resolution", "D3D12_SHADOW_RES", "1"));
+    const float want_shadow = sh >= 4.0f ? 4.0f : sh >= 2.0f ? 2.0f : 1.0f;
+    if (want_shadow != s_shadow) {
+        printf("[D3D12] shadow maps: %gx (live)%c", want_shadow, 10);
+        const float old = s_shadow;
+        s_shadow = want_shadow;
+        drop_shadow_targets(old);
     }
 }
 

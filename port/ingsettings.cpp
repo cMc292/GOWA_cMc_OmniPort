@@ -56,8 +56,8 @@ const char* const V_FOV[] = { "0.9", "1", "1.1", "1.2", "1.3" };
 const Row k_rows[] = {
     { "graphics", "render_scale", L"Resoluci\u00F3n interna", V_RSCALE, 5, 1,
       L"La resoluci\u00F3n a la que se dibuja: m\u00E1s alta, m\u00E1s n\u00EDtida y m\u00E1s lenta." },
-    { "graphics", "shadow_resolution", L"Sombras din\u00E1micas", V_SHADOW, 3, 1,
-      L"El doble o el cu\u00E1druple de la resoluci\u00F3n con que la sombra se dibuja." },
+    { "graphics", "shadow_resolution", L"Sombras din\u00E1micas", V_SHADOW, 3, 0,
+      L"El doble o el cu\u00E1druple de la resoluci\u00F3n con que la sombra se dibuja. Se aplica al momento." },
     { "display", "hdr", L"HDR", V_ONOFF, 2, 1, L"HDR10 a la pantalla: el color por encima del blanco." },
     { "graphics", "scaling", L"Escalado", V_SCALE, 4, 1,
       L"C\u00F3mo se lleva la imagen a la ventana: bilineal, sharp, AMD FSR 1 o FSR 3.1." },
