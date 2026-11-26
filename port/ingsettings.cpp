@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "ps3emu/ps3_settings.h"
+#include "rsx_d3d12_backend.h"
 
 #pragma comment(lib, "msimg32.lib")   /* AlphaBlend */
 #pragma comment(lib, "winmm.lib")
@@ -204,25 +205,19 @@ void save_backdrop(void)
     DeleteDC(dc2);
 }
 
+HBRUSH brush_at(COLORREF c);
+HDC solid_at(COLORREF c);
+
 void fill(HDC dc, RECT r, COLORREF c, int alpha)
 {
-    HBRUSH b = CreateSolidBrush(c);
     if (alpha >= 255) {
-        FillRect(dc, &r, b);
-    } else {
-        HDC m = CreateCompatibleDC(dc);
-        HBITMAP bm = CreateCompatibleBitmap(dc, r.right - r.left, r.bottom - r.top);
-        HGDIOBJ old = SelectObject(m, bm);
-        RECT mr = { 0, 0, r.right - r.left, r.bottom - r.top };
-        FillRect(m, &mr, b);
-        BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)alpha, 0 };
-        AlphaBlend(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, m, 0, 0, r.right - r.left,
-                   r.bottom - r.top, bf);
-        SelectObject(m, old);
-        DeleteObject(bm);
-        DeleteDC(m);
+        FillRect(dc, &r, brush_at(c));
+        return;
     }
-    DeleteObject(b);
+    HDC solid = solid_at(c);
+    if (!solid) return;
+    BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)alpha, 0 };
+    AlphaBlend(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, solid, 0, 0, 1, 1, bf);
 }
 
 void pill(HDC dc, RECT r, COLORREF fillc, COLORREF border, int radius, int line)
@@ -237,20 +232,78 @@ void pill(HDC dc, RECT r, COLORREF fillc, COLORREF border, int radius, int line)
     DeleteObject(p);
 }
 
-void text(HDC dc, const wchar_t* s, RECT r, COLORREF c, int px, int bold, UINT align, const wchar_t* face)
+/* Fonts and brushes are made once: a repaint that creates them again flickered while the rows changed. */
+HFONT font_at(int px, int bold, const wchar_t* face)
 {
+    struct Key { int px, bold; const wchar_t* face; HFONT f; };
+    static Key cache[48];
+    static int n;
+    face = face ? face : L"Segoe UI";
+    for (int i = 0; i < n; i++)
+        if (cache[i].px == px && cache[i].bold == bold && !wcscmp(cache[i].face, face)) return cache[i].f;
     HFONT f = CreateFontW(-px, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
-                          face ? face : L"Segoe UI");
+                          face);
+    if (n < 48) {
+        cache[n].px = px;
+        cache[n].bold = bold;
+        cache[n].face = face;
+        cache[n].f = f;
+        n++;
+    }
+    return f;
+}
+
+HBRUSH brush_at(COLORREF c)
+{
+    struct Key { COLORREF c; HBRUSH b; };
+    static Key cache[24];
+    static int n;
+    for (int i = 0; i < n; i++) if (cache[i].c == c) return cache[i].b;
+    HBRUSH b = CreateSolidBrush(c);
+    if (n < 24) { cache[n].c = c; cache[n].b = b; n++; }
+    return b;
+}
+
+/* A one pixel sheet of one colour, for the alpha fills: AlphaBlend stretches it over the rectangle. */
+HDC solid_at(COLORREF c)
+{
+    struct Key { COLORREF c; HDC dc; HBITMAP bm; void* bits; };
+    static Key cache[24];
+    static int n;
+    for (int i = 0; i < n; i++) if (cache[i].c == c) return cache[i].dc;
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = 1;
+    bi.bmiHeader.biHeight = 1;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = NULL;
+    HDC screen = GetDC(NULL);
+    HBITMAP bm = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    HDC dc = CreateCompatibleDC(screen);
+    if (screen) ReleaseDC(NULL, screen);
+    if (!bm || !dc) return NULL;
+    HGDIOBJ old = SelectObject(dc, bm);
+    (void)old;
+    unsigned char* px = (unsigned char*)bits;
+    px[0] = GetBValue(c); px[1] = GetGValue(c); px[2] = GetRValue(c); px[3] = 0;
+    if (n < 24) { cache[n].c = c; cache[n].dc = dc; cache[n].bm = bm; cache[n].bits = bits; n++; }
+    return dc;
+}
+
+void text(HDC dc, const wchar_t* s, RECT r, COLORREF c, int px, int bold, UINT align, const wchar_t* face)
+{
+    HFONT f = font_at(px, bold, face);
     HGDIOBJ old = SelectObject(dc, f);
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, c);
     DrawTextW(dc, s, -1, &r, align | DT_SINGLELINE | DT_VCENTER);
     SelectObject(dc, old);
-    DeleteObject(f);
 }
 
-void paint(HDC dc)
+void paint_into(HDC dc)
 {
     const int W = s_w, H = s_h;
     /* The game behind: blurred, then dimmed. */
@@ -524,6 +577,28 @@ void pad_poll(void)
     }
 }
 
+/* The window is drawn off screen and put up in one go: while the rows change, a direct paint showed the sheet
+ * being wiped. */
+void paint(HDC dst)
+{
+    static HDC off;
+    static HBITMAP off_bmp;
+    static int off_w, off_h;
+    if (!off || off_w != s_w || off_h != s_h) {
+        if (off_bmp) DeleteObject(off_bmp);
+        if (off) DeleteDC(off);
+        HDC screen = GetDC(NULL);
+        off = CreateCompatibleDC(screen);
+        off_bmp = CreateCompatibleBitmap(screen, s_w, s_h);
+        if (screen) ReleaseDC(NULL, screen);
+        SelectObject(off, off_bmp);
+        off_w = s_w;
+        off_h = s_h;
+    }
+    paint_into(off);
+    BitBlt(dst, 0, 0, s_w, s_h, off, 0, 0, SRCCOPY);
+}
+
 LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     switch (m) {
@@ -539,6 +614,11 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_KEYDOWN:
         switch (w) {
         case VK_ESCAPE: show_panel(0); return 0;
+        case VK_F1: show_panel(0); return 0;
+        case VK_F11:   /* the panel has the focus: the game window never sees the key, so do what it does */
+            rsx_d3d12_backend_toggle_fullscreen();
+            show_panel(0);
+            return 0;
         case VK_UP:
         case VK_DOWN: {
             const int d = w == VK_DOWN ? 1 : -1;

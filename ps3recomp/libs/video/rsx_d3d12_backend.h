@@ -73,6 +73,8 @@ void rsx_d3d12_backend_trophy(const char* caption, const char* name, int grade,
 float rsx_d3d12_backend_wide_ratio(void);
 /* A key handler the port installs for the game's window: 1 when it took the key. */
 void rsx_d3d12_backend_set_key_hook(int (*fn)(int vk));
+/* The game window between full screen and a window (F11), for the port's own panel. */
+void rsx_d3d12_backend_toggle_fullscreen(void);
 
 /* Where the game's window opens: on the monitor with this point on it (a launcher's window, say), given before the window is
  * made; centred in its work area, or covering it borderless. Without one, Windows places the window. */

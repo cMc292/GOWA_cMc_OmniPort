@@ -3607,6 +3607,15 @@ static int d3d12_esc_quits(void)
     return v;
 }
 
+/* The game window between full screen and a window (F11), for the port's own panel: with the panel up, its window
+ * has the focus and the game window never sees the key. */
+void rsx_d3d12_backend_toggle_fullscreen(void)
+{
+    if (!s_d3d.hwnd) return;
+    d3d12_set_borderless(s_d3d.hwnd, !s_borderless);
+    ov_toast(s_borderless ? "Borderless fullscreen" : "Windowed");
+}
+
 static LRESULT CALLBACK d3d12_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
