@@ -5267,8 +5267,7 @@ static int pp_init(void)
         s_d3d.pp_mode = ps3_settings_ieq(sc, "fsr1") || ps3_settings_ieq(sc, "fsr3") ? 2 : ps3_settings_ieq(sc, "sharp") ? 1 : 0;
         /* XeSS: the pass runs in the harness (tests/xess_harness.cpp) but crashes in the game's frame yet; the
          * setting is kept on the bilinear pass until that is found (docs/notes/2026-11-26-xess-spike.md). */
-        if (ps3_settings_ieq(sc, "xess")) printf("[D3D12] graphics.scaling = xess is not enabled yet: bilinear%c", 10);
-        s_xess_want = 0;
+        s_xess_want = ps3_settings_ieq(sc, "xess") ? 1 : 0;
         if (!s_d3d.pp_mode && !ps3_settings_ieq(sc, "bilinear"))
             printf("[D3D12] graphics.scaling = %s is not bilinear, sharp, fsr1, fsr3 or xess; bilinear\n", sc);
         if (ps3_settings_ieq(sc, "fsr3")) {
