@@ -119,6 +119,9 @@ static const char* const k_hdrpk_n[] = { "What the display reports", "400 nits",
 static const char* const k_hdrpk_s[] = { "Auto", "400", "600", "800", "1000", "1500", "2000" };
 static const char* const k_hdrpw[] = { "100", "150", "200", "250", "300" };
 static const char* const k_hdrpw_n[] = { "100 nits", "150 nits", "200 nits", "250 nits", "300 nits" };
+static const char* const k_ao[] = { "off", "on", "high" };
+static const char* const k_ao_n[] = { "Off", "On", "High quality" };
+static const char* const k_ao_s[] = { "Off", "On", "High" };
 static const char* const k_shf[] = { "game", "smooth" };
 static const char* const k_shf_n[] = { "The game's (2x2)", "Smooth (3x3)" };
 static const char* const k_shf_s[] = { "Game", "Smooth" };
@@ -230,6 +233,9 @@ static Opt s_opt[] = {
       "does this itself in play." },
     { T_GRAPHICS, "graphics", "anisotropy", "game", "Anisotropic filtering", 0, LIST(k_aniso, k_aniso_n), k_aniso_s,
       "Sharper textures seen at an angle. The game itself asks for none." },
+    { T_GRAPHICS, "graphics", "ambient_occlusion", "off", "Ambient occlusion", 0, LIST(k_ao, k_ao_n), k_ao_s,
+      "Soft shade where things meet and in corners and gaps, worked out from the scene's depth. Off with an"
+      " ultrawide picture." },
     { T_GRAPHICS, "graphics", "shadow_filter", "game", "Shadow filter", 0, LIST(k_shf, k_shf_n), k_shf_s,
       "How the dynamic shadows' map is read: the game's own 2x2 bilinear comparison, or a 3x3 tent that softens the"
       " edges where one shadow texel covers several screen pixels. Costs a little in the shadow mask's passes." },
