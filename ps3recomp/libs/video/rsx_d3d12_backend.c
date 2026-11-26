@@ -5269,11 +5269,10 @@ static int pp_init(void)
     {
         const char* sc = ps3_settings_str("graphics", "scaling", NULL, "bilinear");
         s_d3d.pp_mode = ps3_settings_ieq(sc, "fsr1") || ps3_settings_ieq(sc, "fsr3") ? 2 : ps3_settings_ieq(sc, "sharp") ? 1 : 0;
-        /* XeSS: the pass runs in the harness (tests/xess_harness.cpp) but crashes in the game's frame yet; the
-         * setting is kept on the bilinear pass until that is found (docs/notes/2026-11-26-xess-spike.md). */
+        /* XeSS (Intel): the scene through it, with the motion vectors this port makes (rsx_xess.h, rsx_fsr3.cpp). */
         s_xess_want = ps3_settings_ieq(sc, "xess") ? 1 : 0;
         s_xd_want = s_xess_want && getenv("GOWA_XESS_DUMP") != NULL;
-        if (!s_d3d.pp_mode && !ps3_settings_ieq(sc, "bilinear"))
+        if (!s_d3d.pp_mode && !s_xess_want && !ps3_settings_ieq(sc, "bilinear"))
             printf("[D3D12] graphics.scaling = %s is not bilinear, sharp, fsr1, fsr3 or xess; bilinear\n", sc);
         if (ps3_settings_ieq(sc, "fsr3")) {
             s_up.want = !s_fsr3_refused && rsx_fsr3_available();
@@ -7520,8 +7519,6 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     ID3D12Resource* out = s_fg.hud_out[s_fg.hud_i];
     pp_barrier(color, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, read);
     pp_barrier(out, read, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-    printf("[xess] execute, color %p motion %p depth %p out %p%c", (void*)color, motion, depth, (void*)out, 10);
-    fflush(stdout);
     const int ok = rsx_xess_frame(s_d3d.cmd_list, color, motion, depth, out, 0.0f, 0.0f, 0);
     pp_barrier(color, read, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     if (!ok) {
