@@ -299,7 +299,20 @@ def load_local():
 
 
 def game_elf():
-    return os.environ.get("GOWA_ELF") or os.path.join(VFS_GAME, "USRDIR", GAME_ELF)
+    """The ELF the port runs: $GOWA_ELF, else the game folder's GOWA.elf, else the
+    port's own. The launcher's first run decrypts GOWA.SELF into the settings'
+    folder (the data folder, build/ here), and that is the one it plays: a copy
+    in the game folder is not needed, and having one there made the launcher
+    think the game was ready and skip the decrypt."""
+    env = os.environ.get("GOWA_ELF")
+    if env:
+        return env
+    for cand in (os.path.join(VFS_GAME, "USRDIR", GAME_ELF),
+                 os.path.join(ROOT, GAME_ELF),
+                 os.path.join(BUILD, GAME_ELF)):
+        if os.path.exists(cand):
+            return cand
+    return os.path.join(VFS_GAME, "USRDIR", GAME_ELF)
 
 
 def need_elf():
