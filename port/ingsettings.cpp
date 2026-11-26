@@ -303,6 +303,8 @@ void text(HDC dc, const wchar_t* s, RECT r, COLORREF c, int px, int bold, UINT a
     SelectObject(dc, old);
 }
 
+int scaling_state(int row);
+
 void paint_into(HDC dc)
 {
     const int W = s_w, H = s_h;
@@ -374,9 +376,11 @@ void paint_into(HDC dc)
         text(dc, val, (RECT){ vx0 + S(26), r.top, vx1 - S(26), r.bottom }, C_TEXT, S(16), 0, DT_CENTER, NULL);
         text(dc, L"\u203A", (RECT){ vx1 - S(26), r.top, vx1, r.bottom }, C_GOLD_HI, S(20), 1, DT_CENTER, NULL);
         RECT br = { r.right - S(BADGE_W + 16), r.top + S(14), r.right - S(16), r.top + S(14) + S(BADGE_H) };
-        pill(dc, br, C_PANEL, k_rows[i].restart ? C_GOLD : C_RED, S(12), 1);
-        text(dc, k_rows[i].restart ? L"AL REINICIAR" : L"EN VIVO", br, k_rows[i].restart ? C_GOLD_HI : C_TEXT,
-             S(10), 1, DT_CENTER, NULL);
+        const int st = scaling_state(i);
+        const wchar_t* badge = st == 1 ? L"SIN EFECTO" : st == 2 ? L"UI TEMBLA" : k_rows[i].restart ? L"AL REINICIAR" : L"EN VIVO";
+        const COLORREF bc = st == 1 ? C_DIM : st == 2 ? C_GOLD_HI : k_rows[i].restart ? C_GOLD : C_RED;
+        pill(dc, br, C_PANEL, bc, S(12), 1);
+        text(dc, badge, br, bc, S(10), 1, DT_CENTER, NULL);
     }
 
     /* What the selected row does. */
@@ -435,6 +439,19 @@ void show_panel(int on)
     } else {
         ShowWindow(s_win, SW_HIDE);
     }
+}
+
+/* FSR 3 with the render already at the display's size: the upscaler is not made (its jitter shook the menus'
+ * text), so the row does nothing as it stands. */
+/* 1 when the value does nothing (FSR 3 with the render at the display's size: the upscaler is not made), 2 when it
+ * does something that shows (FSR 3 with a smaller render: its jitter shakes the menus' text), 0 otherwise. */
+int scaling_state(int row)
+{
+    if (strcmp(k_rows[row].key, "scaling")) return 0;
+    const char* sc = ps3_settings_str("graphics", "scaling", NULL, "bilinear");
+    if (!ps3_settings_ieq(sc, "fsr3")) return 0;
+    const char* rs = ps3_settings_str("graphics", "render_scale", NULL, "native");
+    return ps3_settings_ieq(rs, "native") ? 1 : 2;
 }
 
 void change_value(int delta)
