@@ -3394,6 +3394,18 @@ static int klic_to_rap(const wchar_t* src, const wchar_t* dst)
 static void act(int id)
 {
     if (new_ui_on() && id >= H_NEW_NAV) {
+        if (id == H_NEW_LANG) {   /* the header chip: the next launcher language */
+            const char* cur = ps3_settings_str("launcher", "language", "GOWA_LAUNCHER_LANGUAGE", "auto");
+            const int n = (int)(sizeof k_launcher_lang / sizeof k_launcher_lang[0]);
+            int at = 0;
+            for (int i = 0; i < n; i++) if (ps3_settings_ieq(cur, k_launcher_lang[i])) { at = i; break; }
+            at = (at + 1) % n;
+            ps3_settings_set("launcher", "language", k_launcher_lang[at]);
+            ps3_settings_save(NULL);
+            apply_launcher_language();
+            s_new_dirty = 1;
+            return;
+        }
         if (id < H_NEW_NAV + 11) {   /* the bottom navigation */
             const int p = id - H_NEW_NAV;
             const int cur = new_page();

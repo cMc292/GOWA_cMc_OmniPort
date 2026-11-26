@@ -27,7 +27,8 @@ static const unsigned NC_WARN = 0xE0A030;
 static const float NC_PANEL_W = 604.0f, NC_NAV_H = 64.0f;
 
 enum { H_NEW_NAV = 9100, H_NEW_CTL = 9200, H_NEW_SAVE = 9300, H_NEW_DDO = 9400, H_NEW_ACT = 9500,
-       H_NEW_TOOL = 9600, H_NEW_LOGACT = 9700, H_NEW_MODS = 9800, H_NEW_MODS_ACT = 9900, H_NEW_PREBUILD = 9920 };
+       H_NEW_TOOL = 9600, H_NEW_LOGACT = 9700, H_NEW_MODS = 9800, H_NEW_MODS_ACT = 9900, H_NEW_PREBUILD = 9920,
+       H_NEW_LANG = 9930 };
 static int s_new_page = -1;         /* -1: follow s_tab */
 static int s_new_dd = -1;           /* the row whose list is open, or -1 */
 static int s_new_dirty;             /* a control changed since the last save */
@@ -98,6 +99,14 @@ static const wchar_t* new_page_sub(int p)
 
 /* The Spanish of the option table; anything not here falls back to the launcher's English. */
 struct NewEs { const char* section; const char* key; const wchar_t* label; const wchar_t* desc; };
+/* The window's Spanish: [launcher] language es, or auto and Windows in Spanish. What the chip switches. */
+static int new_ui_spanish(void)
+{
+    const char* l = ps3_settings_str("launcher", "language", "GOWA_LAUNCHER_LANGUAGE", "auto");
+    if (!l || !*l || ps3_settings_ieq(l, "auto"))
+        return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH;
+    return ps3_settings_ieq(l, "es");
+}
 static const NewEs k_es[] = {
     { "display", "mode", L"Ventana", L"Sin bordes cubre toda la pantalla." },
     { "display", "window_size", L"Tama\x00F1o de ventana",
@@ -206,6 +215,7 @@ static const NewEs k_es[] = {
  * (a GPU's model, a resolution, FSR, XInput: things that read the same in both). */
 static const wchar_t* new_val_es(const wchar_t* en)
 {
+    if (!new_ui_spanish()) return en;
     wchar_t key[256];
     swprintf(key, sizeof key / sizeof key[0], L"value.%ls", en);
     if (const wchar_t* translated = i18n_tr(key, NULL)) return translated;
@@ -277,6 +287,7 @@ static const wchar_t* new_val_es(const wchar_t* en)
 
 static const NewEs* new_es(const Opt* o)
 {
+    if (!new_ui_spanish()) return NULL;   /* the table is the Spanish overlay */
     for (size_t i = 0; i < sizeof k_es / sizeof k_es[0]; i++)
         if (!strcmp(o->section, k_es[i].section) && !strcmp(o->key, k_es[i].key)) return &k_es[i];
     return NULL;
@@ -1704,12 +1715,21 @@ static void draw_new_shell(void)
 
     {
         const float y = 24.0f;
-        const wchar_t* ver = W("v" GOWA_RELEASE_VERSION);
-        const wchar_t* lang = i18n_tr(L"lang.name", L"ESPAÑOL");
+        const wchar_t* ver = W("v" AR_VERSION);
+        /* The launcher's language, by its own name, as the chip that switches it. */
+        static wchar_t langb[40];
+        const char* cur = ps3_settings_str("launcher", "language", "GOWA_LAUNCHER_LANGUAGE", "auto");
+        const char* nm = "Windows language";
+        for (size_t i = 0; i < sizeof k_launcher_lang / sizeof k_launcher_lang[0]; i++)
+            if (ps3_settings_ieq(cur, k_launcher_lang[i])) { nm = k_launcher_lang_n[i]; break; }
+        MultiByteToWideChar(CP_UTF8, 0, nm, -1, langb, 40);
+        for (wchar_t* p = langb; *p; p++) *p = (wchar_t)towupper(*p);
+        const wchar_t* lang = langb;
         const float wl = snap(text_w(lang, s_tf_small) + 26.0f);
         const float wv = snap(text_w(ver, s_tf_small) + 26.0f);
         new_chip(ver, WIN_W - 24 - wl - 10 - wv, y, 1.0f);
         new_chip(lang, WIN_W - 24 - wl, y, 1.0f);
+        hit(R(WIN_W - 24 - wl, y, wl, 26), H_NEW_LANG);
     }
 
     const int page = new_page();
