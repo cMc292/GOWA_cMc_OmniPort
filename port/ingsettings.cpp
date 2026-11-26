@@ -1,19 +1,21 @@
 /*
- * The graphics settings over the game (F1 or holding SELECT): the launcher's own look -- the dark panel, the red,
- * the gold -- drawn over the picture blurred, so no setting is changed without seeing what it does. Four groups,
- * each row a value, a badge that says whether it applies at once or at the next start, and a line under it that
- * says what it does. What the picture can take at once is applied (the field of view is read every frame, and the
- * runtime's own switches are read when they change); the rest is saved for the next start, as in the launcher.
+ * The graphics settings over the game (F1 or holding SELECT): the launcher's own look -- the dark sheet, the red,
+ * the gold -- over the picture, which shows through it, blurred. Four groups, each row a value, a badge that says
+ * whether it applies at once or at the next start, and a line under it that says what it does. Every change is
+ * saved at once; what the picture can take at once is applied (the field of view is read every frame).
+ *
+ * The panel is laid out in its own units (1000 x 640) and scaled by the work area, so it fits and stays centred in
+ * a window and in full screen alike, whatever the display's scaling says.
  */
 #include <windows.h>
 #include <windowsx.h>
-#pragma comment(lib, "msimg32.lib")   /* AlphaBlend */
 #include <stdio.h>
 #include <string.h>
-#include <math.h>
 
 #include "ps3emu/ps3_settings.h"
-#include "rsx_d3d12_backend.h"
+
+#pragma comment(lib, "msimg32.lib")   /* AlphaBlend */
+#pragma comment(lib, "winmm.lib")
 
 namespace {
 
@@ -25,7 +27,7 @@ const COLORREF C_GOLD = RGB(0xD9, 0x9A, 0x2B);
 const COLORREF C_GOLD_HI = RGB(0xF2, 0xC1, 0x5A);
 const COLORREF C_TEXT = RGB(0xE6, 0xE9, 0xEA);
 const COLORREF C_DIM = RGB(0x8C, 0x8F, 0x92);
-const COLORREF C_LINE = RGB(0x2E, 0x38, 0x42);
+const COLORREF C_LINE = RGB(0x33, 0x3D, 0x46);
 
 struct Row {
     const char* section;
@@ -33,7 +35,7 @@ struct Row {
     const wchar_t* label;
     const char* const* values;
     int n;
-    int restart;              /* the badge: AL REINICIAR, or EN VIVO */
+    int restart;
     const wchar_t* desc;
 };
 
@@ -50,79 +52,56 @@ const char* const V_AO[] = { "off", "on", "high" };
 const char* const V_SHF[] = { "game", "smooth" };
 const char* const V_FOV[] = { "0.9", "1", "1.1", "1.2", "1.3" };
 
-struct Cat {
-    const wchar_t* name;
-    int first, n;
-};
-
 const Row k_rows[] = {
-    /* PANTALLA */
     { "graphics", "render_scale", L"Resoluci\u00F3n interna", V_RSCALE, 5, 1,
-      L"La resoluci\u00F3n a la que se dibuja: m\u00E1s alta es m\u00E1s n\u00EDtida y m\u00E1s lenta." },
+      L"La resoluci\u00F3n a la que se dibuja: m\u00E1s alta, m\u00E1s n\u00EDtida y m\u00E1s lenta." },
     { "graphics", "shadow_resolution", L"Sombras din\u00E1micas", V_SHADOW, 3, 1,
-      L"El doble o el cu\u00E1druple de la resoluci\u00F3n con que la sombra del juego se dibuja." },
-    { "display", "hdr", L"HDR", V_ONOFF, 2, 1,
-      L"HDR10 a la pantalla: el color de la escena por encima del blanco." },
-    /* ESCALADO */
+      L"El doble o el cu\u00E1druple de la resoluci\u00F3n con que la sombra se dibuja." },
+    { "display", "hdr", L"HDR", V_ONOFF, 2, 1, L"HDR10 a la pantalla: el color por encima del blanco." },
     { "graphics", "scaling", L"Escalado", V_SCALE, 4, 1,
       L"C\u00F3mo se lleva la imagen a la ventana: bilineal, sharp, AMD FSR 1 o FSR 3.1." },
     { "graphics", "sharpening", L"Nitidez FSR", V_SHARP, 5, 1,
       L"El paso de nitidez del escalado. En exceso puede verse granular." },
     { "graphics", "anisotropy", L"Filtro anisotr\u00F3pico", V_ANISO, 5, 1,
       L"El filtrado de las texturas en el suelo y en las paredes vistas de lejos." },
-    /* FOTOGRAMAS */
     { "display", "frame_cap", L"L\u00EDmite de FPS", V_CAP, 6, 0,
       L"El ritmo al que el juego entrega im\u00E1genes. En vivo se nota al momento." },
     { "display", "vsync", L"VSync", V_ONOFF, 2, 0,
-      L"V\u00EDnculo con el refresco del monitor: quita el desgarro, a\u00F1ade algo de latencia." },
+      L"V\u00EDnculo con el refresco del monitor: quita el desgarro, a\u00F1ade latencia." },
     { "display", "show_fps", L"Contador de FPS", V_FPS, 3, 0,
       L"El medidor de fotogramas, en la barra del t\u00EDtulo o sobre la imagen." },
-    /* IMAGEN */
     { "graphics", "contrast", L"Contraste", V_GRADE, 5, 1,
-      L"Una curva en S sobre la imagen final: m\u00E1s profundidad en las luces y las sombras." },
+      L"Una curva en S sobre la imagen final: m\u00E1s profundidad." },
     { "graphics", "vibrance", L"Intensidad del color", V_GRADE, 5, 1,
       L"Sube los colores apagados sin tocar los que ya est\u00E1n saturados." },
-    { "graphics", "deband", L"Debanding", V_ONOFF, 2, 1,
-      L"Quita las bandas del degradado del cielo y de la niebla." },
-    { "graphics", "cas", L"CAS (nitidez)", V_GRADE, 5, 1,
-      L"El contraste adaptativo de AMD sobre la imagen final." },
+    { "graphics", "deband", L"Debanding", V_ONOFF, 2, 1, L"Quita las bandas del cielo y de la niebla." },
+    { "graphics", "cas", L"CAS (nitidez)", V_GRADE, 5, 1, L"El contraste adaptativo de AMD sobre la imagen final." },
     { "graphics", "ambient_occlusion", L"Oclusi\u00F3n ambiental", V_AO, 3, 1,
       L"Una sombra suave donde dos superficies se juntan." },
     { "graphics", "shadow_filter", L"Filtro de sombras", V_SHF, 2, 1,
-      L"El borde de las sombras din\u00E1micas: el del juego o suavizado 3x3." },
+      L"El borde de las sombras: el del juego o suavizado 3x3." },
     { "graphics", "fov", L"Campo de visi\u00F3n", V_FOV, 5, 0,
       L"El campo de visi\u00F3n. En vivo se ve al mover la c\u00E1mara." },
 };
+
+struct Cat { const wchar_t* name; int first, n; };
 const Cat k_cats[] = { { L"Pantalla", 0, 3 }, { L"Escalado", 3, 3 }, { L"Fotogramas", 6, 3 }, { L"Imagen", 9, 7 } };
 enum { NCAT = 4, NROW = (int)(sizeof k_rows / sizeof k_rows[0]) };
 
-/* Layout in 96-dpi units; drawn scaled by k. */
-const int PANEL_W = 960, PANEL_H = 600;
-const int HEAD_H = 96, SIDE_W = 236, CONTENT_X = 280, ROW_H = 56, ROW_GAP = 6;
+/* The panel's own units. */
+const int DW = 1000, DH = 640;
+const int HEAD_H = 92, SIDE_W = 232, CONTENT_X = 252, ROW_Y = 148, ROW_H = 52, ROW_GAP = 4;
+const int BADGE_W = 132, BADGE_H = 24;
 
 HWND s_win;
 int s_cat, s_row;
-int s_dpi_k1000 = 1000;
-RECT s_cat_rc[NCAT], s_row_rc[NROW];
-HDC s_mem;
-HBITMAP s_mem_bmp, s_blur_bmp;
+float s_k = 1.0f;
 int s_w, s_h;
+HBITMAP s_back;
 int s_open;
+RECT s_cat_rc[NCAT], s_row_rc[NROW];
 
-/* The work area of the monitor the game is on, in physical pixels. */
-RECT monitor_work(void)
-{
-    HWND game = GetForegroundWindow();
-    HMONITOR mon = MonitorFromWindow(game ? game : GetDesktopWindow(), MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi;
-    mi.cbSize = sizeof mi;
-    if (GetMonitorInfoW(mon, &mi)) return mi.rcWork;
-    RECT r = { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
-    return r;
-}
-
-int K(int v) { return v * s_dpi_k1000 / 1000; }
-float KF(float v) { return v * s_dpi_k1000 / 1000.0f; }
+int S(int v) { return (int)(v * s_k + 0.5f); }
 
 int row_value(const Row& r)
 {
@@ -141,22 +120,32 @@ void apply_value(int row, int v)
     ps3_settings_save(NULL);
 }
 
-/* The picture behind the panel, kept and blurred once when it opens. */
-void grab_backdrop(void)
+RECT monitor_work(void)
 {
-    if (s_blur_bmp) { DeleteObject(s_blur_bmp); s_blur_bmp = NULL; }
+    HWND game = GetForegroundWindow();
+    HMONITOR mon = MonitorFromWindow(game ? game : GetDesktopWindow(), MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi;
+    mi.cbSize = sizeof mi;
+    if (GetMonitorInfoW(mon, &mi)) return mi.rcWork;
+    RECT r = { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
+    return r;
+}
+
+void save_backdrop(void)
+{
+    if (s_back) { DeleteObject(s_back); s_back = NULL; }
     RECT r;
     GetWindowRect(s_win, &r);
     HDC screen = GetDC(NULL);
     if (!screen) return;
     HDC dc = CreateCompatibleDC(screen);
-    s_blur_bmp = CreateCompatibleBitmap(screen, s_w, s_h);
-    HGDIOBJ old = SelectObject(dc, s_blur_bmp);
+    s_back = CreateCompatibleBitmap(screen, s_w, s_h);
+    HGDIOBJ old = SelectObject(dc, s_back);
     BitBlt(dc, 0, 0, s_w, s_h, screen, r.left, r.top, SRCCOPY);
     SelectObject(dc, old);
     DeleteDC(dc);
     ReleaseDC(NULL, screen);
-    /* A box blur, three passes of a running sum: wide enough that the panel does not show what it hides. */
+    /* Blur it: a box blur, rows then columns, twice. */
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof bi.bmiHeader;
     bi.bmiHeader.biWidth = s_w;
@@ -167,47 +156,41 @@ void grab_backdrop(void)
     unsigned char* px = (unsigned char*)malloc((size_t)s_w * s_h * 4);
     if (!px) return;
     HDC dc2 = CreateCompatibleDC(NULL);
-    HGDIOBJ old2 = SelectObject(dc2, s_blur_bmp);
-    GetDIBits(dc2, s_blur_bmp, 0, (UINT)s_h, px, &bi, DIB_RGB_COLORS);
-    const int radius = 6;
+    HGDIOBJ old2 = SelectObject(dc2, s_back);
+    GetDIBits(dc2, s_back, 0, (UINT)s_h, px, &bi, DIB_RGB_COLORS);
     unsigned char* tmp = (unsigned char*)malloc((size_t)s_w * s_h * 4);
+    const int rad = s_w > 1000 ? 8 : 5;
+    const int span = rad * 2 + 1;
     if (tmp) {
         for (int pass = 0; pass < 2; pass++) {
-            /* rows */
             for (int y = 0; y < s_h; y++) {
                 unsigned char* in = px + (size_t)y * s_w * 4;
                 unsigned char* out = tmp + (size_t)y * s_w * 4;
                 int sr = 0, sg = 0, sb = 0;
-                for (int x = -radius; x <= radius && x < s_w; x++) {
-                    if (x < 0) continue;
-                    sr += in[x * 4]; sg += in[x * 4 + 1]; sb += in[x * 4 + 2];
-                }
-                const int span = radius * 2 + 1;
+                for (int x = 0; x <= rad && x < s_w; x++) { sr += in[x * 4]; sg += in[x * 4 + 1]; sb += in[x * 4 + 2]; }
                 for (int x = 0; x < s_w; x++) {
                     out[x * 4] = (unsigned char)(sr / span);
                     out[x * 4 + 1] = (unsigned char)(sg / span);
                     out[x * 4 + 2] = (unsigned char)(sb / span);
                     out[x * 4 + 3] = 255;
-                    const int add = x + radius + 1, sub = x - radius;
+                    const int add = x + rad + 1, sub = x - rad;
                     if (add < s_w) { sr += in[add * 4]; sg += in[add * 4 + 1]; sb += in[add * 4 + 2]; }
                     if (sub >= 0) { sr -= in[sub * 4]; sg -= in[sub * 4 + 1]; sb -= in[sub * 4 + 2]; }
                 }
             }
-            /* columns */
             for (int x = 0; x < s_w; x++) {
                 int sr = 0, sg = 0, sb = 0;
-                for (int y = 0; y <= radius && y < s_h; y++) {
+                for (int y = 0; y <= rad && y < s_h; y++) {
                     const unsigned char* p = tmp + ((size_t)y * s_w + x) * 4;
                     sr += p[0]; sg += p[1]; sb += p[2];
                 }
-                const int span = radius * 2 + 1;
                 for (int y = 0; y < s_h; y++) {
                     unsigned char* o = px + ((size_t)y * s_w + x) * 4;
                     o[0] = (unsigned char)(sr / span);
                     o[1] = (unsigned char)(sg / span);
                     o[2] = (unsigned char)(sb / span);
                     o[3] = 255;
-                    const int add = y + radius + 1, sub = y - radius;
+                    const int add = y + rad + 1, sub = y - rad;
                     if (add < s_h) { const unsigned char* p = tmp + ((size_t)add * s_w + x) * 4; sr += p[0]; sg += p[1]; sb += p[2]; }
                     if (sub >= 0) { const unsigned char* p = tmp + ((size_t)sub * s_w + x) * 4; sr -= p[0]; sg -= p[1]; sb -= p[2]; }
                 }
@@ -215,20 +198,18 @@ void grab_backdrop(void)
         }
         free(tmp);
     }
-    SetDIBits(dc2, s_blur_bmp, 0, (UINT)s_h, px, &bi, DIB_RGB_COLORS);
+    SetDIBits(dc2, s_back, 0, (UINT)s_h, px, &bi, DIB_RGB_COLORS);
     free(px);
     SelectObject(dc2, old2);
     DeleteDC(dc2);
 }
 
-/* GDI pieces. */
-void fill_rect(HDC dc, RECT r, COLORREF c, int alpha)
+void fill(HDC dc, RECT r, COLORREF c, int alpha)
 {
     HBRUSH b = CreateSolidBrush(c);
     if (alpha >= 255) {
         FillRect(dc, &r, b);
     } else {
-        /* A memory DC the size of r, filled and blended over: GDI's own fills take no alpha. */
         HDC m = CreateCompatibleDC(dc);
         HBITMAP bm = CreateCompatibleBitmap(dc, r.right - r.left, r.bottom - r.top);
         HGDIOBJ old = SelectObject(m, bm);
@@ -244,10 +225,10 @@ void fill_rect(HDC dc, RECT r, COLORREF c, int alpha)
     DeleteObject(b);
 }
 
-void round_rect(HDC dc, RECT r, COLORREF fill, COLORREF border, int radius)
+void pill(HDC dc, RECT r, COLORREF fillc, COLORREF border, int radius, int line)
 {
-    HBRUSH b = CreateSolidBrush(fill);
-    HPEN p = CreatePen(PS_SOLID, 1, border);
+    HBRUSH b = CreateSolidBrush(fillc);
+    HPEN p = CreatePen(PS_SOLID, line, border);
     HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, p);
     RoundRect(dc, r.left, r.top, r.right, r.bottom, radius, radius);
     SelectObject(dc, ob);
@@ -256,11 +237,11 @@ void round_rect(HDC dc, RECT r, COLORREF fill, COLORREF border, int radius)
     DeleteObject(p);
 }
 
-void label(HDC dc, const wchar_t* s, RECT r, COLORREF c, int size, int bold, UINT align)
+void text(HDC dc, const wchar_t* s, RECT r, COLORREF c, int px, int bold, UINT align, const wchar_t* face)
 {
-    HFONT f = CreateFontW(-K(size), 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+    HFONT f = CreateFontW(-px, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
-                          L"Segoe UI");
+                          face ? face : L"Segoe UI");
     HGDIOBJ old = SelectObject(dc, f);
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, c);
@@ -269,113 +250,101 @@ void label(HDC dc, const wchar_t* s, RECT r, COLORREF c, int size, int bold, UIN
     DeleteObject(f);
 }
 
-void title(HDC dc, const wchar_t* s, RECT r, COLORREF c, int size)
-{
-    HFONT f = CreateFontW(-K(size), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Georgia");
-    HGDIOBJ old = SelectObject(dc, f);
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, c);
-    DrawTextW(dc, s, -1, &r, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
-    SelectObject(dc, old);
-    DeleteObject(f);
-}
-
 void paint(HDC dc)
 {
     const int W = s_w, H = s_h;
-    /* The picture, blurred and dimmed. */
-    if (s_blur_bmp) {
+    /* The game behind: blurred, then dimmed. */
+    if (s_back) {
         HDC m = CreateCompatibleDC(dc);
-        HGDIOBJ old = SelectObject(m, s_blur_bmp);
+        HGDIOBJ old = SelectObject(m, s_back);
         BitBlt(dc, 0, 0, W, H, m, 0, 0, SRCCOPY);
         SelectObject(m, old);
         DeleteDC(m);
     } else {
-        fill_rect(dc, (RECT){ 0, 0, W, H }, C_BG, 255);
+        fill(dc, (RECT){ 0, 0, W, H }, C_BG, 255);
     }
-    fill_rect(dc, (RECT){ 0, 0, W, H }, C_BG, 150);
+    /* The sheet: the picture still shows through it, only darker. */
+    fill(dc, (RECT){ 0, 0, W, H }, C_BG, 140);   /* the picture shows through the panel */
+    pill(dc, (RECT){ 0, 0, W, H }, RGB(10, 12, 15), C_GOLD, S(10), 1);
 
-    /* The panel: a dark sheet with a gold edge, its header a red band. */
-    RECT panel = { 0, 0, W, H };
-    round_rect(dc, panel, RGB(10, 12, 15), C_GOLD, K(10));
-    RECT head = { K(2), K(2), W - K(2), K(HEAD_H) };
-    HBRUSH red = CreateSolidBrush(C_RED_DARK);
-    HGDIOBJ ob = SelectObject(dc, red);
-    HRGN hr = CreateRoundRectRgn(head.left, head.top, head.right, head.bottom, K(10), K(10));
-    SelectClipRgn(dc, hr);
-    FillRect(dc, &head, red);
+    /* The header: a red band, the title, the state. */
+    HRGN clip = CreateRoundRectRgn(0, 0, W, H, S(10), S(10));
+    SelectClipRgn(dc, clip);
+    fill(dc, (RECT){ 0, 0, W, S(HEAD_H) }, C_RED_DARK, 235);
     SelectClipRgn(dc, NULL);
-    DeleteObject(hr);
-    SelectObject(dc, ob);
-    DeleteObject(red);
-    fill_rect(dc, (RECT){ K(2), K(HEAD_H) - 2, W - K(2), K(HEAD_H) }, C_GOLD, 255);
+    DeleteObject(clip);
+    fill(dc, (RECT){ 0, S(HEAD_H) - 1, W, S(HEAD_H) }, C_GOLD, 255);
+    text(dc, L"AJUSTES", (RECT){ S(26), S(6), S(360), S(HEAD_H - 8) }, C_GOLD_HI, S(36), 1, DT_LEFT, L"Georgia");
+    RECT p = { W - S(236), S(20), W - S(24), S(20) + S(30) };
+    pill(dc, p, C_RED, C_RED, S(15), 1);
+    text(dc, L"\u25CF  JUEGO EN MARCHA", (RECT){ p.left + S(8), p.top, p.right - S(4), p.bottom }, C_TEXT, S(12), 1,
+         DT_CENTER, NULL);
+    text(dc, L"Se guarda al instante", (RECT){ W - S(236), S(52), W - S(24), S(52) + S(22) }, C_DIM, S(11), 0,
+         DT_RIGHT, NULL);
 
-    title(dc, L"AJUSTES", (RECT){ K(30), K(10), K(400), K(HEAD_H) - 8 }, C_GOLD, 40);
-    /* The status: a red pill and the note. */
-    RECT pill = { W - K(250), K(26), W - K(34), K(56) };
-    round_rect(dc, pill, C_RED, C_RED, K(15));
-    label(dc, L"\u25CF  JUEGO EN MARCHA", (RECT){ pill.left + K(10), pill.top, pill.right - K(6), pill.bottom }, C_TEXT, 13, 1,
-          DT_CENTER);
-    label(dc, L"Se guarda al instante", (RECT){ W - K(250), K(58), W - K(34), K(82) }, C_DIM, 13, 0, DT_RIGHT);
-
-    /* The groups at the left. */
+    /* The groups. */
     for (int i = 0; i < NCAT; i++) {
-        RECT r = { K(20), K(HEAD_H + 26 + i * 62), K(SIDE_W) - K(14), K(HEAD_H + 26 + i * 62 + 50) };
+        RECT r = { S(16), S(HEAD_H + 24 + i * 56), S(16) + S(SIDE_W - 32), S(HEAD_H + 24 + i * 56) + S(44) };
         s_cat_rc[i] = r;
         if (i == s_cat) {
-            round_rect(dc, r, C_RED, C_RED, K(8));
-            RECT bar = { r.left, r.top + K(8), r.left + K(4), r.bottom - K(8) };
-            fill_rect(dc, bar, C_GOLD_HI, 255);
+            pill(dc, r, C_RED, C_RED, S(8), 1);
+            fill(dc, (RECT){ r.left, r.top + S(8), r.left + S(4), r.bottom - S(8) }, C_GOLD_HI, 255);
         }
-        label(dc, k_cats[i].name, (RECT){ r.left + K(24), r.top, r.right - K(12), r.bottom },
-              i == s_cat ? C_TEXT : C_DIM, 18, i == s_cat, DT_LEFT);
+        text(dc, k_cats[i].name, (RECT){ r.left + S(18), r.top, r.right - S(10), r.bottom },
+             i == s_cat ? C_TEXT : C_DIM, S(16), i == s_cat, DT_LEFT, NULL);
     }
 
-    /* The group's title and rows at the right. */
+    /* The group's rows. */
     const Cat& cat = k_cats[s_cat];
-    RECT ct = { K(CONTENT_X), K(HEAD_H + 24), W - K(30), K(HEAD_H + 62) };
-    title(dc, cat.name, ct, C_GOLD, 24);
-    fill_rect(dc, (RECT){ K(CONTENT_X), K(HEAD_H + 68), W - K(30), K(HEAD_H + 69) }, C_LINE, 255);
-
-    int y = K(HEAD_H + 84);
-    const int row_w = W - K(30) - K(CONTENT_X);
+    text(dc, cat.name, (RECT){ S(CONTENT_X), S(HEAD_H + 20), W - S(24), S(HEAD_H + 56) }, C_GOLD_HI, S(22), 1,
+         DT_LEFT, L"Georgia");
+    fill(dc, (RECT){ S(CONTENT_X), S(HEAD_H + 60), W - S(24), S(HEAD_H + 61) }, C_LINE, 255);
+    const int row_w = W - S(24) - S(CONTENT_X);
     for (int i = cat.first; i < cat.first + cat.n; i++) {
-        RECT r = { K(CONTENT_X), y, K(CONTENT_X) + row_w, y + K(ROW_H) };
+        const int at = i - cat.first;
+        RECT r = { S(CONTENT_X), S(ROW_Y + at * (ROW_H + ROW_GAP)), S(CONTENT_X) + row_w,
+                   S(ROW_Y + at * (ROW_H + ROW_GAP)) + S(ROW_H) };
         s_row_rc[i] = r;
         if (i == s_row) {
-            round_rect(dc, r, C_RED, C_RED, K(8));
-            RECT bar = { r.left, r.top + K(10), r.left + K(4), r.bottom - K(10) };
-            fill_rect(dc, bar, C_GOLD_HI, 255);
+            pill(dc, r, C_RED, C_RED, S(8), 1);
+            fill(dc, (RECT){ r.left, r.top + S(10), r.left + S(4), r.bottom - S(10) }, C_GOLD_HI, 255);
         } else {
-            fill_rect(dc, r, C_PANEL, 110);
+            fill(dc, r, C_PANEL, 90);
         }
-        label(dc, k_rows[i].label, (RECT){ r.left + K(26), r.top, r.left + K(300), r.bottom },
-              i == s_row ? C_TEXT : C_TEXT, 18, i == s_row, DT_LEFT);
-        /* The value, arrows either side. */
+        text(dc, k_rows[i].label, (RECT){ r.left + S(22), r.top, r.left + S(300), r.bottom },
+             C_TEXT, S(16), i == s_row, DT_LEFT, NULL);
+        /* The value, its arrows, the badge. */
+        const int vx0 = r.left + S(320), vx1 = r.right - S(BADGE_W + 30);
         wchar_t val[64];
         MultiByteToWideChar(CP_UTF8, 0, k_rows[i].values[row_value(k_rows[i])], -1, val, 64);
-        label(dc, L"\u2039", (RECT){ r.left + K(300), r.top, r.left + K(330), r.bottom }, C_GOLD, 22, 1, DT_CENTER);
-        label(dc, val, (RECT){ r.left + K(330), r.top, r.left + K(520), r.bottom }, C_TEXT, 18, 0, DT_CENTER);
-        label(dc, L"\u203A", (RECT){ r.left + K(520), r.top, r.left + K(550), r.bottom }, C_GOLD, 22, 1, DT_CENTER);
-        /* The badge. */
-        const wchar_t* badge = k_rows[i].restart ? L"AL REINICIAR" : L"EN VIVO";
-        RECT br = { r.right - K(160), r.top + K(14), r.right - K(20), r.bottom - K(14) };
-        round_rect(dc, br, C_PANEL, k_rows[i].restart ? C_GOLD : C_RED, K(14));
-        label(dc, badge, br, k_rows[i].restart ? C_GOLD_HI : C_TEXT, 11, 1, DT_CENTER);
-        y += K(ROW_H + ROW_GAP);
+        text(dc, L"\u2039", (RECT){ vx0, r.top, vx0 + S(26), r.bottom }, C_GOLD_HI, S(20), 1, DT_CENTER, NULL);
+        text(dc, val, (RECT){ vx0 + S(26), r.top, vx1 - S(26), r.bottom }, C_TEXT, S(16), 0, DT_CENTER, NULL);
+        text(dc, L"\u203A", (RECT){ vx1 - S(26), r.top, vx1, r.bottom }, C_GOLD_HI, S(20), 1, DT_CENTER, NULL);
+        RECT br = { r.right - S(BADGE_W + 16), r.top + S(14), r.right - S(16), r.top + S(14) + S(BADGE_H) };
+        pill(dc, br, C_PANEL, k_rows[i].restart ? C_GOLD : C_RED, S(12), 1);
+        text(dc, k_rows[i].restart ? L"AL REINICIAR" : L"EN VIVO", br, k_rows[i].restart ? C_GOLD_HI : C_TEXT,
+             S(10), 1, DT_CENTER, NULL);
     }
 
-    /* What the selected row does, with the gold bar the launcher puts before a line. */
-    RECT dbar = { K(CONTENT_X), H - K(96), K(CONTENT_X) + K(3), H - K(66) };
-    fill_rect(dc, dbar, C_GOLD, 255);
-    label(dc, k_rows[s_row].desc, (RECT){ K(CONTENT_X) + K(16), H - K(100), W - K(40), H - K(50) }, C_GOLD_HI, 15, 0,
-          DT_LEFT);
+    /* What the selected row does. */
+    fill(dc, (RECT){ S(CONTENT_X), S(DH - 96), S(CONTENT_X) + S(3), S(DH - 64) }, C_GOLD, 255);
+    text(dc, k_rows[s_row].desc, (RECT){ S(CONTENT_X) + S(14), S(DH - 100), W - S(24), S(DH - 56) }, C_GOLD_HI,
+         S(13), 0, DT_LEFT, NULL);
 
     /* The keys. */
-    fill_rect(dc, (RECT){ K(20), H - K(44), W - K(20), H - K(43) }, C_LINE, 255);
-    label(dc, L"\u2191\u2193  mover      \u2190\u2192  ajustar      Tab  grupo      F1 / SELECT  abrir y cerrar      Esc  cerrar",
-          (RECT){ K(20), H - K(42), W - K(20), H - K(10) }, C_DIM, 13, 0, DT_CENTER);
+    fill(dc, (RECT){ S(16), S(DH - 40), W - S(16), S(DH - 39) }, C_LINE, 255);
+    text(dc, L"\u2191\u2193 mover     \u2190\u2192 ajustar     Tab grupo     F1 cerrar     Esc cerrar",
+         (RECT){ S(16), S(DH - 38), W - S(16), S(DH - 10) }, C_DIM, S(11), 0, DT_CENTER, NULL);
+}
+
+/* The game's window (the foreground one before the panel opens), or the monitor's work area. The panel is sized
+ * to it and centred in it: a window and full screen alike, whatever the display's scaling says. */
+RECT game_frame(void)
+{
+    HWND fg = GetForegroundWindow();
+    RECT r = { 0, 0, 0, 0 };
+    if (fg && fg != s_win && GetWindowRect(fg, &r) && r.right - r.left > 320 && r.bottom - r.top > 240) return r;
+    return monitor_work();
 }
 
 void show_panel(int on)
@@ -383,16 +352,22 @@ void show_panel(int on)
     s_open = on;
     if (!s_win) return;
     if (on) {
-        RECT work = monitor_work();
-        /* Near the top left of the work area: whatever the scaling reports, it is inside the screen. */
-        int px = work.left + K(80), py = work.top + K(60);
-        if (px + s_w > work.right) px = work.right - s_w - K(20);
-        if (py + s_h > work.bottom) py = work.bottom - s_h - K(20);
-        if (px < work.left + K(20)) px = work.left + K(20);
-        if (py < work.top + K(20)) py = work.top + K(20);
-        SetWindowPos(s_win, HWND_TOPMOST, px, py, s_w, s_h, SWP_SHOWWINDOW);
+        RECT fr = game_frame();
+        const int fw = fr.right - fr.left, fh = fr.bottom - fr.top;
+        float k = fw / (float)DW;
+        const float kh = fh / (float)DH;
+        if (kh < k) k = kh;
+        k *= 0.78f;                 /* a margin of picture round it */
+        if (k > 1.5f) k = 1.5f;
+        if (k < 0.5f) k = 0.5f;
+        s_k = k;
+        s_w = S(DW);
+        s_h = S(DH);
+        const int px = fr.left + (fw - s_w) / 2;
+        const int py = fr.top + (fh - s_h) / 2;
         s_row = k_cats[s_cat].first;
-        grab_backdrop();
+        SetWindowPos(s_win, HWND_TOPMOST, px, py, s_w, s_h, SWP_SHOWWINDOW);
+        save_backdrop();
         InvalidateRect(s_win, NULL, FALSE);
         SetForegroundWindow(s_win);
     } else {
@@ -426,20 +401,20 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
         switch (w) {
         case VK_ESCAPE: show_panel(0); return 0;
         case VK_UP:
-            if (s_row > k_cats[s_cat].first) s_row--;
-            else s_row = k_cats[s_cat].first + k_cats[s_cat].n - 1;
+        case VK_DOWN: {
+            const int d = w == VK_DOWN ? 1 : -1;
+            const int first = k_cats[s_cat].first, last = first + k_cats[s_cat].n - 1;
+            s_row += d;
+            if (s_row < first) s_row = last;
+            if (s_row > last) s_row = first;
             InvalidateRect(h, NULL, FALSE);
             return 0;
-        case VK_DOWN:
-            if (s_row < k_cats[s_cat].first + k_cats[s_cat].n - 1) s_row++;
-            else s_row = k_cats[s_cat].first;
-            InvalidateRect(h, NULL, FALSE);
-            return 0;
+        }
         case VK_LEFT: change_value(-1); return 0;
         case VK_RIGHT: change_value(1); return 0;
         case VK_TAB: {
-            const int dir = (GetKeyState(VK_SHIFT) & 0x8000) ? NCAT - 1 : 1;
-            s_cat = (s_cat + dir) % NCAT;
+            const int dir = (GetKeyState(VK_SHIFT) & 0x8000) ? -1 : 1;
+            s_cat = (s_cat + dir + NCAT) % NCAT;
             s_row = k_cats[s_cat].first;
             InvalidateRect(h, NULL, FALSE);
             return 0;
@@ -457,13 +432,11 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
             }
         for (int i = 0; i < NROW; i++) {
             const RECT& r = s_row_rc[i];
-            if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
-            const int rel = x - r.left;
-            if (rel < K(300)) { s_row = i; InvalidateRect(h, NULL, FALSE); return 0; }
-            if (rel < K(330)) { s_row = i; change_value(-1); return 0; }
-            if (rel < K(520)) { s_row = i; InvalidateRect(h, NULL, FALSE); return 0; }
-            if (rel < K(550)) { s_row = i; change_value(1); return 0; }
+            if (!(r.right > r.left) || x < r.left || x >= r.right || y < r.top || y >= r.bottom) continue;
             s_row = i;
+            if (x < r.left + S(320)) { InvalidateRect(h, NULL, FALSE); return 0; }
+            if (x < r.left + S(346)) { change_value(-1); return 0; }
+            if (x >= r.right - S(BADGE_W + 30) - S(26) && x < r.right - S(BADGE_W + 30)) { change_value(1); return 0; }
             InvalidateRect(h, NULL, FALSE);
             return 0;
         }
@@ -478,10 +451,6 @@ LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
 
 DWORD WINAPI thread_main(LPVOID)
 {
-    typedef DPI_AWARENESS_CONTEXT (WINAPI *set_ctx_fn)(DPI_AWARENESS_CONTEXT);
-    if (HMODULE u = GetModuleHandleA("user32.dll"))
-        if (set_ctx_fn f = (set_ctx_fn)(void*)GetProcAddress(u, "SetThreadDpiAwarenessContext"))
-            f((DPI_AWARENESS_CONTEXT)-4);
     HINSTANCE inst = GetModuleHandleW(NULL);
     WNDCLASSEXW wc = {};
     wc.cbSize = sizeof wc;
@@ -491,18 +460,11 @@ DWORD WINAPI thread_main(LPVOID)
     wc.lpszClassName = L"GOWASettingsOverlay";
     if (!RegisterClassExW(&wc)) return 0;
 
-    HDC screen = GetDC(NULL);
-    const int dpi = screen ? GetDeviceCaps(screen, LOGPIXELSY) : 96;
-    if (screen) ReleaseDC(NULL, screen);
-    float k = dpi / 96.0f;
-    if (k > 1.5f) k = 1.5f;
-    s_dpi_k1000 = (int)(k * 1000.0f);
-    s_w = K(PANEL_W);
-    s_h = K(PANEL_H);
-
-    RECT work = monitor_work();
-    s_win = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, wc.lpszClassName, L"Ajustes \u00B7 F1",
-                            WS_POPUP, work.left + K(80), work.top + K(60), s_w, s_h, NULL, NULL, inst, NULL);
+    s_k = 1.0f;
+    s_w = S(DW);
+    s_h = S(DH);
+    s_win = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, wc.lpszClassName, L"Ajustes \u00B7 F1", WS_POPUP,
+                            0, 0, s_w, s_h, NULL, NULL, inst, NULL);
     if (!s_win) return 0;
 
     s_cat = 0;
@@ -513,10 +475,13 @@ DWORD WINAPI thread_main(LPVOID)
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
-        static int down_before;
-        const int down = (GetAsyncKeyState(VK_F1) & 0x8000) != 0;
-        if (down && !down_before) show_panel(!s_open);
-        down_before = down;
+        static int f1_before, f11_before;
+        const int f1 = (GetAsyncKeyState(VK_F1) & 0x8000) != 0;
+        const int f11 = (GetAsyncKeyState(VK_F11) & 0x8000) != 0;
+        if (f11 && !f11_before && s_open) show_panel(0);   /* F11 changes the window: the panel closes with it */
+        if (f1 && !f1_before) show_panel(!s_open);
+        f1_before = f1;
+        f11_before = f11;
         Sleep(30);
     }
     return 0;
@@ -526,7 +491,6 @@ DWORD WINAPI thread_main(LPVOID)
 
 extern "C" void gowa_ingsettings_toggle(void) { show_panel(!s_open); }
 
-/* Called once, after the game is up: the panel stays hidden until F1. */
 extern "C" void gowa_ingsettings_start(void)
 {
     static int started;
