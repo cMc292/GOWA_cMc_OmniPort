@@ -613,10 +613,14 @@ DWORD WINAPI thread_main(LPVOID)
 
 extern "C" void gowa_ingsettings_toggle(void) { show_panel(!s_open); }
 
+extern "C" int (*g_pad_capture_hook)(void);   /* cellPad.c: the pad at rest while the panel is open */
+static int pad_captured(void) { return s_open; }
+
 extern "C" void gowa_ingsettings_start(void)
 {
     static int started;
     if (started) return;
     started = 1;
+    g_pad_capture_hook = pad_captured;
     CreateThread(NULL, 0, thread_main, NULL, 0, NULL);
 }

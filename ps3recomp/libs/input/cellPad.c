@@ -112,6 +112,10 @@ typedef struct {
     u8   press_r1;
 } PadHostState;
 
+/* A port feature that takes the pad for a moment (the graphics settings panel over the game, F1): while it
+ * returns 1 every report is the pad at rest, so the game does not act on the presses the panel is reading. */
+int (*g_pad_capture_hook)(void);
+
 static int           s_pad_initialized = 0;
 static u32           s_max_connect = 0;
 static u32           s_port_setting[CELL_PAD_MAX_PORT_NUM];
@@ -1986,6 +1990,15 @@ skip_inject: ;
      * received and thrown away, and "Press any button" never advanced. */
     data->button[0] = 0;
     data->button[1] = (u16)(0x70 | ((len / 2) & 0xF));
+
+    /* The panel has the pad: the game reads it at rest until it closes. */
+    if (g_pad_capture_hook && g_pad_capture_hook()) {
+        hs->buttons = 0;
+        hs->analog_lx = hs->analog_ly = hs->analog_rx = hs->analog_ry = 128;
+        hs->press_left = hs->press_right = hs->press_up = hs->press_down = 0;
+        hs->press_triangle = hs->press_circle = hs->press_cross = hs->press_square = 0;
+        hs->press_l1 = hs->press_r1 = 0;
+    }
 
     /* Digital buttons. hs->buttons packs both halves into one 16-bit mask
      * (SELECT=bit0..LEFT=bit7 = DIGITAL1; L2=bit8..SQUARE=bit15 = DIGITAL2).
