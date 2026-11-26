@@ -394,6 +394,118 @@ void change_value(int delta)
     InvalidateRect(s_win, NULL, FALSE);
 }
 
+
+/* The XInput button bits (xinput.h's, without its header and its link). */
+#define XIP_DPAD_UP        0x0001
+#define XIP_DPAD_DOWN      0x0002
+#define XIP_DPAD_LEFT      0x0004
+#define XIP_DPAD_RIGHT     0x0008
+#define XIP_BACK           0x0020
+#define XIP_LEFT_SHOULDER  0x0100
+#define XIP_RIGHT_SHOULDER 0x0200
+#define XIP_A              0x1000
+#define XIP_B              0x2000
+
+/* --- the pad ------------------------------------------------------------------------------------------------
+ * XInput read here, in the panel's own thread: holding SELECT (Back) opens and closes it, as the other port does,
+ * and while it is open the d-pad moves, A changes the value, the shoulders change the group and B closes. The pad
+ * powers the game too; the panel only listens. */
+typedef struct _XINPUT_GAMEPAD_PAD {
+    WORD wButtons;
+    BYTE bLeftTrigger, bRightTrigger;
+    SHORT sThumbLX, sThumbLY, sThumbRX, sThumbRY;
+} XINPUT_GAMEPAD_PAD;
+typedef struct _XINPUT_STATE_PAD { DWORD dwPacketNumber; XINPUT_GAMEPAD_PAD Gamepad; } XINPUT_STATE_PAD;
+typedef DWORD (WINAPI *xinput_get_state_fn)(DWORD, XINPUT_STATE_PAD*);
+
+xinput_get_state_fn s_xinput;
+int s_pad_ready;
+int s_sel_hold_ms;
+int s_pad_seen;
+int s_pad_up_ms;
+int s_sel_latched;
+DWORD s_pad_last_buttons;
+DWORD s_pad_last_at;
+
+void pad_load(void)
+{
+    if (s_pad_ready) return;
+    s_pad_ready = 1;
+    static const char* dlls[] = { "xinput1_4.dll", "xinput9_1_0.dll", "xinput1_3.dll" };
+    for (int i = 0; i < 3 && !s_xinput; i++)
+        if (HMODULE m = LoadLibraryA(dlls[i]))
+            s_xinput = (xinput_get_state_fn)(void*)GetProcAddress(m, "XInputGetState");
+}
+
+/* -1 none, else the buttons of the first pad that answers. */
+DWORD pad_buttons(DWORD* packet)
+{
+    pad_load();
+    if (!s_xinput) return 0;
+    for (DWORD i = 0; i < 4; i++) {
+        XINPUT_STATE_PAD st;
+        memset(&st, 0, sizeof st);
+        if (s_xinput(i, &st) == 0 && st.dwPacketNumber) {
+            if (packet) *packet = st.dwPacketNumber;
+            return st.Gamepad.wButtons;
+        }
+    }
+    return 0;
+}
+
+void pad_poll(void)
+{
+    const DWORD now = GetTickCount();
+    DWORD pkt = 0;
+    const DWORD b = pad_buttons(&pkt);
+    const DWORD pressed = b & ~s_pad_last_buttons;
+    if (b && !s_pad_seen) { s_pad_seen = 1; fprintf(stderr, "[ajustes] pad: 0x%04lX\n", (unsigned long)b); fflush(stderr); }
+    s_pad_last_buttons = b;
+    s_pad_last_at = now;
+
+    /* SELECT held: open or close the panel, once per hold. The hold only counts after the pad was seen with the
+     * button up, so a pad that reports it down from the start cannot open the panel by itself. */
+    if (b & XIP_BACK) {
+        if (s_pad_up_ms >= 90) s_sel_hold_ms += 30;
+        else s_sel_hold_ms = 0;
+    } else {
+        s_sel_hold_ms = 0;
+    }
+    if (s_sel_hold_ms >= 650 && !s_sel_latched) {
+        s_sel_latched = 1;
+        show_panel(!s_open);
+    }
+    if (s_sel_hold_ms == 0) s_sel_latched = 0;
+    if (b == 0) s_pad_up_ms = s_pad_up_ms < 600 ? s_pad_up_ms + 30 : 600;
+    else s_pad_up_ms = 0;
+
+    if (!s_open) return;
+    if (pressed & XIP_DPAD_UP) {
+        const int first = k_cats[s_cat].first, last = first + k_cats[s_cat].n - 1;
+        s_row = s_row <= first ? last : s_row - 1;
+        InvalidateRect(s_win, NULL, FALSE);
+    }
+    if (pressed & XIP_DPAD_DOWN) {
+        const int first = k_cats[s_cat].first, last = first + k_cats[s_cat].n - 1;
+        s_row = s_row >= last ? first : s_row + 1;
+        InvalidateRect(s_win, NULL, FALSE);
+    }
+    if (pressed & XIP_DPAD_LEFT) change_value(-1);
+    if (pressed & XIP_DPAD_RIGHT) change_value(1);
+    if (pressed & XIP_A) change_value(1);
+    if (pressed & XIP_B) show_panel(0);
+    if (pressed & XIP_RIGHT_SHOULDER) {
+        s_cat = (s_cat + 1) % NCAT;
+        s_row = k_cats[s_cat].first;
+        InvalidateRect(s_win, NULL, FALSE);
+    }
+    if (pressed & XIP_LEFT_SHOULDER) {
+        s_cat = (s_cat + NCAT - 1) % NCAT;
+        s_row = k_cats[s_cat].first;
+        InvalidateRect(s_win, NULL, FALSE);
+    }
+}
+
 LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     switch (m) {
@@ -491,6 +603,7 @@ DWORD WINAPI thread_main(LPVOID)
         if (f1 && !f1_before) show_panel(!s_open);
         f1_before = f1;
         f11_before = f11;
+        pad_poll();
         Sleep(30);
     }
     return 0;
