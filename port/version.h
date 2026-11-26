@@ -4,8 +4,8 @@
 #ifndef GOWA_CMC_OMNIPORT_VERSION_H
 #define GOWA_CMC_OMNIPORT_VERSION_H
 
-#define AR_VERSION    "0.3.0"
+#define AR_VERSION    "0.4.0"
 #define GOWA_RELEASE_VERSION "0.2.0"
-#define AR_VERSION_RC 0,3,0,0  /* for the file's properties: major, minor, patch, and the alpha's number (0: none) */
+#define AR_VERSION_RC 0,4,0,0  /* for the file's properties: major, minor, patch, and the alpha's number (0: none) */
 
 #endif
