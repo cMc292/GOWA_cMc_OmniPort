@@ -9861,9 +9861,21 @@ static void fp_dyn_state(const D3D12DrawRecord* dr, float* ts)
     const u64 any = dr_shadow_descs(dr, sd);
     for (int u = 0; u < VP_TEX_UNITS; u++) {
         u32 st = (u32)dr_unit_view(dr, u) & 3u;
-        if (any && u < 16 && sd[u].enabled == 1)
+        if (any && u < 16 && sd[u].enabled == 1) {
             st |= 4u | (u32)(sd[u].func & 7u) << 3 | (u32)(sd[u].linear & 1u) << 6 |
                   (u32)(sd[u].unnormalized & 1u) << 7;
+            /* The corner of a larger depth surface (its coordinate scale, ts[u].xy, below 1): the guest's sampler
+             * clamps or gives its border at the corner's edge, not at the surface's (_rsx_shadow_tapN). Bit 8 and
+             * the border's red in bits 10-17 for BORDER on either axis, bit 9 for the others. RSX_SHADOW_REGION=0
+             * reads past the corner, as before. */
+            static int region = -1;
+            if (region < 0) { const char* e = getenv("RSX_SHADOW_REGION"); region = !(e && *e == '0'); }
+            if (region && !sd[u].unnormalized && (ts[u * 4 + 0] < 0.999f || ts[u * 4 + 1] < 0.999f)) {
+                const u32 ws = dr->tex[u].addr & 15u, wt = (dr->tex[u].addr >> 8) & 15u;
+                if (ws == 4u || wt == 4u) st |= 256u | ((dr->tex[u].border >> 16) & 0xFFu) << 10;
+                else st |= 512u;
+            }
+        }
         memcpy(&ts[u * 4 + 3], &st, 4);
     }
     u32 flags = (dr->fp_ctrl & FP_CTRL_SRGB_OUT) ? 1u : 0u;

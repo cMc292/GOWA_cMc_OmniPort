@@ -112,6 +112,9 @@ static const char* const k_size_n[] = { "Default (720p x Windows scale)", "1280 
 static const char* const k_fps[] = { "off", "title", "overlay" };
 static const char* const k_fps_n[] = { "Off", "In the title bar", "On screen, with CPU/GPU load" };
 static const char* const k_fps_s[] = { "Off", "Title bar", "On screen" };
+static const char* const k_shf[] = { "game", "smooth" };
+static const char* const k_shf_n[] = { "The game's (2x2)", "Smooth (3x3)" };
+static const char* const k_shf_s[] = { "Game", "Smooth" };
 static const char* const k_cas[] = { "off", "low", "medium", "high", "max" };
 static const char* const k_cas_n[] = { "Off", "Low", "Medium", "High", "Max" };
 static const char* const k_cas_s[] = { "Off", "Low", "Medium", "High", "Max" };
@@ -212,6 +215,9 @@ static Opt s_opt[] = {
       "does this itself in play." },
     { T_GRAPHICS, "graphics", "anisotropy", "game", "Anisotropic filtering", 0, LIST(k_aniso, k_aniso_n), k_aniso_s,
       "Sharper textures seen at an angle. The game itself asks for none." },
+    { T_GRAPHICS, "graphics", "shadow_filter", "game", "Shadow filter", 0, LIST(k_shf, k_shf_n), k_shf_s,
+      "How the dynamic shadows' map is read: the game's own 2x2 bilinear comparison, or a 3x3 tent that softens the"
+      " edges where one shadow texel covers several screen pixels. Costs a little in the shadow mask's passes." },
     { T_GRAPHICS, "graphics", "deband", "off", "Debanding", 1, SW,
       "Smooths the steps in dark gradients, fog and skies, with a fine grain; edges and texture stay as they are. "
       "God of War: Ascension's fog and skies are 8-bit and band in the dark." },
