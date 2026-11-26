@@ -5307,6 +5307,84 @@ static void bb_resize(void)
     if (SUCCEEDED(hr)) printf("[D3D12] swap chain %ux%u\n", w, h);
 }
 
+/* HDR on or off while playing: the swap chain is made again with the other format, its buffers and views with it,
+ * and everything that was made at the back buffer's size is made again (as bb_resize does; the high level pieces
+ * are FSR's, which the port recreates at the next frame). Returns 0 when the display or the swap chain refuses it. */
+static int hdr_live(int on)
+{
+    if (s_fg_mode || s_up.want) {
+        /* FSR 3's chain owns its own swap chain and takes no HDR: off stays off while either runs. */
+        if (s_fg_mode) { printf("[D3D12] HDR: no live change with frame generation%c", 10); return 0; }
+    }
+    wait_for_gpu();
+    for (u32 i = 0; i < FRAME_COUNT; i++) {
+        if (s_d3d.backbuffers[i]) { s_d3d.backbuffers[i]->lpVtbl->Release(s_d3d.backbuffers[i]); s_d3d.backbuffers[i] = NULL; }
+        if (s_hdr_swap[i]) { s_hdr_swap[i]->lpVtbl->Release(s_hdr_swap[i]); s_hdr_swap[i] = NULL; }
+    }
+    if (s_up.ready) {
+        rsx_fsr3_up_destroy();
+        s_up.ready = 0;
+        s_up.jx = s_up.jy = s_up.cx = s_up.cy = 0.0f;
+    }
+    const UINT flags = s_d3d.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+    const DXGI_FORMAT want = on ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
+    HRESULT hr = s_d3d.swap_chain->lpVtbl->ResizeBuffers(s_d3d.swap_chain, FRAME_COUNT, s_d3d.bb_w, s_d3d.bb_h, want, flags);
+    if (FAILED(hr)) {
+        printf("[D3D12] HDR: the swap chain did not take %s (0x%08lX)%c", on ? "HDR10" : "8-bit", (unsigned long)hr, 10);
+        if (on)
+            s_d3d.swap_chain->lpVtbl->ResizeBuffers(s_d3d.swap_chain, FRAME_COUNT, s_d3d.bb_w, s_d3d.bb_h,
+                                                    DXGI_FORMAT_R8G8B8A8_UNORM, flags);
+        return 0;
+    }
+    if (on) {
+        UINT sup = 0;
+        if (FAILED(s_d3d.swap_chain->lpVtbl->CheckColorSpaceSupport(
+                       s_d3d.swap_chain, DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020, &sup)) ||
+            !(sup & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) ||
+            FAILED(s_d3d.swap_chain->lpVtbl->SetColorSpace1(s_d3d.swap_chain, DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020))) {
+            printf("[D3D12] HDR: the swap chain does not take HDR10%c", 10);
+            s_d3d.swap_chain->lpVtbl->SetColorSpace1(s_d3d.swap_chain, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
+            s_d3d.swap_chain->lpVtbl->ResizeBuffers(s_d3d.swap_chain, FRAME_COUNT, s_d3d.bb_w, s_d3d.bb_h,
+                                                    DXGI_FORMAT_R8G8B8A8_UNORM, flags);
+            return 0;
+        }
+        float maxlum = 0.0f;
+        IDXGIOutput* out = NULL;
+        IDXGIOutput6* o6 = NULL;
+        if (SUCCEEDED(s_d3d.swap_chain->lpVtbl->GetContainingOutput(s_d3d.swap_chain, &out)) && out) {
+            if (SUCCEEDED(out->lpVtbl->QueryInterface(out, &IID_IDXGIOutput6, (void**)&o6)) && o6) {
+                DXGI_OUTPUT_DESC1 d1;
+                memset(&d1, 0, sizeof d1);
+                if (SUCCEEDED(o6->lpVtbl->GetDesc1(o6, &d1))) maxlum = d1.MaxLuminance;
+                o6->lpVtbl->Release(o6);
+            }
+            out->lpVtbl->Release(out);
+        }
+        const char* pk = ps3_settings_str("display", "hdr_peak", "D3D12_HDR_PEAK", "auto");
+        float peak = (float)atof(pk ? pk : "0");
+        if (peak <= 0.0f) peak = maxlum > 0.0f ? maxlum : 1000.0f;
+        s_hdr_peak = peak < 400.0f ? 400.0f : peak > 2000.0f ? 2000.0f : peak;
+        float paper = (float)atof(ps3_settings_str("display", "hdr_paper_white", "D3D12_HDR_PAPER", "200"));
+        s_hdr_paper = paper < 80.0f ? 80.0f : paper > 400.0f ? 400.0f : paper;
+        if (s_hdr_paper > s_hdr_peak) s_hdr_paper = s_hdr_peak;
+        s_hdr = 1;
+        printf("[D3D12] HDR: on, HDR10, peak %.0f nits, paper white %.0f nits (live)%c", (double)s_hdr_peak,
+               (double)s_hdr_paper, 10);
+    } else {
+        s_d3d.swap_chain->lpVtbl->SetColorSpace1(s_d3d.swap_chain, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
+        s_hdr = 0;
+        printf("[D3D12] HDR: off (live)%c", 10);
+    }
+    if (s_d3d.pp_tmp) pp_tmp_create();
+    for (u32 i = 0; i < FRAME_COUNT; i++) bb_get(i);
+    bb_views();
+    const u64 done = s_d3d.fence_values[s_d3d.frame_index];
+    s_d3d.frame_index = s_d3d.swap_chain->lpVtbl->GetCurrentBackBufferIndex(s_d3d.swap_chain);
+    for (u32 i = 0; i < FRAME_COUNT; i++) s_d3d.fence_values[i] = done;
+    s_d3d.fence_values[s_d3d.frame_index] = done + 1;
+    return 1;
+}
+
 /* One pass of the presentation: src (an SRV slot of pp_srv_heap) drawn with
  * pso into rtv, full size, with the given root constants. */
 static void pp_draw(ID3D12PipelineState* pso, u32 src, D3D12_CPU_DESCRIPTOR_HANDLE rtv, const u32 c[16])
@@ -18254,6 +18332,17 @@ static void live_settings(void)
             printf("[D3D12] shadow filter: %s (live, the guest's programs are made again)%c",
                    now ? "smooth" : "the game's", 10);
             drop_vp_fp();
+        }
+    }
+
+    /* HDR: the swap chain's own format, so it is made again (the panel's row with the display's answer). */
+    {
+        static int was = -1;
+        const int want = ps3_settings_ieq(ps3_settings_str("display", "hdr", "D3D12_HDR", "off"), "on");
+        if (was < 0) was = s_hdr;
+        else if (s_hdr != want) {
+            was = want;
+            hdr_live(want);
         }
     }
 
