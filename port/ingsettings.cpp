@@ -420,10 +420,7 @@ typedef DWORD (WINAPI *xinput_get_state_fn)(DWORD, XINPUT_STATE_PAD*);
 
 xinput_get_state_fn s_xinput;
 int s_pad_ready;
-int s_sel_hold_ms;
 int s_pad_seen;
-int s_pad_up_ms;
-int s_sel_latched;
 DWORD s_pad_last_buttons;
 DWORD s_pad_last_at;
 
@@ -437,6 +434,36 @@ void pad_load(void)
             s_xinput = (xinput_get_state_fn)(void*)GetProcAddress(m, "XInputGetState");
 }
 
+/* SELECT, from the pad's own reports (cellPad.c's g_pad_report_hook), which is the same data the game reads:
+ * held 600 ms it opens or closes the panel, once per hold. The hold only counts after a report with it up, so a
+ * pad that reports it down from the start cannot open the panel by itself. */
+/* SELECT: the reports come once a frame at most and can drop for a frame or two while the button is held, so the
+ * hold is timed by the wall clock and a gap of 150 ms or more is what "released" means. One toggle per hold. */
+unsigned long long s_sel_start, s_sel_last, s_sel_up_at = 0;
+unsigned s_last_pad_reported;
+int s_sel_down, s_sel_latch;
+
+void pad_report(int port, unsigned buttons)
+{
+    if (port != 0) return;   /* the pad the game uses on its first port */
+    s_last_pad_reported = buttons;
+    const unsigned long long now = GetTickCount64();
+    const int sel = (buttons & 1u) != 0;   /* CELL_PAD_CTRL_SELECT */
+    if (!sel) return;
+    s_sel_last = now;
+    if (!s_sel_down) {
+        if (now - s_sel_up_at < 90) return;   /* already down when first seen: not a press */
+        s_sel_down = 1;
+        s_sel_start = now;
+    }
+    if (!s_sel_latch && now - s_sel_start >= 500) {
+        s_sel_latch = 1;
+        fprintf(stderr, "[ajustes] SELECT: %s\n", s_open ? "close" : "open");
+        fflush(stderr);
+        show_panel(!s_open);
+    }
+}
+
 /* -1 none, else the buttons of the first pad that answers. */
 DWORD pad_buttons(DWORD* packet)
 {
@@ -445,7 +472,7 @@ DWORD pad_buttons(DWORD* packet)
     for (DWORD i = 0; i < 4; i++) {
         XINPUT_STATE_PAD st;
         memset(&st, 0, sizeof st);
-        if (s_xinput(i, &st) == 0 && st.dwPacketNumber) {
+        if (s_xinput(i, &st) == 0) {   /* ERROR_SUCCESS: the pad answered; its packet may still be 0 */
             if (packet) *packet = st.dwPacketNumber;
             return st.Gamepad.wButtons;
         }
@@ -463,22 +490,13 @@ void pad_poll(void)
     s_pad_last_buttons = b;
     s_pad_last_at = now;
 
-    /* SELECT held: open or close the panel, once per hold. The hold only counts after the pad was seen with the
-     * button up, so a pad that reports it down from the start cannot open the panel by itself. */
-    if (b & XIP_BACK) {
-        if (s_pad_up_ms >= 90) s_sel_hold_ms += 30;
-        else s_sel_hold_ms = 0;
-    } else {
-        s_sel_hold_ms = 0;
+    /* SELECT is cellPad's report hook (pad_report), not this one: one door per press. A hold that stopped being
+     * reported for 150 ms is released. */
+    if (s_sel_down && GetTickCount64() - s_sel_last > 150) {
+        s_sel_down = 0;
+        s_sel_latch = 0;
+        s_sel_up_at = GetTickCount64();
     }
-    if (s_sel_hold_ms >= 650 && !s_sel_latched) {
-        s_sel_latched = 1;
-        show_panel(!s_open);
-    }
-    if (s_sel_hold_ms == 0) s_sel_latched = 0;
-    if (b == 0) s_pad_up_ms = s_pad_up_ms < 600 ? s_pad_up_ms + 30 : 600;
-    else s_pad_up_ms = 0;
-
     if (!s_open) return;
     if (pressed & XIP_DPAD_UP) {
         const int first = k_cats[s_cat].first, last = first + k_cats[s_cat].n - 1;
@@ -614,6 +632,7 @@ DWORD WINAPI thread_main(LPVOID)
 extern "C" void gowa_ingsettings_toggle(void) { show_panel(!s_open); }
 
 extern "C" int (*g_pad_capture_hook)(void);   /* cellPad.c: the pad at rest while the panel is open */
+extern "C" void (*g_pad_report_hook)(int port, unsigned buttons);
 static int pad_captured(void) { return s_open; }
 
 extern "C" void gowa_ingsettings_start(void)
@@ -622,5 +641,6 @@ extern "C" void gowa_ingsettings_start(void)
     if (started) return;
     started = 1;
     g_pad_capture_hook = pad_captured;
+    g_pad_report_hook = pad_report;
     CreateThread(NULL, 0, thread_main, NULL, 0, NULL);
 }

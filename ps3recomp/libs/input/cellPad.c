@@ -115,6 +115,9 @@ typedef struct {
 /* A port feature that takes the pad for a moment (the graphics settings panel over the game, F1): while it
  * returns 1 every report is the pad at rest, so the game does not act on the presses the panel is reading. */
 int (*g_pad_capture_hook)(void);
+/* What the pad reports, before a capture zeroes it (the panel's SELECT, which must keep working while the
+ * panel has the pad): the digital buttons, CELL_PAD_CTRL_*. */
+void (*g_pad_report_hook)(int port, unsigned buttons);
 
 static int           s_pad_initialized = 0;
 static u32           s_max_connect = 0;
@@ -1991,7 +1994,8 @@ skip_inject: ;
     data->button[0] = 0;
     data->button[1] = (u16)(0x70 | ((len / 2) & 0xF));
 
-    /* The panel has the pad: the game reads it at rest until it closes. */
+    /* The port sees the real report first (its panel's SELECT), then a capture gives the game the pad at rest. */
+    if (g_pad_report_hook) g_pad_report_hook((int)port_no, (unsigned)hs->buttons);
     if (g_pad_capture_hook && g_pad_capture_hook()) {
         hs->buttons = 0;
         hs->analog_lx = hs->analog_ly = hs->analog_rx = hs->analog_ry = 128;
