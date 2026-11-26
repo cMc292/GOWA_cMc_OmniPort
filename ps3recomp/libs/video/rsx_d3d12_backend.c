@@ -18335,6 +18335,12 @@ static void drop_vp_fp(void)
  * hash lookup, and the effects take them as they are: ambient occlusion makes or drops its own target and skips its
  * pass when it is off, and a shadow map's factor is in the size of the surfaces it makes, so those are dropped and
  * made again. */
+/* A live change that touches the swap chain or the resources made at the display's size is only requested here
+ * (the render thread) and done after a Present, as the window's own resize is: waiting for the GPU from
+ * inside the frame, with a Present pending, hung the game. */
+static int s_live_hdr_req = -1;
+static float s_live_rs_req = -1.0f;
+
 static void live_settings(void)
 {
     const char* ao = ps3_settings_str("graphics", "ambient_occlusion", "D3D12_AO", "off");
@@ -18411,11 +18417,10 @@ static void live_settings(void)
         if (!(want >= 1.0f)) want = 1.0f;
         if (want > 4.0f) want = 4.0f;
         if (was < 0.0f) was = s_rs;
-        else if (want != was) {
+        else if (want != was && s_live_rs_req < 0.0f) {
             was = want;
             if (s_swap_wrapped || s_fg_mode || s_up.want) {
                 printf("[D3D12] internal resolution: live change stands down, FSR 3 owns the chain (a start applies it)%c", 10);
-                /* put back what is in use */
                 {
                     char back[32];
                     snprintf(back, sizeof back, "%g", (double)s_rs);
@@ -18423,11 +18428,8 @@ static void live_settings(void)
                     ps3_settings_save(NULL);
                 }
             } else {
-                printf("[D3D12] internal resolution: %.3gx (live)%c", want, 10);
-                rs_init();
-                if (s_up.ready) { rsx_fsr3_up_destroy(); s_up.ready = 0; }
-                if (s_d3d.pp_tmp) pp_tmp_create();
-                drop_scale_targets();
+                printf("[D3D12] internal resolution: %.3gx requested (live, after the next Present)%c", want, 10);
+                s_live_rs_req = want;
             }
         }
     }
@@ -18437,11 +18439,15 @@ static void live_settings(void)
         static int was = -1;
         const int want = ps3_settings_ieq(ps3_settings_str("display", "hdr", "D3D12_HDR", "off"), "on");
         if (was < 0) was = s_hdr;
-        else if (s_hdr != want) {
+        else if (s_hdr != want && s_live_hdr_req < 0) {
             was = want;
-            if (!hdr_live(want)) {
+            if (s_swap_wrapped || s_fg_mode || s_up.want) {
+                printf("[D3D12] HDR: live change stands down, FSR 3 owns the swap chain (a start applies it)%c", 10);
                 ps3_settings_set("display", "hdr", s_hdr ? "on" : "off");
                 ps3_settings_save(NULL);
+            } else {
+                printf("[D3D12] HDR: %s requested (live, after the next Present)%c", want ? "on" : "off", 10);
+                s_live_hdr_req = want;
             }
         }
     }
@@ -19114,6 +19120,25 @@ skip_dump_consider: ;
 
     move_to_next_frame();
     if (s_present_this_frame) bb_resize();
+    if (s_present_this_frame) {
+        if (s_live_hdr_req >= 0) {
+            const int want = s_live_hdr_req;
+            s_live_hdr_req = -1;
+            if (!hdr_live(want)) {
+                ps3_settings_set("display", "hdr", s_hdr ? "on" : "off");
+                ps3_settings_save(NULL);
+            }
+        }
+        if (s_live_rs_req > 0.0f) {
+            const float want = s_live_rs_req;
+            s_live_rs_req = -1.0f;
+            printf("[D3D12] internal resolution: %.3gx (live)%c", want, 10);
+            rs_init();
+            if (s_up.ready) { rsx_fsr3_up_destroy(); s_up.ready = 0; }
+            if (s_d3d.pp_tmp) pp_tmp_create();
+            drop_scale_targets();
+        }
+    }
 
     s_d3d.frame_count++;
     if (s_present_this_frame && ovs_on()) ovs_present();
