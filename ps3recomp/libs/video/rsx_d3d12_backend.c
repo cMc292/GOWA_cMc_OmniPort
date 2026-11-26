@@ -5199,8 +5199,9 @@ static int pp_init(void)
             printf("[D3D12] graphics.sharpening = %s is not off, low, medium, high or max; high\n", sh);
     }
     if (s_d3d.pp_mode == 2) {
+        /* Both passes always: sharpening is one of the settings the panel changes while playing, and a pass that
+         * was not made at the boot cannot be turned on later. */
         for (int pass = 0; pass < 2; pass++) {
-            if (pass == 1 && s_d3d.pp_stops < 0.0f) break;
             ID3DBlob* fb = (ID3DBlob*)rsx_fsr1_compile(pass, s_grade.prefix);
             if (!fb) break;
             pd.PS.pShaderBytecode = fb->lpVtbl->GetBufferPointer(fb);
@@ -5211,10 +5212,10 @@ static int pp_init(void)
             fb->lpVtbl->Release(fb);
             if (FAILED(hr)) { printf("[D3D12] FSR 1 pipeline %d (0x%08lX)\n", pass, hr); break; }
         }
-        if (!s_d3d.pp_pso_easu || (s_d3d.pp_stops >= 0.0f && !s_d3d.pp_pso_rcas)) {
+        if (!s_d3d.pp_pso_easu || !s_d3d.pp_pso_rcas) {
             printf("[D3D12] FSR 1 unavailable; bilinear\n");
             s_d3d.pp_mode = 0;
-        } else if (s_d3d.pp_stops >= 0.0f) {
+        } else {
             pp_tmp_create();
         }
     }
@@ -7413,8 +7414,7 @@ static void post_settings(void)
     s_cas = 0.0f;
     for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++)
         if (ps3_settings_ieq(c, k[i].name)) s_cas = k[i].v;
-    if (s_deband || s_cas > 0.0f)
-        printf("[D3D12] last pass: deband %s, CAS %s%c", s_deband ? "on" : "off", c ? c : "off", 10);
+    /* No print here: called every frame (the settings are read live), the change is logged where it happens. */
 }
 
 static int pf_init(void)
@@ -18126,6 +18126,28 @@ static void live_settings(void)
     if (want != s_ao) {
         s_ao = want;
         printf("[D3D12] ambient occlusion: %s (live)%c", want == 2 ? "high" : want ? "on" : "off", 10);
+    }
+
+    /* Sharpening: FSR 1's RCAS takes it as a constant each frame; off is -1 stops. */
+    {
+        static const struct { const char* name; float stops; } k[] = {
+            { "off", -1.0f }, { "low", 1.0f }, { "medium", 0.5f }, { "high", 0.2f }, { "max", 0.0f } };
+        const char* sh = ps3_settings_str("graphics", "sharpening", NULL, "high");
+        float stops = s_d3d.pp_stops;
+        for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++)
+            if (ps3_settings_ieq(sh, k[i].name)) { stops = k[i].stops; break; }
+        if (stops != s_d3d.pp_stops) {
+            s_d3d.pp_stops = stops;
+            printf("[D3D12] sharpening: %s (live)%c", sh, 10);
+        }
+    }
+    /* Deband and CAS: the last pass takes both as constants each frame (and skips itself when both are off). */
+    {
+        const int was_deb = s_deband;
+        const float was_cas = s_cas;
+        post_settings();
+        if (s_deband != was_deb || s_cas != was_cas)
+            printf("[D3D12] last pass: deband %s, CAS %g (live)%c", s_deband ? "on" : "off", s_cas, 10);
     }
     const float sh = (float)atof(ps3_settings_str("graphics", "shadow_resolution", "D3D12_SHADOW_RES", "1"));
     const float want_shadow = sh >= 4.0f ? 4.0f : sh >= 2.0f ? 2.0f : 1.0f;
