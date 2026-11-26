@@ -3650,6 +3650,37 @@ int rsx_d3d12_backend_window_alive(void)
     return s_d3d.hwnd && !s_d3d.window_closed && IsWindow((HWND)s_d3d.hwnd);
 }
 
+/* ESC asks before it closes the game (system.esc_confirm, on by default): the system's own question, drawn over the
+ * picture and answered with the pad or Left/Right and Enter/Space/Esc. It is asked on its own thread: the window
+ * keeps its messages, and the question takes the keys through ps3_sysdlg_key, before the game sees them. */
+static volatile LONG s_quit_asking;
+
+static DWORD WINAPI ask_quit_thread(LPVOID arg)
+{
+    HWND hwnd = (HWND)arg;
+    PS3SysDialog d;
+    memset(&d, 0, sizeof d);
+    snprintf(d.title, sizeof d.title, "Cerrar el juego");
+    snprintf(d.line[0], sizeof d.line[0], "La partida volvera al menu principal.");
+    snprintf(d.line[1], sizeof d.line[1], "\xC2\xBF" "Seguro que quieres cerrar el juego?");
+    d.nlines = 2;
+    snprintf(d.choice[0], sizeof d.choice[0], "Si, cerrar");
+    snprintf(d.choice[1], sizeof d.choice[1], "No");
+    d.focus = 1;   /* the safe one first */
+    const int a = ps3_sysdlg_ask(&d, 1);
+    InterlockedExchange(&s_quit_asking, 0);
+    if (a == 0 && hwnd) PostMessageA(hwnd, WM_CLOSE, 0, 0);
+    return 0;
+}
+
+static void ask_before_quit(HWND hwnd)
+{
+    if (InterlockedCompareExchange(&s_quit_asking, 1, 0) != 0) return;
+    HANDLE th = CreateThread(NULL, 0, ask_quit_thread, (LPVOID)hwnd, 0, NULL);
+    if (th) CloseHandle(th);
+    else InterlockedExchange(&s_quit_asking, 0);
+}
+
 static LRESULT CALLBACK d3d12_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -3700,9 +3731,13 @@ static LRESULT CALLBACK d3d12_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 InterlockedExchange(&s_tex_drop, 1);
                 ov_toast("Textures uploaded again");
             }
-        } else if (wp == VK_ESCAPE && d3d12_esc_quits()) {
-            s_d3d.window_closed = 1;
-            if (s_rt_mode <= 0) DestroyWindow(hwnd);   /* as WM_CLOSE */
+        } else if (wp == VK_ESCAPE && d3d12_esc_quits() && !(lp & (1 << 30))) {
+            if (ps3_settings_bool("system", "esc_confirm", NULL, 1)) {
+                ask_before_quit(hwnd);
+            } else {
+                s_d3d.window_closed = 1;
+                if (s_rt_mode <= 0) DestroyWindow(hwnd);   /* as WM_CLOSE */
+            }
         }
         return 0;
     }
