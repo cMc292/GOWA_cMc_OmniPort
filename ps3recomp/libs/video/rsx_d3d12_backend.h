@@ -82,6 +82,8 @@ void rsx_d3d12_backend_close_window(void);
 int rsx_d3d12_backend_upscaling(void);
 /* FSR 3's upscaler is in use. */
 int rsx_d3d12_backend_fsr3_upscaling(void);
+/* FSR 3 took the swap chain at the boot: no live format change. */
+int rsx_d3d12_backend_swap_wrapped(void);
 int rsx_d3d12_backend_window_alive(void);
 
 /* Where the game's window opens: on the monitor with this point on it (a launcher's window, say), given before the window is

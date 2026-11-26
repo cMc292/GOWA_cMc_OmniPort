@@ -450,6 +450,9 @@ void show_panel(int on)
 int scaling_state(int row)
 {
     if (!strcmp(k_rows[row].key, "sharpening") && !rsx_d3d12_backend_upscaling()) return 1;   /* nothing scales */
+    if ((!strcmp(k_rows[row].key, "render_scale") || !strcmp(k_rows[row].key, "hdr")) &&
+        (rsx_d3d12_backend_fsr3_upscaling() || rsx_d3d12_backend_swap_wrapped()))
+        return 3;   /* FSR 3 owns the swap chain: a start applies it */
     if (strcmp(k_rows[row].key, "scaling")) return 0;
     const char* sc = ps3_settings_str("graphics", "scaling", NULL, "bilinear");
     if (!ps3_settings_ieq(sc, "fsr3")) return 0;   /* bilinear, sharp and FSR 1 apply at once */

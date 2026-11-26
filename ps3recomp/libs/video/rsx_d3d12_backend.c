@@ -1129,6 +1129,9 @@ static void rdoc_request(void)
 #define FG_OBJ_NONE  60000.0f  /* in the target, where nothing moves */
 #define FG_OBJ_BIAS  (-64)     /* their depth against the scene's, from another program's arithmetic */
 static int s_fg_mode;       /* 0 off, 1 passthrough, 2 on */
+/* The swap chain is FSR 3's (wrapped at the boot): its format cannot be changed, nor its buffers resized behind
+ * AMD's chain, so the live HDR and resolution changes stand down while it is. */
+static int s_swap_wrapped;
 /* graphics.scaling = fsr3: FSR's upscaler on scene frames, FSR 1 on the rest. */
 static struct {
     int want;                   /* asked for, and the DLLs are there */
@@ -1199,7 +1202,10 @@ static void fg_start(void)
         return;
     }
     void* sc = s_d3d.swap_chain;
-    if (rsx_fsr3_wrap(&sc, s_d3d.cmd_queue)) s_fg_mode = mode;
+    if (rsx_fsr3_wrap(&sc, s_d3d.cmd_queue)) {
+        s_fg_mode = mode;
+        s_swap_wrapped = 1;
+    }
     s_d3d.swap_chain = (IDXGISwapChain3*)sc;
     rsx_fsr3_fg_floor(atof(ps3_settings_str("graphics", "frame_generation_floor", "D3D12_FG_FLOOR", "25")));
 }
@@ -3631,6 +3637,8 @@ void rsx_d3d12_backend_close_window(void)
 /* The presentation scales up (FSR 1's RCAS runs only then, and so does the port's sharpening). */
 /* FSR 3's upscaler is in use (its own swap chain: the scaling setting needs a start to leave it). */
 int rsx_d3d12_backend_fsr3_upscaling(void) { return s_up.want != 0; }
+/* FSR 3 took the swap chain at the boot (its format cannot be changed while it is). */
+int rsx_d3d12_backend_swap_wrapped(void) { return s_swap_wrapped; }
 
 int rsx_d3d12_backend_upscaling(void)
 {
@@ -5315,9 +5323,9 @@ static void bb_resize(void)
  * are FSR's, which the port recreates at the next frame). Returns 0 when the display or the swap chain refuses it. */
 static int hdr_live(int on)
 {
-    if (s_fg_mode || s_up.want) {
-        /* FSR 3's chain owns its own swap chain and takes no HDR: off stays off while either runs. */
-        if (s_fg_mode) { printf("[D3D12] HDR: no live change with frame generation%c", 10); return 0; }
+    if (s_swap_wrapped || s_fg_mode || s_up.want) {
+        printf("[D3D12] HDR: live change stands down, FSR 3 owns the swap chain (a start applies it)%c", 10);
+        return 0;
     }
     wait_for_gpu();
     for (u32 i = 0; i < FRAME_COUNT; i++) {
@@ -18379,6 +18387,7 @@ static void live_settings(void)
         const int is3 = ps3_settings_ieq(sc, "fsr3");
         if (was < 0) was = s_up.want ? 3 : s_d3d.pp_mode;
         else if (is3 && was != 3) {
+            was = 3;
             printf("[D3D12] scaling = fsr3 needs a start (its own swap chain); the rest applies now%c", 10);
         } else if (!is3 && mode != s_d3d.pp_mode) {
             was = mode;
@@ -18402,13 +18411,24 @@ static void live_settings(void)
         if (!(want >= 1.0f)) want = 1.0f;
         if (want > 4.0f) want = 4.0f;
         if (was < 0.0f) was = s_rs;
-        else if (want != was && !s_fg_mode) {
+        else if (want != was) {
             was = want;
-            printf("[D3D12] internal resolution: %.3gx (live)%c", want, 10);
-            rs_init();
-            if (s_up.ready) { rsx_fsr3_up_destroy(); s_up.ready = 0; }
-            if (s_d3d.pp_tmp) pp_tmp_create();
-            drop_scale_targets();
+            if (s_swap_wrapped || s_fg_mode || s_up.want) {
+                printf("[D3D12] internal resolution: live change stands down, FSR 3 owns the chain (a start applies it)%c", 10);
+                /* put back what is in use */
+                {
+                    char back[32];
+                    snprintf(back, sizeof back, "%g", (double)s_rs);
+                    ps3_settings_set("graphics", "render_scale", back);
+                    ps3_settings_save(NULL);
+                }
+            } else {
+                printf("[D3D12] internal resolution: %.3gx (live)%c", want, 10);
+                rs_init();
+                if (s_up.ready) { rsx_fsr3_up_destroy(); s_up.ready = 0; }
+                if (s_d3d.pp_tmp) pp_tmp_create();
+                drop_scale_targets();
+            }
         }
     }
 
@@ -18419,7 +18439,10 @@ static void live_settings(void)
         if (was < 0) was = s_hdr;
         else if (s_hdr != want) {
             was = want;
-            hdr_live(want);
+            if (!hdr_live(want)) {
+                ps3_settings_set("display", "hdr", s_hdr ? "on" : "off");
+                ps3_settings_save(NULL);
+            }
         }
     }
 
