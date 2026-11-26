@@ -52,6 +52,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include <mmsystem.h>   /* mciSendString: the disc's menu music */
 #include <wctype.h>
 
 #ifdef _WIN32
@@ -2672,6 +2673,97 @@ static int saves_find_lost(char* msg, size_t n)
     return copied;
 }
 
+/* --- the disc's own art and music (PIC1.PNG, SND0.AT3) ---------------------------------------
+ * As the other port does: PIC1.PNG drawn behind the pages, and SND0.AT3 converted once with the FFmpeg the
+ * game already uses and played on a loop by MCI while the launcher is open. Without the disc's files, or without
+ * FFmpeg, the launcher is as before. */
+static ID2D1Bitmap* s_bg_art;
+static int s_bg_art_tried;
+static std::wstring game_asset(const wchar_t* name)
+{
+    if (!s_game.vfs[0]) return std::wstring();
+    const std::wstring p = std::wstring(s_game.vfs) + L"\\PS3_GAME\\" + name;
+    return GetFileAttributesW(p.c_str()) == INVALID_FILE_ATTRIBUTES ? std::wstring() : p;
+}
+
+static void bg_art_load(void)
+{
+    if (s_bg_art || s_bg_art_tried) return;
+    if (!s_wic || !s_rt) return;              /* the window is not up yet: next frame */
+    const std::wstring p = game_asset(L"PIC1.PNG");
+    if (p.empty()) return;                    /* the game is not found yet: next frame */
+    s_bg_art_tried = 1;
+    IWICBitmapDecoder* dec = NULL;
+    IWICBitmapFrameDecode* fr = NULL;
+    IWICFormatConverter* cv = NULL;
+    if (SUCCEEDED(s_wic->CreateDecoderFromFilename(p.c_str(), NULL, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
+        SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(s_wic->CreateFormatConverter(&cv)) &&
+        SUCCEEDED(cv->Initialize(fr, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, NULL, 0.0,
+                                 WICBitmapPaletteTypeCustom)))
+        s_rt->CreateBitmapFromWicBitmap(cv, NULL, &s_bg_art);
+    if (cv) cv->Release();
+    if (fr) fr->Release();
+    if (dec) dec->Release();
+    if (s_bg_art) printf("[art] the launcher's background: the disc's cover\n");
+    else fprintf(stderr, "[art] the disc's cover could not be read: %ls\n", p.c_str());
+}
+
+/* The cover under the pages, dark enough for the text over it. */
+static void bg_art_draw(void)
+{
+    bg_art_load();
+    if (!s_bg_art || !s_d) return;
+    s_d->DrawBitmap(s_bg_art, D2D1::RectF(0, 0, WIN_W, WIN_H), 0.30f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+}
+
+static int s_music_tried, s_music_open;
+static void music_stop(void)
+{
+    if (!s_music_open) return;
+    mciSendStringW(L"stop gowa_menu", NULL, 0, NULL);
+    mciSendStringW(L"close gowa_menu", NULL, 0, NULL);
+    s_music_open = 0;
+}
+static void music_start(void)
+{
+    if (s_music_tried) return;
+    s_music_tried = 1;
+    const std::wstring snd = game_asset(L"SND0.AT3");
+    if (snd.empty()) return;
+    char dir[GAME_PATH_MAX];
+    if (!ps3_settings_path()) return;
+    snprintf(dir, sizeof dir, "%s", ps3_settings_path());
+    if (char* e = strrchr(dir, '\\')) *e = 0;
+    wchar_t wdir[GAME_PATH_MAX], wav[GAME_PATH_MAX];
+    if (!MultiByteToWideChar(CP_ACP, 0, dir, -1, wdir, GAME_PATH_MAX)) return;
+    swprintf(wav, GAME_PATH_MAX, L"%ls\\launcher-music.wav", wdir);
+    if (GetFileAttributesW(wav) == INVALID_FILE_ATTRIBUTES) {
+        const char* ffbin = ps3_settings_str("paths", "ffmpeg", NULL, NULL);   /* the folder with ffmpeg.exe */
+        if (!ffbin || !*ffbin) return;
+        wchar_t wff[GAME_PATH_MAX], cmd[2 * GAME_PATH_MAX];
+        if (!MultiByteToWideChar(CP_ACP, 0, ffbin, -1, wff, GAME_PATH_MAX)) return;
+        swprintf(cmd, 2 * GAME_PATH_MAX,
+                 L"\"%ls\\ffmpeg.exe\" -y -hide_banner -loglevel error -i \"%ls\" -vn \"%ls\"",
+                 wff, snd.c_str(), wav);
+        STARTUPINFOW si = {};
+        PROCESS_INFORMATION pi = {};
+        si.cb = sizeof si;
+        si.dwFlags = STARTF_USESHOWWINDOW;
+        si.wShowWindow = SW_HIDE;
+        if (CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
+            WaitForSingleObject(pi.hProcess, 30000);
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
+        if (GetFileAttributesW(wav) == INVALID_FILE_ATTRIBUTES) return;
+        printf("[art] the launcher's music: the disc's theme\n");
+    }
+    wchar_t open[GAME_PATH_MAX + 40];
+    swprintf(open, GAME_PATH_MAX + 40, L"open \"%ls\" type waveaudio alias gowa_menu", wav);
+    if (mciSendStringW(open, NULL, 0, NULL) == 0 && mciSendStringW(L"play gowa_menu repeat", NULL, 0, NULL) == 0)
+        s_music_open = 1;
+}
+
 #include "ui_new.inc"
 
 static void ui_draw(void)
@@ -3716,6 +3808,7 @@ static void act(int id)
     if (id >= H_PLAY) {
         switch (id) {
         case H_PLAY:
+            music_stop();   /* the game's own sound */
             if (!s_rc.elf_ok || !s_game.vfs[0] || !s_game.hdd0[0] ||
                 GetFileAttributesW(s_game.link_vfs) == INVALID_FILE_ATTRIBUTES ||
                 GetFileAttributesW(s_game.link_hdd0) == INVALID_FILE_ATTRIBUTES) {

@@ -389,6 +389,24 @@ static void new_art_load(void)
             if (frame) frame->Release();
             if (dec) dec->Release();
         }
+    if (!s_new_art) {   /* none of the launcher's own: the disc's cover (PIC1.PNG), as the other port does */
+        const std::wstring pic = game_asset(L"PIC1.PNG");
+        if (!pic.empty()) {
+            IWICBitmapDecoder* dec = NULL;
+            IWICBitmapFrameDecode* frame = NULL;
+            IWICFormatConverter* cv = NULL;
+            if (SUCCEEDED(s_wic->CreateDecoderFromFilename(pic.c_str(), NULL, GENERIC_READ,
+                                                           WICDecodeMetadataCacheOnDemand, &dec)) &&
+                SUCCEEDED(dec->GetFrame(0, &frame)) && SUCCEEDED(s_wic->CreateFormatConverter(&cv)) &&
+                SUCCEEDED(cv->Initialize(frame, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, NULL, 0.0,
+                                         WICBitmapPaletteTypeMedianCut)) &&
+                SUCCEEDED(s_rt->CreateBitmapFromWicBitmap(cv, NULL, &s_new_art)))
+                printf("[art] the launcher's background: the disc's cover (PIC1.PNG)\n");
+            if (cv) cv->Release();
+            if (frame) frame->Release();
+            if (dec) dec->Release();
+        }
+    }
 }
 
 static ID2D1Bitmap* s_new_logo;
@@ -424,6 +442,7 @@ static void new_logo_load(void)
 
 static void new_background(void)
 {
+    music_start();   /* the disc's theme, once */
     fill(R(0, 0, WIN_W, WIN_H), NC_BG);
     new_art_load();
     if (s_new_art) {
