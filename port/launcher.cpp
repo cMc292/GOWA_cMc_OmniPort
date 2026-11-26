@@ -299,6 +299,8 @@ static Opt s_opt[] = {
       "The launcher's language. It is separate from the game's language." },
     { T_SYSTEM, "system", "esc_quits", "off", "Esc closes the game", 1, SW,
       "Esc is not a PS3 button; off leaves it free." },
+    { T_SYSTEM, "system", "esc_confirm", "on", "Esc asks before closing", 1, SW,
+      "The question over the picture; off closes at once." },
     { T_SYSTEM, "system", "save_backups", "5", "Save backups", 0, LIST(k_bak, k_bak_n), k_bak_s,
       "Copies kept of a save before the game writes over it." },
     { T_SYSTEM, "system", "steady_audio", "on", "Steady audio", 1, SW,
@@ -383,6 +385,8 @@ extern "C" void gowa_port_defaults(void)
 {
     /* Esc is not a PS3 button; closing the game is the window's job. */
     ps3_settings_default("system", "esc_quits", "off");
+    /* ESC asks before it closes the game (the system's question over the picture). */
+    ps3_settings_default("system", "esc_confirm", "on");
     /* Before a save is written over, the copy it replaces is kept in
      * savedata_backup next to the saves (PS3_SAVEDATA_BACKUPS). */
     ps3_settings_default("system", "save_backups", "5");

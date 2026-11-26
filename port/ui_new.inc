@@ -193,6 +193,8 @@ static const NewEs k_es[] = {
     { "system", "language", L"Idioma", L"El idioma del juego: textos y voces." },
     { "system", "esc_quits", L"Esc cierra el juego",
       L"Esc no es un bot\x00F3n de PS3; desactivado lo deja libre." },
+    { "system", "esc_confirm", L"Esc pregunta antes de cerrar",
+      L"Pregunta si de verdad quieres cerrar el juego. Desactivado, Esc cierra al momento." },
     { "system", "save_backups", L"Copias de guardado",
       L"Copias que se guardan de una partida antes de que el juego la sobrescriba." },
     { "system", "steady_audio", L"Audio estable",
