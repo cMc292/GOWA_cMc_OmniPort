@@ -307,6 +307,20 @@ void text(HDC dc, const wchar_t* s, RECT r, COLORREF c, int px, int bold, UINT a
 
 int scaling_state(int row);
 
+/* The line under the rows: with FSR 3 chosen, the two rows that then need a start say so here. */
+const wchar_t* desc_for(int row)
+{
+    if (!strcmp(k_rows[row].key, "scaling") &&
+        ps3_settings_ieq(ps3_settings_str("graphics", "scaling", NULL, "bilinear"), "fsr3"))
+        return L"FSR 3 usa su propia cadena: con \u00E9l, HDR y Resoluci\u00F3n interna se aplican al reiniciar. "
+               L"Los dem\u00E1s ajustes siguen en vivo.";
+    if ((!strcmp(k_rows[row].key, "hdr") || !strcmp(k_rows[row].key, "render_scale")) &&
+        (rsx_d3d12_backend_fsr3_upscaling() || rsx_d3d12_backend_swap_wrapped()))
+        return L"Con escalado FSR 3 esto se aplica al reiniciar: su cadena de swap es la del juego. "
+               L"Con FSR 1 o bilinear se aplica al momento.";
+    return k_rows[row].desc;
+}
+
 void paint_into(HDC dc)
 {
     const int W = s_w, H = s_h;
@@ -387,7 +401,7 @@ void paint_into(HDC dc)
 
     /* What the selected row does. */
     fill(dc, (RECT){ S(CONTENT_X), S(DH - 96), S(CONTENT_X) + S(3), S(DH - 64) }, C_GOLD, 255);
-    text(dc, k_rows[s_row].desc, (RECT){ S(CONTENT_X) + S(14), S(DH - 100), W - S(24), S(DH - 56) }, C_GOLD_HI,
+    text(dc, desc_for(s_row), (RECT){ S(CONTENT_X) + S(14), S(DH - 100), W - S(24), S(DH - 56) }, C_GOLD_HI,
          S(13), 0, DT_LEFT, NULL);
 
     /* The keys. */
