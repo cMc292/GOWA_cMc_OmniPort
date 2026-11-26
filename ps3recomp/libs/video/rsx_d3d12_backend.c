@@ -18621,12 +18621,12 @@ static void live_settings(void)
         if (was < 0) was = s_xess_want ? 4 : s_up.want ? 3 : s_d3d.pp_mode;
         else if (isx && was != 4) {
             was = 4;
-            s_xess_live_req = 1;
-            printf("[D3D12] scaling = XeSS (live, after the next Present)%c", 10);
+            /* Making its context mid-game crashed the D3D12 runtime when the picture went back to bilinear (see
+             * the notes): like FSR 3, a change to or from XeSS takes a start. */
+            printf("[D3D12] scaling = XeSS needs a start (its context and targets are made at the boot)%c", 10);
         } else if (!isx && was == 4) {
             was = mode;
-            s_xess_live_req = 0;
-            printf("[D3D12] scaling: XeSS off (live)%c", 10);
+            printf("[D3D12] scaling: XeSS off (a start takes it away)%c", 10);
         } else if (is3 && was != 3) {
             was = 3;
             printf("[D3D12] scaling = fsr3 needs a start (its own swap chain); the rest applies now%c", 10);
