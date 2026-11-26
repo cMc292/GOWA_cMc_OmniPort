@@ -78,6 +78,8 @@ void rsx_d3d12_backend_toggle_fullscreen(void);
 /* Alt+F4 for the port's panel: close the game's window as if the key had reached it. */
 void rsx_d3d12_backend_close_window(void);
 /* The game's window is still open (it was not closed under the panel). */
+/* The presentation scales up: the sharpening passes only run then. */
+int rsx_d3d12_backend_upscaling(void);
 int rsx_d3d12_backend_window_alive(void);
 
 /* Where the game's window opens: on the monitor with this point on it (a launcher's window, say), given before the window is

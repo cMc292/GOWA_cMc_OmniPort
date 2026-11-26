@@ -3628,6 +3628,12 @@ void rsx_d3d12_backend_close_window(void)
 }
 
 /* Whether the game's window is still there (the game quit or closed under the panel). */
+/* The presentation scales up (FSR 1's RCAS runs only then, and so does the port's sharpening). */
+int rsx_d3d12_backend_upscaling(void)
+{
+    return s_d3d.bb_w > s_d3d.pw && s_d3d.bb_h > s_d3d.ph;
+}
+
 int rsx_d3d12_backend_window_alive(void)
 {
     return s_d3d.hwnd && !s_d3d.window_closed && IsWindow((HWND)s_d3d.hwnd);
@@ -18121,26 +18127,76 @@ static void drop_shadow_targets(float old)
     printf("[D3D12] shadow targets dropped: %d depth, %d colour (for %gx)%c", dss, rts, old, 10);
 }
 
-/* The presentation pass's shaders, made again with the colour grade as the settings have it now. */
+/* The presentation pass's shaders, made again with the colour grade as the settings have it now: the bilinear
+ * one (what a picture at the display's own size goes through, and the one that applies the grade there) and FSR 1's
+ * two, with a fresh vertex shader each time (the description kept holds bytecode that was released). */
+static const char k_pp_hlsl[] =
+    "Texture2D src : register(t0);\n"
+    "SamplerState lin : register(s0);\n"
+    "SamplerState pnt : register(s1);\n"
+    "cbuffer pc : register(b0) { float4 p0; float4 p1; float4 p2; float4 p3; };\n"
+    "struct V { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };\n"
+    "V vs(uint id : SV_VertexID) {\n"
+    "  V o; float2 t = float2((id << 1) & 2, id & 2);\n"
+    "  o.uv = t; o.pos = float4(t * float2(2, -2) + float2(-1, 1), 0, 1); return o; }\n"
+    "float4 ps(V i) : SV_TARGET {\n"
+    "  float2 uv = i.uv;\n"
+    "  if (p1.x > 0.5) {\n"
+    "    float2 t = uv * p0.xy, s = max(p0.zw / p0.xy, 1.0), f = frac(t) - 0.5, r = 0.5 - 0.5 / s;\n"
+    "    uv = (floor(t) + (f - clamp(f, -r, r)) * s + 0.5) / p0.xy;\n"
+    "  }\n"
+    "  return float4(grade(src.SampleLevel(lin, uv, 0).rgb), 1); }\n";
+
 static void pp_shaders_rebuild(void)
 {
-    if (s_d3d.pp_mode != 2 || !s_pp_pd.pRootSignature) return;
-    wait_for_gpu();
-    for (int pass = 0; pass < 2; pass++) {
-        ID3DBlob* fb = (ID3DBlob*)rsx_fsr1_compile(pass, s_grade.prefix);
-        if (!fb) continue;
-        D3D12_GRAPHICS_PIPELINE_STATE_DESC pd = s_pp_pd;
-        pd.PS.pShaderBytecode = fb->lpVtbl->GetBufferPointer(fb);
-        pd.PS.BytecodeLength = fb->lpVtbl->GetBufferSize(fb);
-        ID3D12PipelineState* made = NULL;
-        if (SUCCEEDED(s_d3d.device->lpVtbl->CreateGraphicsPipelineState(s_d3d.device, &pd, &IID_ID3D12PipelineState,
-                                                                        (void**)&made))) {
-            ID3D12PipelineState** slot = pass ? &s_d3d.pp_pso_rcas : &s_d3d.pp_pso_easu;
-            if (*slot) (*slot)->lpVtbl->Release(*slot);
-            *slot = made;
-        }
-        fb->lpVtbl->Release(fb);
+    if (!s_pp_pd.pRootSignature || !s_d3d.device) return;
+    size_t glen = 0;
+    char* gsrc = grade_src(k_pp_hlsl, sizeof k_pp_hlsl - 1, &glen);
+    if (!gsrc) return;
+    ID3DBlob *vsb = NULL, *psb = NULL, *err = NULL;
+    HRESULT hr = rsx_compile_own(gsrc, glen, "present_vs", NULL, NULL, "vs", "vs_5_0", 0, 0, &vsb, &err);
+    if (SUCCEEDED(hr)) {
+        if (err) { err->lpVtbl->Release(err); err = NULL; }
+        hr = rsx_compile_own(gsrc, glen, "present_ps", NULL, NULL, "ps", "ps_5_0", 0, 0, &psb, &err);
     }
+    free(gsrc);
+    if (FAILED(hr)) {
+        printf("[D3D12] colour grade: the presentation shader did not compile%c", 10);
+        if (err) err->lpVtbl->Release(err);
+        if (vsb) vsb->lpVtbl->Release(vsb);
+        return;
+    }
+    if (err) err->lpVtbl->Release(err);
+    wait_for_gpu();
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC pd = s_pp_pd;
+    pd.VS.pShaderBytecode = vsb->lpVtbl->GetBufferPointer(vsb);
+    pd.VS.BytecodeLength  = vsb->lpVtbl->GetBufferSize(vsb);
+    pd.PS.pShaderBytecode = psb->lpVtbl->GetBufferPointer(psb);
+    pd.PS.BytecodeLength  = psb->lpVtbl->GetBufferSize(psb);
+    ID3D12PipelineState* made = NULL;
+    if (SUCCEEDED(s_d3d.device->lpVtbl->CreateGraphicsPipelineState(s_d3d.device, &pd, &IID_ID3D12PipelineState,
+                                                                    (void**)&made))) {
+        if (s_d3d.pp_pso) s_d3d.pp_pso->lpVtbl->Release(s_d3d.pp_pso);
+        s_d3d.pp_pso = made;
+    }
+    if (s_d3d.pp_mode == 2) {
+        for (int pass = 0; pass < 2; pass++) {
+            ID3DBlob* fb = (ID3DBlob*)rsx_fsr1_compile(pass, s_grade.prefix);
+            if (!fb) continue;
+            pd.PS.pShaderBytecode = fb->lpVtbl->GetBufferPointer(fb);
+            pd.PS.BytecodeLength  = fb->lpVtbl->GetBufferSize(fb);
+            made = NULL;
+            if (SUCCEEDED(s_d3d.device->lpVtbl->CreateGraphicsPipelineState(s_d3d.device, &pd,
+                                                                           &IID_ID3D12PipelineState, (void**)&made))) {
+                ID3D12PipelineState** slot = pass ? &s_d3d.pp_pso_rcas : &s_d3d.pp_pso_easu;
+                if (*slot) (*slot)->lpVtbl->Release(*slot);
+                *slot = made;
+            }
+            fb->lpVtbl->Release(fb);
+        }
+    }
+    psb->lpVtbl->Release(psb);
+    vsb->lpVtbl->Release(vsb);
 }
 
 /* The cached guest pipelines, made again as the draws ask: their shaders were decompiled with the settings as

@@ -449,6 +449,7 @@ void show_panel(int on)
  * does something that shows (FSR 3 with a smaller render: its jitter shakes the menus' text), 0 otherwise. */
 int scaling_state(int row)
 {
+    if (!strcmp(k_rows[row].key, "sharpening") && !rsx_d3d12_backend_upscaling()) return 1;   /* nothing scales */
     if (strcmp(k_rows[row].key, "scaling")) return 0;
     const char* sc = ps3_settings_str("graphics", "scaling", NULL, "bilinear");
     if (!ps3_settings_ieq(sc, "fsr3")) return 0;
