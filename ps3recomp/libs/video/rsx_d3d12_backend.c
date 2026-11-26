@@ -9519,13 +9519,14 @@ static D3D12_TEXTURE_ADDRESS_MODE rsx_wrap(u32 w)
  * are; they are often data, not pictures. Read once. */
 static int rsx_aniso_setting(void)
 {
-    static int v = -1;
-    if (v >= 0) return v;
+    /* Read every time: the port's panel changes it while the game runs, and a new sampler takes the new level. */
     const char* s = ps3_settings_str("graphics", "anisotropy", NULL, "game");
     const long n = ps3_settings_ieq(s, "game") ? 0 : strtol(s, NULL, 10);
-    v = (n == 2 || n == 4 || n == 8 || n == 16) ? (int)n : 0;
-    if (!v && !ps3_settings_ieq(s, "game"))
+    const int v = (n == 2 || n == 4 || n == 8 || n == 16) ? (int)n : 0;
+    static int said;
+    if (!v && !ps3_settings_ieq(s, "game") && !said++) {
         printf("[D3D12] graphics.anisotropy = %s is not game, 2, 4, 8 or 16; the title's\n", s);
+    }
     return v;
 }
 
@@ -18127,6 +18128,21 @@ static void live_settings(void)
         s_ao = want;
         printf("[D3D12] ambient occlusion: %s (live)%c", want == 2 ? "high" : want ? "on" : "off", 10);
     }
+
+    /* Anisotropy: the level lives in each sampler, so the samplers made so far (a cache by guest state) are
+     * dropped and made again as draws ask for them. GPU idle, as a descriptor still in flight is not rewritten. */
+    {
+        static int was = -2;
+        const int now = rsx_aniso_setting();
+        if (was == -2) was = now;
+        else if (now != was) {
+            was = now;
+            printf("[D3D12] anisotropy: %s (live)%c", now ? "raised" : "the title's", 10);
+            wait_for_gpu();
+            vp_sampler_defaults();
+        }
+    }
+
 
     /* Sharpening: FSR 1's RCAS takes it as a constant each frame; off is -1 stops. */
     {
