@@ -2720,16 +2720,16 @@ static int s_music_tried, s_music_open;
 static void music_stop(void)
 {
     if (!s_music_open) return;
-    mciSendStringW(L"stop gowa_menu", NULL, 0, NULL);
-    mciSendStringW(L"close gowa_menu", NULL, 0, NULL);
+    PlaySoundW(NULL, NULL, 0);   /* stop */
     s_music_open = 0;
 }
 static void music_start(void)
 {
     if (s_music_tried) return;
-    s_music_tried = 1;
+    if (!s_game.vfs[0]) return;   /* the game is not found yet: try again next frame */
     const std::wstring snd = game_asset(L"SND0.AT3");
-    if (snd.empty()) return;
+    if (snd.empty()) { s_music_tried = 1; return; }
+    s_music_tried = 1;
     char dir[GAME_PATH_MAX];
     if (!ps3_settings_path()) return;
     snprintf(dir, sizeof dir, "%s", ps3_settings_path());
@@ -2758,10 +2758,13 @@ static void music_start(void)
         if (GetFileAttributesW(wav) == INVALID_FILE_ATTRIBUTES) return;
         printf("[art] the launcher's music: the disc's theme\n");
     }
-    wchar_t open[GAME_PATH_MAX + 40];
-    swprintf(open, GAME_PATH_MAX + 40, L"open \"%ls\" type waveaudio alias gowa_menu", wav);
-    if (mciSendStringW(open, NULL, 0, NULL) == 0 && mciSendStringW(L"play gowa_menu repeat", NULL, 0, NULL) == 0)
+    /* PlaySound, not MCI: it takes the WAV by name, loops it and needs nothing else (MCI refused the file). */
+    if (PlaySoundW(wav, NULL, SND_FILENAME | SND_ASYNC | SND_LOOP | SND_NODEFAULT)) {
         s_music_open = 1;
+        printf("[art] the launcher's music: the disc's theme, playing\n");
+    } else {
+        fprintf(stderr, "[art] the launcher's music could not play: %ls\n", wav);
+    }
 }
 
 #include "ui_new.inc"

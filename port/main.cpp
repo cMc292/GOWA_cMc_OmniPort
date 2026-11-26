@@ -1871,8 +1871,7 @@ static void game_open_failed(const char* gpath, const char* hpath)
 
 int main(int argc, char** argv)
 {
-    /* A boot that never opens its window is logged and retried (boot_watchdog). */
-    CreateThread(NULL, 0, boot_watchdog, NULL, 0, NULL);
+    
     /* gowa [--settings <file>] [--set <section.key=value>]... [--no-launcher] [<PPU ELF>]
      * The ELF defaults to [paths] elf in the settings. --no-launcher is for
      * scripts: the settings window (launcher.cpp) is not shown.
@@ -1991,6 +1990,9 @@ int main(int argc, char** argv)
 #endif
 #endif
     if (launcher && !gowa_launcher()) return 0;
+    /* From here the game boots: a window that does not open is logged and retried (boot_watchdog). Meanwhile
+     * the launcher's own window is not a boot, so the watchdog is not running while it is up. */
+    { static HANDLE watch; if (!watch) watch = CreateThread(NULL, 0, boot_watchdog, NULL, 0, NULL); }
     title_environment(1);
 #ifdef PORT_GAME_MODULE
     if (!game_module_load()) return 1;
