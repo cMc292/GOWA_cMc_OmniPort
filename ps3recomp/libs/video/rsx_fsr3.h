@@ -70,7 +70,8 @@ void rsx_fsr3_fg_floor(double fps);
 int rsx_fsr3_motion_targets(void* device, unsigned render_w, unsigned render_h);
 /* XeSS: the depth and motion vectors, through this module's pass but not the FSR upscaler's history. */
 int rsx_fsr3_motion_pass(void* cmd, const void* depth_tex, const void* objects_tex,
-                         const float* cam_now, const float* cam_prev, float z_scale, float z_offset);
+                         const float* cam_now, const float* cam_prev, float z_scale, float z_offset,
+                         int* reset_out);
 /* XeSS: the motion vectors and depth this module computes, and the units the motion is written in. */
 void rsx_fsr3_set_motion_units(float sx, float sy);
 void rsx_fsr3_get_textures(void** motion, void** depth);

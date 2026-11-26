@@ -580,7 +580,8 @@ static bool fsr3_cut(const fsr3_camera& a, const fsr3_camera& b)
  * state (rsx_fsr3_prepare keeps the frame's history for it): the caller hands the camera of this frame and of the
  * last one, and 0 history means the pass starts over. Returns 1 when the pass ran. */
 int rsx_fsr3_motion_pass(void* cmd, const void* depth_tex, const void* objects_tex,
-                         const float* cam_now, const float* cam_prev, float z_scale, float z_offset)
+                         const float* cam_now, const float* cam_prev, float z_scale, float z_offset,
+                         int* reset_out)
 {
     if (!cmd || !depth_tex || !cam_now || !fsr3_inputs_init(s_dev)) return 0;
     fsr3_camera a, b;
@@ -599,6 +600,7 @@ int rsx_fsr3_motion_pass(void* cmd, const void* depth_tex, const void* objects_t
         }
     fsr3_inputs((ID3D12GraphicsCommandList*)cmd, (ID3D12Resource*)depth_tex, (ID3D12Resource*)objects_tex, rep,
                 z_scale, z_offset);
+    if (reset_out) *reset_out = prev_ok ? 0 : 1;
     return 1;
 }
 

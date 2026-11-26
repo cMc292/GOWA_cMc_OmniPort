@@ -1131,6 +1131,8 @@ static void rdoc_request(void)
 #define FG_OBJ_BIAS  (-64)     /* their depth against the scene's, from another program's arithmetic */
 static int s_fg_mode;       /* 0 off, 1 passthrough, 2 on */
 static int s_xess_want;     /* graphics.scaling = xess: XeSS upscales the scene */
+static int fg_targets(void);
+static int s_xess_reset = 1; /* its history starts over on the first frame, and after a resize */
 /* The swap chain is FSR 3's (wrapped at the boot): its format cannot be changed, nor its buffers resized behind
  * AMD's chain, so the live HDR and resolution changes stand down while it is. */
 static int s_swap_wrapped;
@@ -1295,8 +1297,19 @@ static void fg_frame(void)
     s_fg.cam_ok = s_fg.marked = s_fg.copied = s_fg.depth_ok = s_fg.ready = 0;
     s_fg.obj_n = 0;
     s_fg.obj_drawn = 0;
-    if (s_up.ready) {
-        rsx_fsr3_up_jitter(++s_up.frame, &s_up.jx, &s_up.jy);
+    if (s_up.ready || s_xess_want) {
+        if (s_up.ready) {
+            rsx_fsr3_up_jitter(++s_up.frame, &s_up.jx, &s_up.jy);
+        } else {
+            /* XeSS' own sequence (Halton 2,3), in pixels: its history is only as steady as the sub-pixel the
+             * scene was drawn at. */
+            static unsigned n;
+            double f2 = 1.0, f3 = 1.0, r2 = 0.0, r3 = 0.0;
+            for (unsigned i = ++n; i; i /= 2) { f2 /= 2.0; r2 += f2 * (double)(i % 2); }
+            for (unsigned i = n; i; i /= 3) { f3 /= 3.0; r3 += f3 * (double)(i % 3); }
+            s_up.jx = (float)(r2 - 0.5);
+            s_up.jy = (float)(r3 - 0.5);
+        }
         s_up.cx = 2.0f * s_up.jx / (float)s_d3d.pw;
         s_up.cy = -2.0f * s_up.jy / (float)s_d3d.ph;
     }
@@ -7488,6 +7501,10 @@ static void up_draw(u32 table, int hud, D3D12_CPU_DESCRIPTOR_HANDLE rtv)
  * up_run does for FSR's upscaler. 0 when it cannot take this one. */
 static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_DESCRIPTOR_HANDLE bb_rtv)
 {
+    if (s_xess_want && !s_fg.hud_out[0]) {
+        /* A resize (or fullscreen) dropped them: made again at the new size, and the history starts over. */
+        if (fg_targets()) s_xess_reset = 1;
+    }
     if (!s_xess_want || !s_fg.depth_ok || !s_fg.hud_out[0] || (s_fg.marked && !s_fg.copied) ||
         s_d3d.bb_w < s_d3d.pw || s_d3d.bb_h < s_d3d.ph)
         return 0;
@@ -7502,11 +7519,14 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     rsx_fsr3_set_motion_units((float)s_d3d.pw, (float)s_d3d.ph);
     static float cam_prev[16];
     static int cam_prev_ok;
+    int reset = 1;
     if (!rsx_fsr3_motion_pass(s_d3d.cmd_list, s_fg.depth, NULL, s_fg.cam, cam_prev_ok ? cam_prev : NULL,
-                              s_fg.z_scale, s_fg.z_offset))
+                              s_fg.z_scale, s_fg.z_offset, &reset))
         return 0;
     memcpy(cam_prev, s_fg.cam, sizeof cam_prev);
     cam_prev_ok = 1;
+    if (s_xess_reset) reset = 1;
+    s_xess_reset = 0;
     void* motion = NULL;
     void* depth = NULL;
     rsx_fsr3_get_textures(&motion, &depth);
@@ -7519,7 +7539,7 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     ID3D12Resource* out = s_fg.hud_out[s_fg.hud_i];
     pp_barrier(color, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, read);
     pp_barrier(out, read, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-    const int ok = rsx_xess_frame(s_d3d.cmd_list, color, motion, depth, out, 0.0f, 0.0f, 0);
+    const int ok = rsx_xess_frame(s_d3d.cmd_list, color, motion, depth, out, s_up.jx, s_up.jy, reset);
     pp_barrier(color, read, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     if (!ok) {
         pp_barrier(out, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, read);
@@ -13549,8 +13569,8 @@ static void vp_record_cb(u32 slot, int vs_idx, D3D12DrawRecord* dr)
     /* The frame's first draw at the render's size through a perspective has its camera: a
      * shadow pass goes through the same constants at another size, a screen of 2D through
      * a flat matrix. */
-    if (s_up.ready && dr && dr->rt_w * 9u == dr->rt_h * 16u && vs_idx >= 0 && vs_idx < s_d3d.vp_vs_n &&
-        s_d3d.vp_vs[vs_idx].uses_cam) {
+    if ((s_up.ready || s_xess_want) && dr && dr->rt_w * 9u == dr->rt_h * 16u && vs_idx >= 0 &&
+        vs_idx < s_d3d.vp_vs_n && s_d3d.vp_vs[vs_idx].uses_cam) {
         /* The upscaler's jitter, on what draws the scene at any of its sizes: a shadow atlas
          * is not 16:9. */
         vpx[4] += s_up.cx;

@@ -97,7 +97,9 @@ int rsx_xess_init(void* device, unsigned out_w, unsigned out_h, unsigned in_w, u
     p.outputResolution.x = (uint32_t)out_w;
     p.outputResolution.y = (uint32_t)out_h;
     p.qualitySetting = quality_for(in_w, out_w);
-    p.initFlags = 0;   /* velocity in pixels (the motion pass writes them so for XeSS); depth as it is */
+    /* The picture is the title's own: tone mapped, display encoded, 8 bits. LDR_INPUT_COLOR keeps XeSS from
+     * tonemapping it again (which doubled the colours); velocity is in pixels; depth as it comes. */
+    p.initFlags = XESS_INIT_FLAG_LDR_INPUT_COLOR;
     p.creationNodeMask = 1;
     p.visibleNodeMask = 1;
     r = s_x.init(ctx, &p);
