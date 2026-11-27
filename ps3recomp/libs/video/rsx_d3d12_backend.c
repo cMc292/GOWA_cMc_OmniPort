@@ -1147,6 +1147,9 @@ static int xess_quality_want(void)
 }
 static int s_xess_reset = 1;   /* its history starts over on the first frame, and after a resize */
 static int s_xess_drawn;   /* this frame went through XeSS (its sharpening is CAS, there is no RCAS) */
+/* Whether the HUD-less picture was made this second: with it the HUD is put on after the scaler (steady text);
+ * without it, the scaler takes the HUD too (the text shakes). */
+static unsigned s_hud_ok, s_hud_miss;
 /* After a resize or a mode change the back buffers come back with whatever they had, and the XeSS targets are made
  * again: for a few frames the present is cleared first and XeSS stands aside, so no picture is made of two sizes. */
 static int s_clear_frames;
@@ -14945,8 +14948,25 @@ static void fg_copy_depth(int zi)
  * else of the draw pass changes: the surfaces go back to the states they were in. */
 static void fg_marker(const D3D12DrawRecord* dr)
 {
-    if (!FG_INPUTS() || !s_fg.cam_ok || dr->zeta_off != s_fg.depth_off) return;
+    if (!FG_INPUTS() || !s_fg.cam_ok) return;
+    /* The HUD pass' clear was seen but with another depth than the scene's: the picture before the HUD cannot be
+     * separated, so the upscaler takes the HUD too (the text shakes). GOWA_FG_MARKER_ANY=1 accepts the clear alone,
+     * to check whether that is the difference. */
+    if (dr->zeta_off != s_fg.depth_off) {
+        s_hud_miss++;
+        static int any = -1, said;
+        if (any < 0) any = getenv("GOWA_FG_MARKER_ANY") ? 1 : 0;
+        if (!any) {
+            if (said < 5) {
+                said++;
+                printf("[D3D12] HUD clear with depth 0x%08X, scene's 0x%08X: no HUD-less picture%c", dr->zeta_off,
+                       s_fg.depth_off, 10);
+            }
+            return;
+        }
+    }
     s_fg.marked = 1;
+    s_hud_ok++;
     const int ri = off_rt_find(dr->rt_off), zi = off_ds_find(dr->zeta_off);
     if (ri < 0 || zi < 0) return;
     OffRT* rt = &s_d3d.off_rt[ri];
@@ -18812,11 +18832,12 @@ static void render_frame(void)
             const double secs = (double)(now - s_fps_t0) / 1000.0;
             /* The window's size and whether the upscaler and the object motion are really in use: two logs are only
              * comparable when these match. */
-            printf("[perf] %.1f fps, %.2f ms, %ux%u -> %ux%u, %s%s%s%c", (double)s_fps_n / secs,
+            printf("[perf] %.1f fps, %.2f ms, %ux%u -> %ux%u, %s%s%s hud %u/%u%c", (double)s_fps_n / secs,
                    1000.0 * secs / (double)s_fps_n, s_d3d.pw, s_d3d.ph, s_d3d.bb_w, s_d3d.bb_h,
                    s_xess_want ? "xess" : s_up.want ? "fsr3" : s_d3d.pp_mode == 2 ? "fsr1"
                                                        : s_d3d.pp_mode == 1 ? "sharp" : "bilinear",
-                   s_up.ready ? "+up" : "", s_fg.obj_drawn ? "+obj" : "", 10);
+                   s_up.ready ? "+up" : "", s_fg.obj_drawn ? "+obj" : "", s_hud_ok, s_hud_miss, 10);
+            s_hud_ok = s_hud_miss = 0;
             fflush(stdout);
             s_fps_t0 = now;
             s_fps_n = 0;
