@@ -1145,14 +1145,11 @@ static int xess_quality_want(void)
     if (ps3_settings_ieq(v, "ultra_performance")) return 100;
     return 0;
 }
-static int s_xess_reset = 1;
+static int s_xess_reset = 1;   /* its history starts over on the first frame, and after a resize */
 static int s_xess_drawn;   /* this frame went through XeSS (its sharpening is CAS, there is no RCAS) */
 /* After a resize or a mode change the back buffers come back with whatever they had, and the XeSS targets are made
  * again: for a few frames the present is cleared first and XeSS stands aside, so no picture is made of two sizes. */
 static int s_clear_frames;
-/* graphics.scaling = xess picked while playing: the context is made after a Present (its init records its own
- * work), and taking it away is just to stop calling it. -1 none, 0 off, 1 on. */
-static int s_xess_live_req = -1; /* its history starts over on the first frame, and after a resize */
 /* The swap chain is FSR 3's (wrapped at the boot): its format cannot be changed, nor its buffers resized behind
  * AMD's chain, so the live HDR and resolution changes stand down while it is. */
 static int s_swap_wrapped;
