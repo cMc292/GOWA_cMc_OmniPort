@@ -3661,9 +3661,7 @@ static void d3d12_set_borderless(HWND hwnd, int on)
 
 static int d3d12_esc_quits(void)
 {
-    static int v = -1;
-    if (v < 0) v = ps3_settings_bool("system", "esc_quits", NULL, 1);
-    return v;
+    return ps3_settings_bool("system", "esc_quits", NULL, 0);
 }
 
 /* The game window between full screen and a window (F11), for the port's own panel: with the panel up, its window
@@ -19453,32 +19451,6 @@ skip_dump_consider: ;
                 ps3_settings_save(NULL);
             }
         }
-        if (s_xess_live_req >= 0) {
-            const int want = s_xess_live_req;
-            s_xess_live_req = -1;
-            if (!want) {
-                s_xess_want = 0;
-                rsx_xess_destroy();
-                printf("[D3D12] XeSS: off%c", 10);
-            } else if (!(s_swap_wrapped || s_fg_mode || s_up.want)) {
-                /* The HUD-less targets carry the UAV flag and the presentation's views only when they are made
-                 * knowing XeSS may write them: they are made again here. */
-                rsx_xess_destroy();
-                s_xess_want = 1;
-                for (int i = 0; i < 2; i++)
-                    if (s_fg.hud_out[i]) { s_fg.hud_out[i]->lpVtbl->Release(s_fg.hud_out[i]); s_fg.hud_out[i] = NULL; }
-                s_fg_ready = 0;
-                if (!fg_targets() || !rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph, xess_quality_want())) {
-                    s_xess_want = 0;
-                    printf("[D3D12] XeSS: could not be made now; bilinear%c", 10);
-                } else {
-                    s_xess_reset = 1;
-                    printf("[D3D12] XeSS: on%c", 10);
-                }
-            } else {
-                printf("[D3D12] XeSS: stands down, FSR 3 owns the swap chain (a start applies it)%c", 10);
-            }
-        }
         if (s_live_rs_req > 0.0f) {
             const float want = s_live_rs_req;
             s_live_rs_req = -1.0f;
@@ -22099,10 +22071,14 @@ static void d3d12_draw_arrays(void* ud, u32 primitive, u32 first, u32 count)
     (void)ud;
     /* Log the first 20 calls in detail, then every 1000th to show liveness
      * without flooding. */
+    /* D3D12_DRAWLOG=1: the first calls and then every thousandth, for a log of what the backend is told to draw. */
     static u64 s_total = 0;
-    if (s_total < 20 || (s_total % 1000) == 0) {
-        printf("[D3D12] draw_arrays #%llu prim=%u first=%u count=%u\n",
-               (unsigned long long)s_total, primitive, first, count);
+    {
+        static int dbg = -1;
+        if (dbg < 0) dbg = getenv("D3D12_DRAWLOG") ? 1 : 0;
+        if (dbg && (s_total < 20 || (s_total % 1000) == 0))
+            printf("[D3D12] draw_arrays #%llu prim=%u first=%u count=%u\n",
+                   (unsigned long long)s_total, primitive, first, count);
     }
     s_total++;
 
