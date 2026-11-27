@@ -306,7 +306,7 @@ static Opt s_opt[] = {
       "The launcher's language. It is separate from the game's language." },
     { T_DISPLAY, "display", "low_latency", "off", "Low latency", 1, SW,
       "One frame in flight: the pad answers sooner, at a little less smoothness." },
-    { T_SYSTEM, "system", "esc_quits", "off", "Esc closes the game", 1, SW,
+    { T_SYSTEM, "system", "esc_quits", "on", "Esc closes the game", 1, SW,
       "Esc is not a PS3 button; off leaves it free." },
     { T_SYSTEM, "system", "esc_confirm", "on", "Esc asks before closing", 1, SW,
       "The question over the picture; off closes at once." },
@@ -393,7 +393,7 @@ enum { N_KB = sizeof k_kb / sizeof k_kb[0] };
 extern "C" void gowa_port_defaults(void)
 {
     /* Esc is not a PS3 button; closing the game is the window's job. */
-    ps3_settings_default("system", "esc_quits", "off");
+    ps3_settings_default("system", "esc_quits", "on");
     /* ESC asks before it closes the game (the system's question over the picture). */
     ps3_settings_default("system", "esc_confirm", "on");
     /* Before a save is written over, the copy it replaces is kept in

@@ -3661,7 +3661,7 @@ static void d3d12_set_borderless(HWND hwnd, int on)
 
 static int d3d12_esc_quits(void)
 {
-    return ps3_settings_bool("system", "esc_quits", NULL, 0);
+    return ps3_settings_bool("system", "esc_quits", NULL, 1);
 }
 
 /* The game window between full screen and a window (F11), for the port's own panel: with the panel up, its window
