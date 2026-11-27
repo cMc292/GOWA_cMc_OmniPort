@@ -36,11 +36,11 @@ static void load(void)
     if (s_x.tried) return;
     s_x.tried = 1;
     char path[MAX_PATH];
-    if (GetModuleFileNameA(NULL, path, MAX_PATH)) {
+    if (GetModuleFileNameA(nullptr, path, MAX_PATH)) {
         char* s = strrchr(path, '\\');
         if (s) {
             *s = 0;
-            strncat(path, "\\libxess.dll", MAX_PATH - strlen(path) - 1);
+            snprintf(path + strlen(path), (size_t)(MAX_PATH - (int)strlen(path)), "\\libxess.dll");
             s_x.dll = LoadLibraryA(path);
         }
     }
@@ -49,14 +49,14 @@ static void load(void)
         printf("[xess] libxess.dll not beside the exe or on PATH%c", 10);
         return;
     }
-    s_x.create = (create_ctx_fn)(void*)GetProcAddress(s_x.dll, "xessD3D12CreateContext");
-    s_x.init = (init_fn)(void*)GetProcAddress(s_x.dll, "xessD3D12Init");
-    s_x.execute = (exec_fn)(void*)GetProcAddress(s_x.dll, "xessD3D12Execute");
-    s_x.destroy = (destroy_fn)(void*)GetProcAddress(s_x.dll, "xessDestroyContext");
-    s_x.input_res = (input_res_fn)(void*)GetProcAddress(s_x.dll, "xessGetInputResolution");
+    s_x.create = reinterpret_cast<create_ctx_fn>(reinterpret_cast<void*>(GetProcAddress(s_x.dll, "xessD3D12CreateContext")));
+    s_x.init = reinterpret_cast<init_fn>(reinterpret_cast<void*>(GetProcAddress(s_x.dll, "xessD3D12Init")));
+    s_x.execute = reinterpret_cast<exec_fn>(reinterpret_cast<void*>(GetProcAddress(s_x.dll, "xessD3D12Execute")));
+    s_x.destroy = reinterpret_cast<destroy_fn>(reinterpret_cast<void*>(GetProcAddress(s_x.dll, "xessDestroyContext")));
+    s_x.input_res = reinterpret_cast<input_res_fn>(reinterpret_cast<void*>(GetProcAddress(s_x.dll, "xessGetInputResolution")));
     if (!s_x.create || !s_x.init || !s_x.execute) {
         printf("[xess] libxess.dll has no D3D12 API%c", 10);
-        s_x.create = 0;
+        s_x.create = nullptr;
     }
 }
 
