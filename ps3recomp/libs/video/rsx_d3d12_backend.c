@@ -5420,6 +5420,22 @@ static void bb_resize(void)
     s_d3d.frame_index = s_d3d.swap_chain->lpVtbl->GetCurrentBackBufferIndex(s_d3d.swap_chain);
     for (u32 i = 0; i < FRAME_COUNT; i++) s_d3d.fence_values[i] = done;
     s_d3d.fence_values[s_d3d.frame_index] = done + 1;
+    if (FAILED(hr)) {
+        /* The window has the new size already: a swap chain left at the old one is what DXGI stretches into a
+         * picture bigger than the screen. Said with its code, and tried once more after the buffers are let go. */
+        printf("[D3D12] swap chain %ux%u FAILED (0x%08lX), trying once more%c", w, h, (unsigned long)hr, 10);
+        wait_for_gpu();
+        for (u32 i = 0; i < FRAME_COUNT; i++)
+            if (s_d3d.backbuffers[i]) { s_d3d.backbuffers[i]->lpVtbl->Release(s_d3d.backbuffers[i]); s_d3d.backbuffers[i] = NULL; }
+        hr = s_d3d.swap_chain->lpVtbl->ResizeBuffers(
+            s_d3d.swap_chain, FRAME_COUNT, w, h,
+            s_hdr ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM,
+            (s_d3d.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0) |
+                DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT);
+        if (FAILED(hr))
+            printf("[D3D12] swap chain %ux%u FAILED again (0x%08lX); kept at %ux%u%c", w, h, (unsigned long)hr,
+                   s_d3d.bb_w, s_d3d.bb_h, 10);
+    }
     if (SUCCEEDED(hr)) printf("[D3D12] swap chain %ux%u\n", w, h);
 }
 
