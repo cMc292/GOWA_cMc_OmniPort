@@ -1315,7 +1315,6 @@ static void fg_frame(void)
     }
     s_fg_last = now;
     s_fg.cam_ok = s_fg.marked = s_fg.copied = s_fg.depth_ok = s_fg.ready = 0;
-    s_xess_drawn = 0;
     s_fg.obj_n = 0;
     s_fg.obj_drawn = 0;
     if (s_up.ready || s_xess_want) {
@@ -18813,6 +18812,7 @@ static void render_frame(void)
         if (want && s_lowlat_ev) WaitForSingleObject(s_lowlat_ev, 50);
     }
     s_ao_done = 0;   /* ambient occlusion, at most once a frame */
+    s_xess_drawn = 0;   /* xess_run sets it when it took the frame (fg_frame returns early without FSR) */
     live_settings();
     if (!s_rf.open) {
         rf_open();
