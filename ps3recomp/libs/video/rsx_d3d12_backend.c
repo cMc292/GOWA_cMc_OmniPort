@@ -16869,12 +16869,12 @@ static void rf_open(void)
       const u64 done0 = s_d3d.fence->lpVtbl->GetCompletedValue(s_d3d.fence);
       static int idle_wait = -1;
       if (idle_wait < 0) { const char* e = getenv("RF_IDLE_WAIT"); idle_wait = e ? atoi(e) != 0 : 0; }
-      /* The open-time drain is SKIPPED by default: measured, it cost 30 fps at 1080p->1440p with FSR 3 (30 -> 60).
-       * The wait at move_to_next_frame already holds the frame whose slots are being reused, and the per-draw
-       * streams have frame parity. RF_DRAIN=1 brings the old drain back (for a game that shows mixed geometry). */
-      static int drain_on = -1;
-      if (drain_on < 0) drain_on = getenv("RF_DRAIN") ? 1 : 0;
-      if ((drain_on && (idle_wait || done0 < s_fence_last)) || idle_wait)
+      /* Skipping this drain measured 30 -> 60 fps with FSR 3, but with the CPU free to run ahead of the two
+       * frame-parity upload halves it also produced the texture and geometry corruption seen in play. It stays ON
+       * by default; RF_NO_DRAIN=1 is for measuring the parity-aware wait that replaces it. */
+      static int no_drain = -1;
+      if (no_drain < 0) no_drain = getenv("RF_NO_DRAIN") ? 1 : 0;
+      if (!no_drain && (idle_wait || done0 < s_fence_last))
           wait_for_gpu();
       s_hl_gpuwait_s += perf_now() - t0;
       vpass_check_read();     /* the last batch has run: its lit copies against the SPU's */
