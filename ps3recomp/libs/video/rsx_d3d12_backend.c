@@ -1134,6 +1134,9 @@ static int s_xess_want;     /* graphics.scaling = xess: XeSS upscales the scene 
 static int fg_targets(void);
 static int s_xess_reset = 1;
 static int s_xess_drawn;   /* this frame went through XeSS (its sharpening is CAS, there is no RCAS) */
+/* After a resize or a mode change the back buffers come back with whatever they had, and the XeSS targets are made
+ * again: for a few frames the present is cleared first and XeSS stands aside, so no picture is made of two sizes. */
+static int s_clear_frames;
 /* graphics.scaling = xess picked while playing: the context is made after a Present (its init records its own
  * work), and taking it away is just to stop calling it. -1 none, 0 off, 1 on. */
 static int s_xess_live_req = -1; /* its history starts over on the first frame, and after a resize */
@@ -5400,7 +5403,7 @@ static void bb_resize(void)
         s_hdr ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM,
         (s_d3d.tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0) |
             DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT);
-    if (SUCCEEDED(hr)) { s_d3d.bb_w = w; s_d3d.bb_h = h; }
+    if (SUCCEEDED(hr)) { s_d3d.bb_w = w; s_d3d.bb_h = h; s_clear_frames = 3; }
     else printf("[D3D12] swap chain resize to %ux%u failed (0x%08lX)\n", w, h, hr);
     if (s_d3d.pp_tmp) pp_tmp_create();
     for (u32 i = 0; i < FRAME_COUNT; i++)
@@ -7510,6 +7513,7 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
         /* A resize (or fullscreen) dropped them: made again at the new size, and the history starts over. */
         if (fg_targets()) s_xess_reset = 1;
     }
+    if (s_clear_frames > 0) return 0;
     if (!s_xess_want || !s_fg.depth_ok || !s_fg.hud_out[0] || (s_fg.marked && !s_fg.copied) ||
         s_d3d.bb_w < s_d3d.pw || s_d3d.bb_h < s_d3d.ph)
         return 0;
@@ -8119,8 +8123,30 @@ static void present_to_backbuffer(u32 fi)
     tmp_rtv = bb_rtv;
     bb_rtv.ptr += fi * s_d3d.rtv_descriptor_size;
     tmp_rtv.ptr += FRAME_COUNT * s_d3d.rtv_descriptor_size;
+    /* A resize or a mode change that leaves the client and the swap chain at different sizes draws one inside the
+     * other: said once a second, so a log shows it. */
+    {
+        static unsigned long long said_ms;
+        RECT rc;
+        if (s_d3d.view && GetClientRect(s_d3d.view, &rc) &&
+            ((unsigned)rc.right != s_d3d.bb_w || (unsigned)rc.bottom != s_d3d.bb_h)) {
+            const unsigned long long now = GetTickCount64();
+            if (now - said_ms > 1000) {
+                said_ms = now;
+                printf("[D3D12] size mismatch: client %ldx%ld, swap chain %ux%u, render %ux%u%c", (long)rc.right,
+                       (long)rc.bottom, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph, 10);
+            }
+        }
+    }
     ID3D12Resource* disp = s_d3d.render_targets[fi];
     ID3D12Resource* bb = s_d3d.backbuffers[fi];
+    if (s_clear_frames > 0) {
+        const float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+        pp_barrier(bb, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        s_d3d.cmd_list->lpVtbl->ClearRenderTargetView(s_d3d.cmd_list, bb_rtv, black, 0, NULL);
+        pp_barrier(bb, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+        s_clear_frames--;
+    }
 
     /* No scene: a menu, or the pause menu's backdrop. Its frame's own count, from its flip (a menu can take more than one
      * batch to a present, and the batches' counts would add up), else this present's batches'. */
