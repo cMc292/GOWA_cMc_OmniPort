@@ -1133,6 +1133,7 @@ static int s_fg_mode;       /* 0 off, 1 passthrough, 2 on */
 static int s_xess_want;     /* graphics.scaling = xess: XeSS upscales the scene */
 static int fg_targets(void);
 static int s_xess_reset = 1;
+static int s_xess_drawn;   /* this frame went through XeSS (its sharpening is CAS, there is no RCAS) */
 /* graphics.scaling = xess picked while playing: the context is made after a Present (its init records its own
  * work), and taking it away is just to stop calling it. -1 none, 0 off, 1 on. */
 static int s_xess_live_req = -1; /* its history starts over on the first frame, and after a resize */
@@ -1298,6 +1299,7 @@ static void fg_frame(void)
     }
     s_fg_last = now;
     s_fg.cam_ok = s_fg.marked = s_fg.copied = s_fg.depth_ok = s_fg.ready = 0;
+    s_xess_drawn = 0;
     s_fg.obj_n = 0;
     s_fg.obj_drawn = 0;
     if (s_up.ready || s_xess_want) {
@@ -7617,6 +7619,7 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
      * pass for the HUD too drew it twice. */
     up_draw(PP_SLOT_UP(s_fg.hud_i, fi), 0, bb_rtv);
     s_fg.ready = 1;
+    s_xess_drawn = 1;
     return 1;
 }
 
@@ -7839,7 +7842,9 @@ static int pf_init(void)
  * pass back into it. sharpened: the scaling sharpened the picture itself (FSR 1's RCAS, FSR's upscaler). */
 static void post_final(ID3D12Resource* bb, D3D12_CPU_DESCRIPTOR_HANDLE bb_rtv, int sharpened)
 {
-    const float cas = sharpened ? 0.0f : s_cas;
+    /* XeSS has no sharpening of its own: graphics.sharpening is CAS's strength on its output. */
+    float cas = sharpened ? 0.0f : s_cas;
+    if (s_xess_drawn && s_d3d.pp_stops >= 0.0f && cas < s_d3d.pp_stops) cas = s_d3d.pp_stops;
     if (!s_deband && cas <= 0.0f) return;
     if (s_fg_mode) {   /* frame generation finds the HUD by what differs from the picture without it: none of this */
         static int said;
@@ -8143,7 +8148,8 @@ static void present_to_backbuffer(u32 fi)
     }
     {   /* the scaling's own sharpening: FSR's upscaler, or FSR 1's RCAS when it scaled up */
         int sharpened = s_d3d.pp_stops >= 0.0f &&
-                        (up ? 1 : s_d3d.pp_mode == 2 && s_d3d.bb_w > s_d3d.pw && s_d3d.bb_h > s_d3d.ph && s_d3d.pp_tmp != NULL);
+                        (up && !s_xess_drawn ? 1
+                         : s_d3d.pp_mode == 2 && s_d3d.bb_w > s_d3d.pw && s_d3d.bb_h > s_d3d.ph && s_d3d.pp_tmp != NULL);
         post_final(bb, bb_rtv, sharpened);
     }
     ov_draw(fi, bb_rtv);

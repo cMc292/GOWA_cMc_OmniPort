@@ -17,11 +17,13 @@ typedef xess_result_t (*create_ctx_fn)(ID3D12Device*, xess_context_handle_t*);
 typedef xess_result_t (*init_fn)(xess_context_handle_t, const xess_d3d12_init_params_t*);
 typedef xess_result_t (*exec_fn)(xess_context_handle_t, ID3D12GraphicsCommandList*, const xess_d3d12_execute_params_t*);
 typedef xess_result_t (*destroy_fn)(xess_context_handle_t);
+typedef xess_result_t (*input_res_fn)(xess_context_handle_t, const xess_2d_t*, xess_quality_settings_t, xess_2d_t*);
 
 static struct {
     HMODULE dll;
     create_ctx_fn create;
     init_fn init;
+    input_res_fn input_res;
     exec_fn execute;
     destroy_fn destroy;
     int tried;
@@ -51,6 +53,7 @@ static void load(void)
     s_x.init = (init_fn)(void*)GetProcAddress(s_x.dll, "xessD3D12Init");
     s_x.execute = (exec_fn)(void*)GetProcAddress(s_x.dll, "xessD3D12Execute");
     s_x.destroy = (destroy_fn)(void*)GetProcAddress(s_x.dll, "xessDestroyContext");
+    s_x.input_res = (input_res_fn)(void*)GetProcAddress(s_x.dll, "xessGetInputResolution");
     if (!s_x.create || !s_x.init || !s_x.execute) {
         printf("[xess] libxess.dll has no D3D12 API%c", 10);
         s_x.create = 0;
@@ -70,21 +73,44 @@ void rsx_xess_destroy(void)
     s_x.out_w = s_x.out_h = s_x.in_w = s_x.in_h = 0;
 }
 
-static xess_quality_settings_t quality_for(unsigned in_w, unsigned out_w)
+/* The preset whose input resolution is the one the port renders at. XeSS takes the input size from the preset,
+ * not from what the caller says it has: a preset that expects another size samples a corner of the picture and
+ * gives back a zoomed, soft one. */
+static xess_quality_settings_t quality_for(xess_context_handle_t ctx, unsigned out_w, unsigned out_h, unsigned in_w,
+                                           unsigned in_h)
 {
-    if (!in_w) return XESS_QUALITY_SETTING_QUALITY;
-    const float r = (float)out_w / (float)in_w;
-    if (r < 1.6f) return XESS_QUALITY_SETTING_QUALITY;
-    if (r < 1.9f) return XESS_QUALITY_SETTING_BALANCED;
-    if (r < 2.5f) return XESS_QUALITY_SETTING_PERFORMANCE;
-    return XESS_QUALITY_SETTING_ULTRA_PERFORMANCE;
+    static const xess_quality_settings_t q[] = {
+        XESS_QUALITY_SETTING_ULTRA_QUALITY,      XESS_QUALITY_SETTING_QUALITY,
+        XESS_QUALITY_SETTING_BALANCED,           XESS_QUALITY_SETTING_PERFORMANCE,
+        XESS_QUALITY_SETTING_ULTRA_PERFORMANCE,
+    };
+    xess_quality_settings_t best = XESS_QUALITY_SETTING_QUALITY;
+    long best_d = -1;
+    for (unsigned i = 0; s_x.input_res && i < sizeof q / sizeof q[0]; i++) {
+        const xess_2d_t out = { out_w, out_h };
+        xess_2d_t got = { 0, 0 };
+        if (s_x.input_res(ctx, &out, q[i], &got) != XESS_RESULT_SUCCESS) continue;
+        const long d = labs((long)got.x - (long)in_w) + labs((long)got.y - (long)in_h);
+        if (best_d < 0 || d < best_d) {
+            best_d = d;
+            best = q[i];
+            if (d == 0) break;
+        }
+    }
+    if (!s_x.input_res) {
+        const float r = in_w ? (float)out_w / (float)in_w : 0.0f;
+        if (r >= 1.6f) best = r < 1.9f ? XESS_QUALITY_SETTING_BALANCED
+                          : r < 2.5f ? XESS_QUALITY_SETTING_PERFORMANCE
+                                     : XESS_QUALITY_SETTING_ULTRA_PERFORMANCE;
+    }
+    return best;
 }
 
 int rsx_xess_init(void* device, unsigned out_w, unsigned out_h, unsigned in_w, unsigned in_h)
 {
     load();
     if (!s_x.create || !device || !out_w || !out_h) return 0;
-    if (s_x.ctx && s_x.out_w == out_w && s_x.out_h == out_h) return 1;
+    if (s_x.ctx && s_x.out_w == out_w && s_x.out_h == out_h && s_x.in_w == in_w && s_x.in_h == in_h) return 1;
     if (s_x.ctx) rsx_xess_destroy();
     xess_context_handle_t ctx = 0;
     xess_result_t r = s_x.create((ID3D12Device*)device, &ctx);
@@ -96,7 +122,7 @@ int rsx_xess_init(void* device, unsigned out_w, unsigned out_h, unsigned in_w, u
     memset(&p, 0, sizeof p);
     p.outputResolution.x = (uint32_t)out_w;
     p.outputResolution.y = (uint32_t)out_h;
-    p.qualitySetting = quality_for(in_w, out_w);
+    p.qualitySetting = quality_for(ctx, out_w, out_h, in_w, in_h);
     /* The picture is the title's own: tone mapped, display encoded, 8 bits. LDR_INPUT_COLOR keeps XeSS from
      * tonemapping it again (which doubled the colours); velocity is in pixels; depth as it comes. */
     p.initFlags = XESS_INIT_FLAG_LDR_INPUT_COLOR;
