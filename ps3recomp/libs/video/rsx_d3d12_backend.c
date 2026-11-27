@@ -18810,10 +18810,13 @@ static void render_frame(void)
         s_fps_n++;
         if (now - s_fps_t0 >= 1000) {
             const double secs = (double)(now - s_fps_t0) / 1000.0;
-            printf("[perf] %.1f fps, %.2f ms, %ux%u, %s%c", (double)s_fps_n / secs, 1000.0 * secs / (double)s_fps_n,
-                   s_d3d.pw, s_d3d.ph,
+            /* The window's size and whether the upscaler and the object motion are really in use: two logs are only
+             * comparable when these match. */
+            printf("[perf] %.1f fps, %.2f ms, %ux%u -> %ux%u, %s%s%s%c", (double)s_fps_n / secs,
+                   1000.0 * secs / (double)s_fps_n, s_d3d.pw, s_d3d.ph, s_d3d.bb_w, s_d3d.bb_h,
                    s_xess_want ? "xess" : s_up.want ? "fsr3" : s_d3d.pp_mode == 2 ? "fsr1"
-                                                       : s_d3d.pp_mode == 1 ? "sharp" : "bilinear", 10);
+                                                       : s_d3d.pp_mode == 1 ? "sharp" : "bilinear",
+                   s_up.ready ? "+up" : "", s_fg.obj_drawn ? "+obj" : "", 10);
             fflush(stdout);
             s_fps_t0 = now;
             s_fps_n = 0;
