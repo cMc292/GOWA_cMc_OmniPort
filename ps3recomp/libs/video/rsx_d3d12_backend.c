@@ -1150,6 +1150,10 @@ static int s_xess_drawn;   /* this frame went through XeSS (its sharpening is CA
 /* After a resize or a mode change the back buffers come back with whatever they had, and the XeSS targets are made
  * again: for a few frames the present is cleared first and XeSS stands aside, so no picture is made of two sizes. */
 static int s_clear_frames;
+/* GOWA_FPS_LOG=1: one line a second with the frame rate and the frame's time, for a benchmark from the log. */
+static int s_fps_log = -1;
+static unsigned long long s_fps_t0;
+static unsigned s_fps_n;
 /* The swap chain is FSR 3's (wrapped at the boot): its format cannot be changed, nor its buffers resized behind
  * AMD's chain, so the live HDR and resolution changes stand down while it is. */
 static int s_swap_wrapped;
@@ -18799,6 +18803,22 @@ static void render_frame(void)
     }
     s_ao_done = 0;   /* ambient occlusion, at most once a frame */
     s_xess_drawn = 0;   /* xess_run sets it when it took the frame (fg_frame returns early without FSR) */
+    if (s_fps_log < 0) s_fps_log = getenv("GOWA_FPS_LOG") ? 1 : 0;
+    if (s_fps_log) {
+        const unsigned long long now = GetTickCount64();
+        if (!s_fps_t0) s_fps_t0 = now;
+        s_fps_n++;
+        if (now - s_fps_t0 >= 1000) {
+            const double secs = (double)(now - s_fps_t0) / 1000.0;
+            printf("[perf] %.1f fps, %.2f ms, %ux%u, %s%c", (double)s_fps_n / secs, 1000.0 * secs / (double)s_fps_n,
+                   s_d3d.pw, s_d3d.ph,
+                   s_xess_want ? "xess" : s_up.want ? "fsr3" : s_d3d.pp_mode == 2 ? "fsr1"
+                                                       : s_d3d.pp_mode == 1 ? "sharp" : "bilinear", 10);
+            fflush(stdout);
+            s_fps_t0 = now;
+            s_fps_n = 0;
+        }
+    }
     live_settings();
     if (!s_rf.open) {
         rf_open();
