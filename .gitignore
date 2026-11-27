@@ -4,7 +4,7 @@ vfs/
 gamedata/
 analysis/
 recompiled/
-spu/
+/spu/
 build*/
 dist/
 logs/
