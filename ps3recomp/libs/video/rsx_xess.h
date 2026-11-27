@@ -15,7 +15,9 @@ extern "C" {
 
 int rsx_xess_available(void);
 /* 1 when the context is ready for this output size. */
-int rsx_xess_init(void* device, unsigned out_w, unsigned out_h, unsigned in_w, unsigned in_h);
+/* want_quality: 0 picks the preset whose input is the one rendered; else an xess_quality_settings_t code, and it
+ * is taken only if its input matches (a preset that expects another size samples a corner of the picture). */
+int rsx_xess_init(void* device, unsigned out_w, unsigned out_h, unsigned in_w, unsigned in_h, int want_quality);
 /* Records the upscaling pass. 0 when it cannot (no context, no textures). */
 int rsx_xess_frame(void* cmd, void* color, void* velocity, void* depth, void* out, float jitter_x, float jitter_y,
                    int reset);

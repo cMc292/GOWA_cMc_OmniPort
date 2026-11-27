@@ -44,6 +44,8 @@ const char* const V_RSCALE[] = { "1", "1.5", "2", "3", "native" };
 const char* const V_SHADOW[] = { "1", "2", "4" };
 const char* const V_ONOFF[] = { "off", "on" };
 const char* const V_SCALE[] = { "bilinear", "sharp", "fsr1", "fsr3", "xess" };
+const char* const V_XQ[] = { "auto", "native", "ultra_quality", "quality", "balanced", "performance",
+                             "ultra_performance" };
 const char* const V_SHARP[] = { "off", "low", "medium", "high", "max" };
 const char* const V_ANISO[] = { "game", "2", "4", "8", "16" };
 const char* const V_CAP[] = { "off", "20", "30", "120", "144", "unlocked" };
@@ -59,6 +61,8 @@ const Row k_rows[] = {
     { "graphics", "shadow_resolution", L"Sombras din\u00E1micas", V_SHADOW, 3, 0,
       L"El doble o el cu\u00E1druple de la resoluci\u00F3n con que la sombra se dibuja. Se aplica al momento." },
     { "display", "hdr", L"HDR", V_ONOFF, 2, 0, L"HDR10 a la pantalla: el color por encima del blanco. Se aplica al momento." },
+    { "graphics", "xess_quality", L"Calidad XeSS", V_XQ, 7, 0,
+      L"Solo con XeSS. Auto toma la que coincide con la resolución interna; otra distinta se avisa y no se usa." },
     { "graphics", "scaling", L"Escalado", V_SCALE, 5, 0,
       L"C\u00F3mo se lleva la imagen a la ventana: bilineal, sharp, AMD FSR 1 o FSR 3.1." },
     { "graphics", "sharpening", L"Nitidez FSR", V_SHARP, 5, 0,
@@ -90,7 +94,7 @@ const Row k_rows[] = {
 };
 
 struct Cat { const wchar_t* name; int first, n; };
-const Cat k_cats[] = { { L"Pantalla", 0, 3 }, { L"Escalado", 3, 3 }, { L"Fotogramas", 6, 4 }, { L"Imagen", 10, 7 } };
+const Cat k_cats[] = { { L"Pantalla", 0, 3 }, { L"Escalado", 3, 4 }, { L"Fotogramas", 7, 4 }, { L"Imagen", 11, 7 } };
 enum { NCAT = 4, NROW = (int)(sizeof k_rows / sizeof k_rows[0]) };
 
 /* The panel's own units. */

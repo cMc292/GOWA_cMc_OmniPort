@@ -149,6 +149,11 @@ static const char* const k_cap_n[] = { "Off: the game's own 60", "20 fps, even p
 static const char* const k_cap_s[] = { "Off", "20 fps", "30 fps", "120 fps", "144 fps", "Unlocked" };
 static const char* const k_scale[] = { "bilinear", "sharp", "fsr1", "fsr3", "xess" };
 static const char* const k_scale_n[] = { "Bilinear", "Sharp bilinear", "AMD FSR 1", "AMD FSR 3.1", "Intel XeSS" };
+static const char* const k_xq[] = { "auto", "native", "ultra_quality", "quality", "balanced", "performance",
+                                   "ultra_performance" };
+static const char* const k_xq_n[] = { "Auto", "Native AA", "Ultra Quality", "Quality", "Balanced", "Performance",
+                                     "Ultra Performance" };
+static const char* const k_xq_s[] = { "auto", "AA", "UQ", "Q", "B", "P", "UP" };
 static const char* const k_scale_s[] = { "Bilinear", "Sharp", "FSR 1", "FSR 3.1" };
 static const char* const k_gpu[] = { "discrete", "integrated" };
 static const char* const k_gpu_n[] = { "Discrete", "Integrated" };
@@ -236,6 +241,8 @@ static Opt s_opt[] = {
     { T_GRAPHICS, "graphics", "scaling", "bilinear", "Scaling", 0, LIST(k_scale, k_scale_n), k_scale_s,
       "How the picture is scaled to the window. FSR 3.1 builds the detail from past frames, "
       "in place of SMAA, and FSR 1 takes over where there is no scene." },
+    { T_GRAPHICS, "graphics", "xess_quality", "auto", "XeSS quality", 0, LIST(k_xq, k_xq_n), k_xq_s,
+      "Only with XeSS: Auto takes the preset that fits the internal resolution." },
     { T_GRAPHICS, "graphics", "sharpening", "high", "FSR sharpening", 0, LIST(k_sharp, k_sharp_n), k_sharp_s,
       "The sharpening pass of FSR (RCAS). Only with FSR scaling." },
     { T_GRAPHICS, "graphics", "frame_generation", "off", "Frame generation", 1, SW,

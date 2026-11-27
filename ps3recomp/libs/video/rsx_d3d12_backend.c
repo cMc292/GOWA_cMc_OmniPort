@@ -1132,6 +1132,19 @@ static void rdoc_request(void)
 static int s_fg_mode;       /* 0 off, 1 passthrough, 2 on */
 static int s_xess_want;     /* graphics.scaling = xess: XeSS upscales the scene */
 static int fg_targets(void);
+/* graphics.xess_quality: 0 auto (the preset whose input is the rendered one), else XeSS' own code. */
+static int xess_quality_want(void)
+{
+    const char* v = ps3_settings_str("graphics", "xess_quality", NULL, "auto");
+    if (!v || !*v || !strcmp(v, "0") || ps3_settings_ieq(v, "auto")) return 0;
+    if (ps3_settings_ieq(v, "native") || ps3_settings_ieq(v, "aa")) return 106;
+    if (ps3_settings_ieq(v, "ultra_quality")) return 104;
+    if (ps3_settings_ieq(v, "quality")) return 103;
+    if (ps3_settings_ieq(v, "balanced")) return 102;
+    if (ps3_settings_ieq(v, "performance")) return 101;
+    if (ps3_settings_ieq(v, "ultra_performance")) return 100;
+    return 0;
+}
 static int s_xess_reset = 1;
 static int s_xess_drawn;   /* this frame went through XeSS (its sharpening is CAS, there is no RCAS) */
 /* After a resize or a mode change the back buffers come back with whatever they had, and the XeSS targets are made
@@ -5346,7 +5359,7 @@ static int pp_init(void)
     }
     /* XeSS: the context is made here, with the device, not at the first frame (its init records its own work). */
     if (s_xess_want) {
-        if (!rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph)) {
+        if (!rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph, xess_quality_want())) {
             printf("[D3D12] XeSS: no context; bilinear%c", 10);
             s_xess_want = 0;
         }
@@ -5412,7 +5425,7 @@ static void bb_resize(void)
     bb_views();
     if (s_xess_want) {
         rsx_xess_destroy();
-        if (!rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph)) s_xess_want = 0;
+        if (!rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph, xess_quality_want())) s_xess_want = 0;
     }
     /* The buffer index may have moved. The GPU is idle: every fence value is
      * complete, and the new frame signals one past the highest. */
@@ -19453,7 +19466,7 @@ skip_dump_consider: ;
                 for (int i = 0; i < 2; i++)
                     if (s_fg.hud_out[i]) { s_fg.hud_out[i]->lpVtbl->Release(s_fg.hud_out[i]); s_fg.hud_out[i] = NULL; }
                 s_fg_ready = 0;
-                if (!fg_targets() || !rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph)) {
+                if (!fg_targets() || !rsx_xess_init(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph, xess_quality_want())) {
                     s_xess_want = 0;
                     printf("[D3D12] XeSS: could not be made now; bilinear%c", 10);
                 } else {
