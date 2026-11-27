@@ -1360,7 +1360,7 @@ static void new_tool_row(const wchar_t* label, const wchar_t* button, int tool, 
 static void new_advanced(float x, float w)
 {
     const float top = 146.0f, viewH = WIN_H - NC_NAV_H - 8.0f - top;
-    wchar_t root[GAME_PATH_MAX], p[GAME_PATH_MAX];
+    wchar_t root[GAME_PATH_MAX];
     new_pkg_root(root, GAME_PATH_MAX);
 
     const float total = 610.0f;

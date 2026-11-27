@@ -3484,8 +3484,7 @@ static const char* env_str(const char* name, const char** cache)
     return *cache;
 }
 static const char *s_env_rtt_dump = (const char*)1, *s_env_rtt_pass = (const char*)1,
-                  *s_env_rtt_savert = (const char*)1, *s_env_mempeek = (const char*)1,
-                  *s_env_rsx_cap = (const char*)1;
+                  *s_env_rtt_savert = (const char*)1, *s_env_mempeek = (const char*)1;
 /* DBG_LOCK: running clip-space centroid of the tracked mesh (RSX_DBG_VTX's
  * texture), so the debug camera can follow it. The ducks are driven by the
  * physics sim and drift every frame, so a fixed DBG_CENTER loses them as soon
@@ -4003,12 +4002,6 @@ static void rs_init(void)
     s_d3d.pw = (u32)((float)s_d3d.width * s * s_wide + 0.5f);
     s_d3d.ph = (u32)((float)s_d3d.height * s + 0.5f);
     if (RS_ON) printf("[D3D12] internal resolution: %ux%u (%.3gx %ux%u)%c", s_d3d.pw, s_d3d.ph, s, s_d3d.width, s_d3d.height, 10);
-}
-
-/* Whether a surface of this guest size is drawn larger. */
-static int rs_class(u32 w, u32 h)
-{
-    return RS_ON && w == s_d3d.width && h == s_d3d.height;
 }
 
 static int off_ds_find(u32 off);   /* the depth surface at an offset, rs_dims's colour copies */
@@ -12892,7 +12885,6 @@ static int vp_upload_tex_slot(u32 off, u32 w, u32 h, u32 fmt, int cube, u32 mips
     /* Cube textures store their 6 faces consecutively. Convert each into its own
      * slice of the upload buffer; the conversion below is unchanged and simply
      * runs once per face with off/mapped rebased. */
-    const u32 _face_rows  = dxt ? blkrows : h;
     /* The face stride is NOT one mip-0 image: RSX stores each cube face as its
      * own complete mip pyramid, so face f starts a whole pyramid (128-byte
      * aligned) in. Assuming mip-0-sized strides made face 1 land inside face 0's
@@ -13548,7 +13540,6 @@ static void vp_record_cb(u32 slot, int vs_idx, D3D12DrawRecord* dr)
                           ts[FPCB_CONSTS * 4 + 6], ts[FPCB_CONSTS * 4 + 7], 10);
                   const u32 raw = dr->fp_addr & ~0x3u;
                   const u32 ea_main  = cellGcmResolveLocated(0, raw);
-                  const u32 ea_local = cellGcmResolveLocated(1, raw);
                   fprintf(stderr, "[FPK]   ucode main@0x%08X:", ea_main);
                   for (int b = 0; b < 48; b++) fprintf(stderr, "%s%02X", (b%16)?" ":"  |", vm_base[ea_main + b]);
                   fputc(10, stderr); }
@@ -18229,8 +18220,6 @@ static u32 rf_vp_draws(u32 from, u32 to, int ahead)
                 { static int dcap = -1, dn = 0;
                   if (dcap < 0) { const char* e = getenv("DRAWARGS"); dcap = e ? atoi(e) : 0; }
                   if (dcap && dn < dcap) { dn++;
-                      D3D12_CPU_DESCRIPTOR_HANDLE _rh =
-                          (cur_rt >= 0) ? off_rt_rtv(cur_rt) : rtv_handle;
                       fprintf(stderr, "[DRAWARGS] verts=%u start=%u rt=%d rec=0x%08X bound=0x%08X"
                               " tex0=0x%08X texrt=%d dvp=%.0f,%.0f %.0fx%.0f%c",
                               dr->vertex_count, dr->vb_byte_offset / 256, cur_rt,

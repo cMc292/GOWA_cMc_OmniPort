@@ -2721,14 +2721,6 @@ static void bg_art_load(void)
     else fprintf(stderr, "[art] the disc's cover could not be read: %ls\n", p.c_str());
 }
 
-/* The cover under the pages, dark enough for the text over it. */
-static void bg_art_draw(void)
-{
-    bg_art_load();
-    if (!s_bg_art || !s_d) return;
-    s_d->DrawBitmap(s_bg_art, D2D1::RectF(0, 0, WIN_W, WIN_H), 0.30f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-}
-
 static int s_music_tried, s_music_open;
 static void music_stop(void)
 {
