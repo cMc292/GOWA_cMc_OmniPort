@@ -4868,12 +4868,31 @@ static void wait_for_gpu_at(int line)
             break;
         }
 }
+
 #define wait_for_gpu() wait_for_gpu_at(__LINE__)
 
 static u64 s_fence_last;   /* the last value signalled on the queue */
+/* The value signalled when the batch that used each vp_parity half was submitted: opening a batch waits only for
+ * the half it is about to reuse (two frames back), which lets the CPU record one frame ahead of the GPU without
+ * overwriting what it is still reading. */
+static u64 s_parity_fence[2];
 /* The fence's completed value + 1 when a wait for the GPU last ran out, 0 for never: the freeze watch tells a GPU that
  * stopped from a title that stopped (rsx_d3d12_backend_gpu_stuck). */
 static volatile u64 s_stuck_fence;
+/* Wait for one fence value, bounded: the same two seconds and the same stuck note move_to_next_frame uses. */
+static void wait_for_fence_value(u64 v)
+{
+    if (!v) return;
+    if (s_d3d.fence->lpVtbl->GetCompletedValue(s_d3d.fence) >= v) return;
+    s_d3d.fence->lpVtbl->SetEventOnCompletion(s_d3d.fence, v, s_d3d.fence_event);
+    if (WaitForSingleObject(s_d3d.fence_event, 2000) == WAIT_TIMEOUT) {
+        const u64 got = s_d3d.fence->lpVtbl->GetCompletedValue(s_d3d.fence);
+        s_stuck_fence = got + 1;
+        printf("[D3D12] FENCE STUCK 2s (parity): want %llu got %llu\n",
+               (unsigned long long)v, (unsigned long long)got);
+    }
+}
+
 
 int rsx_d3d12_backend_gpu_stuck(void)
 {
@@ -8219,6 +8238,7 @@ static void move_to_next_frame(void)
     u64 current_fence = s_d3d.fence_values[s_d3d.frame_index];
     s_d3d.cmd_queue->lpVtbl->Signal(s_d3d.cmd_queue, s_d3d.fence, current_fence);
     s_fence_last = current_fence;
+    s_parity_fence[s_d3d.vp_parity & 1] = current_fence;
     zq_submitted(s_d3d.frame_index, current_fence);
     mwb_submitted(s_d3d.frame_index, current_fence);
 
@@ -16869,13 +16889,18 @@ static void rf_open(void)
       const u64 done0 = s_d3d.fence->lpVtbl->GetCompletedValue(s_d3d.fence);
       static int idle_wait = -1;
       if (idle_wait < 0) { const char* e = getenv("RF_IDLE_WAIT"); idle_wait = e ? atoi(e) != 0 : 0; }
-      /* Skipping this drain measured 30 -> 60 fps with FSR 3, but with the CPU free to run ahead of the two
-       * frame-parity upload halves it also produced the texture and geometry corruption seen in play. It stays ON
-       * by default; RF_NO_DRAIN=1 is for measuring the parity-aware wait that replaces it. */
-      static int no_drain = -1;
-      if (no_drain < 0) no_drain = getenv("RF_NO_DRAIN") ? 1 : 0;
-      if (!no_drain && (idle_wait || done0 < s_fence_last))
-          wait_for_gpu();
+      /* By default wait only for the half of the per-draw upload streams this batch is about to reuse (the frame
+       * from two batches back): the CPU may then record one frame ahead of the GPU without overwriting what it is
+       * still reading, which measured 60 fps with FSR 3 where the full drain gave 30. RF_DRAIN=1 brings the old
+       * full drain back; RF_NO_DRAIN=1 skips everything (that one corrupts textures: it lets the CPU run ahead of
+       * both halves). RF_IDLE_WAIT=1 keeps the old forced drain. */
+      static int mode = -1;
+      if (mode < 0) mode = getenv("RF_NO_DRAIN") ? 2 : getenv("RF_DRAIN") ? 1 : 0;
+      if (idle_wait || mode == 1) {
+          if (done0 < s_fence_last) wait_for_gpu();
+      } else if (mode == 0) {
+          wait_for_fence_value(s_parity_fence[s_d3d.vp_parity & 1]);
+      }
       s_hl_gpuwait_s += perf_now() - t0;
       vpass_check_read();     /* the last batch has run: its lit copies against the SPU's */
       /* RF_WAITLOG=1: every 50th open -- who opened the batch, how long after
