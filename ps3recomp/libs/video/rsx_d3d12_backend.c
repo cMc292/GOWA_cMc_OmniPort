@@ -7578,8 +7578,10 @@ static int xess_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_
     static float cam_prev[16];
     static int cam_prev_ok;
     int reset = 1;
-    if (!rsx_fsr3_motion_pass(s_d3d.cmd_list, s_fg.depth, NULL, s_fg.cam, cam_prev_ok ? cam_prev : NULL,
-                              s_fg.z_scale, s_fg.z_offset, &reset))
+    /* The moving objects' own velocity, as FSR's frames get it: without it only the camera moves in the vectors
+     * and everything that walks or is animated is smeared behind itself (the motion blur that seemed to stick). */
+    if (!rsx_fsr3_motion_pass(s_d3d.cmd_list, s_fg.depth, s_fg.obj_drawn ? s_fg.obj_rt : NULL, s_fg.cam,
+                              cam_prev_ok ? cam_prev : NULL, s_fg.z_scale, s_fg.z_offset, &reset))
         return 0;
     memcpy(cam_prev, s_fg.cam, sizeof cam_prev);
     cam_prev_ok = 1;
