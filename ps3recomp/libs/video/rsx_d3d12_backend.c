@@ -72,10 +72,10 @@
  * Constants
  * -----------------------------------------------------------------------*/
 
-#define FRAME_COUNT         2   /* double buffering */
+#define FRAME_COUNT         3   /* frames in flight, as Ascension-R */
 /* Buffers the swap chain has. Ascension-R (ps3recomp 301eb23b) keeps this apart from FRAME_COUNT:
  * the frames in flight may outnumber the swap chain's images. */
-static u32 s_bufs = 2;
+static u32 s_bufs = 3;
 #define MAX_VERTICES    393216  /* per-frame vertex buffer (dbgfont submits
                                  * ~7.5k verts/frame; leave generous headroom) */
 /* Per-frame index buffer of indexed VP draws, x2 parity. God of War: Ascension's gate takes
@@ -7683,6 +7683,20 @@ static int up_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_DE
         s_d3d.bb_w < s_d3d.pw || s_d3d.bb_h < s_d3d.ph)
         return 0;
     if (!s_up.ready) {
+#ifdef PS3RECOMP_DLSS
+        if (s_up.dlss) {
+            char why[192] = "its depth and motion targets were not made";
+            if (rsx_fsr3_inputs_create(s_d3d.device, s_d3d.pw, s_d3d.ph) &&
+                rsx_dlss_up_create(s_d3d.cmd_list, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph, why, sizeof why)) {
+                s_up.ready = 1;
+                printf("[D3D12] upscaler on: %ux%u from %ux%u, %s%c", s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph,
+                       rsx_dlss_name(), 10);
+            } else {
+                up_dlss_off(why);
+            }
+            return 0;
+        }
+#endif
         /* graphics.sharpening on FSR's own scale: high is the 0.8 of AMD's sample. */
         const float sharp = s_d3d.pp_stops < 0.0f ? -1.0f : 1.0f - s_d3d.pp_stops;
         if (!rsx_fsr3_up_create(s_d3d.device, s_d3d.bb_w, s_d3d.bb_h, s_d3d.pw, s_d3d.ph, sharp)) {
@@ -7696,9 +7710,24 @@ static int up_run(u32 fi, ID3D12Resource* disp, ID3D12Resource* bb, D3D12_CPU_DE
     fg_desc(&f);
     if (!rsx_fsr3_prepare(s_d3d.cmd_list, &f)) return 0;
     const D3D12_RESOURCE_STATES read = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-    s_fg.hud_i = (s_fg.hud_i + 1) % FRAME_COUNT;
+    s_fg.hud_i ^= 1;
     ID3D12Resource* out = s_fg.hud_out[s_fg.hud_i];
     pp_barrier(out, read, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+#ifdef PS3RECOMP_DLSS
+    if (s_up.dlss) {
+        void *depth = NULL, *motion = NULL;
+        int reset = 0;
+        rsx_fsr3_inputs_get(&depth, &motion, &reset);
+        if (!rsx_dlss_up_frame(s_d3d.cmd_list, s_fg.copied ? s_fg.hud_src : disp, depth, motion, out, f.jitter_x,
+                               f.jitter_y, reset, fg_ms(perf_now()))) {
+            pp_barrier(out, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, read);
+            s_fg.hud_i ^= 1;
+            if (++s_up.dlss_fails >= 3) up_dlss_off("its evaluate failed three times in a row");
+            return 0;
+        }
+        s_up.dlss_fails = 0;
+    } else
+#endif
     rsx_fsr3_up_frame(s_d3d.cmd_list, &f, s_fg.copied ? s_fg.hud_src : disp, out, fg_ms(perf_now()));
     grade_dispatch(out, s_fg.hud_i);
     pp_barrier(out, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, read);
@@ -14942,7 +14971,7 @@ static int fg_targets(void)
             hu.ptr += PP_SLOT_GRADE(i) * inc;
             dev->lpVtbl->CreateUnorderedAccessView(dev, s_fg.hud_out[i], NULL, NULL, hu);
         }
-        for (u32 fi = 0; (s_up.want || s_xess_want) && fi < FRAME_COUNT; fi++) {
+        for (u32 fi = 0; (s_up.want || s_xess_want) && fi < s_bufs; fi++) {
             ID3D12Resource* const t[3] = { s_fg.hud_out[i], s_d3d.render_targets[fi], s_fg.hud_src };
             for (u32 k = 0; k < 3; k++) {
                 D3D12_CPU_DESCRIPTOR_HANDLE hv = base;
