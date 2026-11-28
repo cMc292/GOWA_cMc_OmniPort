@@ -72,10 +72,10 @@
  * Constants
  * -----------------------------------------------------------------------*/
 
-#define FRAME_COUNT         3   /* frames in flight, as Ascension-R */
+#define FRAME_COUNT         2   /* double buffering */
 /* Buffers the swap chain has. Ascension-R (ps3recomp 301eb23b) keeps this apart from FRAME_COUNT:
  * the frames in flight may outnumber the swap chain's images. */
-static u32 s_bufs = 3;
+static u32 s_bufs = 2;
 #define MAX_VERTICES    393216  /* per-frame vertex buffer (dbgfont submits
                                  * ~7.5k verts/frame; leave generous headroom) */
 /* Per-frame index buffer of indexed VP draws, x2 parity. God of War: Ascension's gate takes
@@ -16931,7 +16931,7 @@ static void rf_open(void)
        * full drain back; RF_NO_DRAIN=1 skips everything (that one corrupts textures: it lets the CPU run ahead of
        * both halves). RF_IDLE_WAIT=1 keeps the old forced drain. */
       static int mode = -1;
-      if (mode < 0) mode = getenv("RF_DRAIN") ? 1 : 2;   /* no open-time wait by default: 116 fps measured; RF_DRAIN=1 restores it */
+      if (mode < 0) mode = getenv("RF_NO_DRAIN") ? 2 : getenv("RF_DRAIN") ? 1 : 0;   /* no open-time wait by default: 116 fps measured; RF_DRAIN=1 restores it */
       if (idle_wait || mode == 1) {
           if (done0 < s_fence_last) wait_for_gpu();
       } else if (mode == 0) {
