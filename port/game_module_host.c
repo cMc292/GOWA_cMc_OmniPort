@@ -68,20 +68,21 @@ void game_module_built(wchar_t* out, size_t n, const wchar_t* name)
 int game_module_where(wchar_t* path, size_t n)
 {
     wchar_t p[MAX_PATH + 32];
-    /* GOWA_GAME_MODULE: another DLL, for one run (the Kit's training run loads the instrumented one it built). */
+    /* GOWA_GAME_MODULE: the only way to load a DLL beside the program, for one run (the Kit's training run passes the
+     * instrumented one it built). A DLL left there is not loaded: a stale one silently changes the code. */
     if (GetEnvironmentVariableW(L"GOWA_GAME_MODULE", p, MAX_PATH) && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) {
         swprintf(path, n, L"%ls", p);
         return 1;
     }
-    const DWORD len = GetModuleFileNameW(NULL, p, MAX_PATH);
-    wchar_t* slash = len && len < MAX_PATH ? wcsrchr(p, L'\\') : NULL;
-    if (slash) {
-        wcscpy(slash + 1, L"gowa_cmc_omniport_game.dll");
-        if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) {
-            swprintf(path, n, L"%ls", p);
-            return 1;
-        }
-    }
+    { const DWORD len = GetModuleFileNameW(NULL, p, MAX_PATH);
+      wchar_t* slash = len && len < MAX_PATH ? wcsrchr(p, L'\\') : NULL;
+      if (slash) {
+          wcscpy(slash + 1, L"gowa_cmc_omniport_game.dll");
+          if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) {
+              static int said;
+              if (!said++) fprintf(stderr, "[module] %ls is beside the program, not loaded: set GOWA_GAME_MODULE to use it\n", p);
+          }
+      } }
     game_module_built(path, n, L"gowa_cmc_omniport_game.dll");
     return GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES ? 2 : 0;
 }
@@ -185,6 +186,23 @@ int game_module_load(void)
     function_table_count = s_module.function_count;
     g_spu_resolver_alias = s_module.resolver;
     printf("[module] %ls: %llu lifted functions\n", path, (unsigned long long)function_table_count);
+    { wchar_t ini[MAX_PATH + 64];
+      wcscpy(ini, path);
+      wchar_t* s = wcsrchr(ini, L'\\');
+      if (s) wcscpy(s + 1, L"gowa_cmc_omniport_game.ini");
+      int abi = -1; char kit[96] = "", pgo[128] = "", line[200];
+      FILE* f = _wfopen(ini, L"rb");
+      if (f) {
+          while (fgets(line, sizeof line, f)) {
+              line[strcspn(line, "\r\n")] = 0;
+              if (!strncmp(line, "abi = ", 6)) abi = atoi(line + 6);
+              else if (!strncmp(line, "kit = ", 6)) snprintf(kit, sizeof kit, "%s", line + 6);
+              else if (!strncmp(line, "pgo = ", 6)) snprintf(pgo, sizeof pgo, "%s", line + 6);
+          }
+          fclose(f);
+      }
+      printf("[module] loaded: abi %d, kit \"%s\", pgo \"%s\"\n", abi, kit, pgo);
+    }
     return 1;
 }
 

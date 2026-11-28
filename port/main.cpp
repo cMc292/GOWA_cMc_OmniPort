@@ -1375,7 +1375,7 @@ static void default_settings_path(char* out, size_t n, const char* argv0)
  * Played from the launcher, the game's output went to its console and went
  * with it: a session that ended by itself left nothing to read. When stdout
  * is a console (not a file or a pipe a script reads), stdout and stderr now go
- * to <the settings' folder>\logs\session-<date>-<time>.log, the five newest
+ * to <the settings' folder>\logs\sessions\session-<date>-<time>.log, the five newest
  * kept, and the console says where. How the session ended is in it: "[rsx]
  * window closed", "[sysPrxForUser] sys_process_exit", "[quit]", or a crash's
  * code, address and stack ([crash], crash_report).
@@ -1431,12 +1431,15 @@ static void session_log(const char* settings_path)
     if (fs && (!sl || fs > sl)) sl = fs;
     if (sl) sl[1] = 0; else dir[0] = 0;
     strncat(dir, "logs", sizeof dir - strlen(dir) - 1);
+    char sdir[1120];
+    snprintf(sdir, sizeof sdir, "%s\\sessions", dir);
     CreateDirectoryA(dir, NULL);
-    session_prune(dir, "session-*.log");
-    session_prune(dir, "session-*.pad");
+    CreateDirectoryA(sdir, NULL);
+    session_prune(sdir, "session-*.log");
+    session_prune(sdir, "session-*.pad");
     SYSTEMTIME st;
     GetLocalTime(&st);
-    snprintf(s_log_path, sizeof s_log_path, "%s\\session-%04u%02u%02u-%02u%02u%02u.log", dir, st.wYear, st.wMonth,
+    snprintf(s_log_path, sizeof s_log_path, "%s\\session-%04u%02u%02u-%02u%02u%02u.log", sdir, st.wYear, st.wMonth,
              st.wDay, st.wHour, st.wMinute, st.wSecond);
     if (!freopen(s_log_path, "w", stdout)) { s_log_path[0] = 0; return; }
     _dup2(_fileno(stdout), _fileno(stderr));   /* one file, one position */

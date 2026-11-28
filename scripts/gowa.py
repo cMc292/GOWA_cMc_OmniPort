@@ -1346,16 +1346,48 @@ def cmd_lift(args):
     return 0
 
 
+def run_logged(cmd, env, path):
+    """run() with the output also kept in path, capped: a huge warning stream must not fill the disk."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    cmd = [str(c) for c in cmd]
+    if env and not os.path.isabs(cmd[0]):
+        found = shutil.which(cmd[0], path=env.get("PATH"))
+        if found:
+            cmd[0] = found
+    limit = 8 << 20
+    written = 0
+    f = open(path, "w", encoding="utf-8", errors="replace")
+    p = None
+    try:
+        p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, errors="replace", bufsize=1)
+        for line in p.stdout:
+            if written > limit:
+                f.close()
+                os.replace(path, path + ".1")
+                f = open(path, "w", encoding="utf-8", errors="replace")
+                written = 0
+            f.write(line)
+            written += len(line)
+            sys.stdout.write(line)
+        p.wait()
+    finally:
+        f.close()
+    return p.returncode if p is not None else 1
+
+
 def cmd_build(args):
     if not os.path.exists(os.path.join(RECOMPILED, "ppu_recomp.h")):
         die("no lifted code; run `lift` first")
     env = toolchain_env()
     compiler = "clang-cl" if os.name == "nt" else "clang"
-    if not shutil.which(compiler, path=env.get("PATH")):
-        die("%s not found; see `doctor`" % compiler)
+    cc = shutil.which(compiler, path=env.get("PATH"))
+    if not cc:
+        die("%s not found; see `doctor` (llvm_bin/GOWA_LLVM_BIN must be an absolute path)" % compiler)
+    cxx = shutil.which(compiler if os.name == "nt" else "clang++", path=env.get("PATH")) or cc
+    say("C compiler: " + cc)
     if args.fresh:
         shutil.rmtree(BUILD, ignore_errors=True)
-    cxx = compiler if os.name == "nt" else "clang++"
     # Configure every time: it's quick once cached, and it keeps the SPU
     # setting in step with the command line. PORT_SPU_INPUTS makes the
     # template scan the game ELF for embedded SPU ELFs, lift them into
@@ -1379,24 +1411,25 @@ def cmd_build(args):
     if not sdl3:
         say("note: no SDL3 %s in ../sdl3; the controllers are XInput's alone" % SDL3_VERSION)
     ff_opts.append("-DPS3RECOMP_SDL3_INCLUDE_DIR=" + (os.path.join(sdl3, "include") if sdl3 else ""))
-    rc = run(["cmake", "-S", _short_path(ROOT), "-B", _short_path(BUILD), "-G", "Ninja",
-              "-DCMAKE_BUILD_TYPE=" + args.config,
-              "-DCMAKE_C_COMPILER=" + compiler, "-DCMAKE_CXX_COMPILER=" + cxx,
-              "-DPS3RECOMP_DIR=" + _short_path(PS3RECOMP), "-DRECOMP_DIR=" + _short_path(RECOMPILED),
-                "-DRECOMP_SOURCES=" + ";".join(
-                    sorted(os.path.join(RECOMPILED, f).replace("\\", "/") for f in os.listdir(RECOMPILED)
-                           if f.endswith(".c") or f.endswith(".cpp"))),
-              "-DPORT_SPU_INPUTS=" + spu_inputs,
-              "-DPORT_SPU_LINES=" + ("ON" if args.spu_lines else "OFF"),
-              "-DPORT_SPU_JOBCAP=" + ("ON" if args.jobcap else "OFF"),
-              "-DPORT_SPU_FLOAT_APPROX=" + ("ON" if args.spu_approx else "OFF"),
-              "-DPython3_EXECUTABLE=" + sys.executable] + ff_opts
-             + ["-D" + d for d in args.define], env=env)
+    cfg = ["cmake", "-S", _short_path(ROOT), "-B", _short_path(BUILD), "-G", "Ninja",
+           "-DCMAKE_BUILD_TYPE=" + args.config,
+           "-DCMAKE_C_COMPILER=" + cc, "-DCMAKE_CXX_COMPILER=" + cxx,
+           "-DPS3RECOMP_DIR=" + _short_path(PS3RECOMP), "-DRECOMP_DIR=" + _short_path(RECOMPILED),
+           "-DRECOMP_SOURCES=" + ";".join(
+               sorted(os.path.join(RECOMPILED, f).replace("\\", "/") for f in os.listdir(RECOMPILED)
+                      if f.endswith(".c") or f.endswith(".cpp"))),
+           "-DPORT_SPU_INPUTS=" + spu_inputs,
+           "-DPORT_SPU_LINES=" + ("ON" if args.spu_lines else "OFF"),
+           "-DPORT_SPU_JOBCAP=" + ("ON" if args.jobcap else "OFF"),
+           "-DPORT_SPU_FLOAT_APPROX=" + ("ON" if args.spu_approx else "OFF"),
+           "-DPython3_EXECUTABLE=" + sys.executable] + ff_opts + ["-D" + d for d in args.define]
+    rc = run_logged(cfg, env, os.path.join(BUILD, "logs", "build", "configure.log"))
     if rc:
         die("cmake configure failed")
     # The lifted TUs are huge: each clang-cl job can take several GB, so the
     # default stays well under the CPU count on a 16 GB machine.
-    rc = run(["cmake", "--build", BUILD, "-j", args.jobs], env=env)
+    rc = run_logged(["cmake", "--build", BUILD, "-j", args.jobs], env,
+                    os.path.join(BUILD, "logs", "build", "build.log"))
     if not rc:
         write_settings(ffmpeg)
         copy_dxc()
@@ -2021,8 +2054,12 @@ def module_sources(out):
     native = [os.path.join(out, "native", n) if n == "spu_g6_routines.c" else os.path.normpath(os.path.join(ROOT, "native", n))
               for n in sorted(names)]
     spu = (generated + listed(os.path.join(spu_dir, "wwspm", "*.c"))
-           + listed(os.path.join(spu_dir, "jobmods", "*", "spu_recomp.c"), os.path.join(spu_dir, "jobmods", "jobmods_register.c"))
-           + listed(os.path.join(spu_dir, "picfrags", "*", "spu_recomp.c"), os.path.join(spu_dir, "picfrags", "pic_register.c"))
+           + listed(os.path.join(spu_dir, "jobmods", "*", "spu_recomp.c"),
+                    os.path.join(spu_dir, "jobmods", "*", "spu_*_recomp.c"),
+                    os.path.join(spu_dir, "jobmods", "jobmods_register.c"))
+           + listed(os.path.join(spu_dir, "picfrags", "*", "spu_recomp.c"),
+                    os.path.join(spu_dir, "picfrags", "*", "spu_*_recomp.c"),
+                    os.path.join(spu_dir, "picfrags", "pic_register.c"))
            + native)
     return ([("c", os.path.join(ROOT, "port", "game_module.c"))]
             + [("ppu", p) for p in listed(os.path.join(RECOMPILED, "*.c"), os.path.join(RECOMPILED, "*.cpp"))]

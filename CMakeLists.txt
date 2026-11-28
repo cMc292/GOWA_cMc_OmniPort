@@ -4,6 +4,10 @@ project(GowARecomp
     LANGUAGES C CXX
     DESCRIPTION "God of War: Ascension (PS3, NPUA80918) static recompilation on ps3recomp"
 )
+# The compiler is pinned: gowa.py passes absolute paths (or a toolchain file with
+# -DCMAKE_TOOLCHAIN_FILE). Its identity is part of what a build is.
+message(STATUS "Toolchain:       ${CMAKE_C_COMPILER} (${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION})")
+message(STATUS "Toolchain (C++): ${CMAKE_CXX_COMPILER} (${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION})")
 
 # ---------------------------------------------------------------------------
 # Standards
@@ -120,14 +124,15 @@ if(EXISTS "${RECOMP_DIR}/ppu_hle_nids.cpp")
     message(STATUS "HLE NID table:   ${HLE_NID_TABLE}")
 else()
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
-    set(HLE_NID_TABLE "${CMAKE_CURRENT_BINARY_DIR}/ppu_hle_nids.cpp")
+    set(HLE_NID_TABLE "${CMAKE_CURRENT_BINARY_DIR}/generated/ppu_hle_nids.cpp")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
     # The generator discovers handlers from library definitions. Rebuild when
     # an existing module changes, and reconfigure when a new module is added.
     file(GLOB_RECURSE HLE_NID_SOURCES CONFIGURE_DEPENDS
         "${PS3RECOMP_DIR}/libs/*.c")
     # A removed input cannot make the output older than a remaining dependency.
     # Track the list itself so deletions also remove stale handler references.
-    set(HLE_NID_SOURCE_LIST "${CMAKE_CURRENT_BINARY_DIR}/hle_nid_sources.txt")
+    set(HLE_NID_SOURCE_LIST "${CMAKE_CURRENT_BINARY_DIR}/generated/hle_nid_sources.txt")
     file(GENERATE OUTPUT "${HLE_NID_SOURCE_LIST}" CONTENT "${HLE_NID_SOURCES}\n")
     # cellAtrac stays out: the game does not import it, and a handler in the table
     # would link its LGPL decoder into the exe.
@@ -175,6 +180,25 @@ set(SPU_DIR "${CMAKE_CURRENT_SOURCE_DIR}/spu" CACHE PATH
     "Directory holding the lifted SPU images (<SPU_DIR>/<image>/spu_recomp.c)")
 option(PORT_ENABLE_SPU "Compile and register the title's lifted SPU images" ON)
 
+# Every lifted image is written as spu_recomp.c, so their objects shared one name in maps and audits. Rename each
+# after its image (the folder's relative path, hashed), as PS3RecompSPU.cmake does for the generated ones.
+function(gowa_hash_spu_sources dir)
+    file(GLOB_RECURSE _canon LIST_DIRECTORIES false "${dir}/spu_recomp.c")
+    foreach(_img IN LISTS _canon)
+        get_filename_component(_d "${_img}" DIRECTORY)
+        file(RELATIVE_PATH _rel "${SPU_DIR}" "${_d}")
+        string(SHA1 _h "${_rel}")
+        string(SUBSTRING "${_h}" 0 12 _h)
+        file(REMOVE "${_d}/spu_${_h}_recomp.c")
+        file(RENAME "${_img}" "${_d}/spu_${_h}_recomp.c")
+    endforeach()
+endfunction()
+if(PORT_ENABLE_SPU)
+    gowa_hash_spu_sources("${SPU_DIR}/wwspm")
+    gowa_hash_spu_sources("${SPU_DIR}/jobmods")
+    gowa_hash_spu_sources("${SPU_DIR}/picfrags")
+endif()
+
 set(PORT_SPU_INPUTS "" CACHE STRING
     "Input files to scan for all embedded SPU ELF programs (semicolon-separated decrypted ELF/PRX/data paths)")
 set(SPU_SOURCES "")
@@ -189,7 +213,7 @@ if(PORT_ENABLE_SPU AND PORT_SPU_INPUTS)
     list(APPEND SPU_SOURCES ${SPU_GENERATED_SOURCES}
          "${PS3RECOMP_DIR}/runtime/spu/spu_dispatch_mt.c")
 elseif(PORT_ENABLE_SPU)
-    file(GLOB SPU_LIFTED CONFIGURE_DEPENDS "${SPU_DIR}/*/spu_recomp.c")
+    file(GLOB SPU_LIFTED CONFIGURE_DEPENDS "${SPU_DIR}/*/spu_*_recomp.c")
     if(SPU_LIFTED)
         list(LENGTH SPU_LIFTED SPU_IMAGE_COUNT)
         message(STATUS "Lifted SPU:      ${SPU_IMAGE_COUNT} image(s)")
@@ -229,7 +253,7 @@ endif()
 # registers as a verified region at its address, so a job runs lifted rather
 # than in the SPU interpreter.
 file(GLOB JOBMOD_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/spu/jobmods/*/spu_recomp.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/spu/jobmods/*/spu_*_recomp.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/spu/jobmods/jobmods_register.c")
 if(JOBMOD_SOURCES)
     message(STATUS "WWS job modules: lifted")
@@ -241,7 +265,7 @@ endif()
 # registers as a position-independent verified region and runs lifted at
 # whatever address it lands.
 file(GLOB PIC_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/spu/picfrags/*/spu_recomp.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/spu/picfrags/*/spu_*_recomp.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/spu/picfrags/pic_register.c")
 if(PIC_SOURCES)
     message(STATUS "SPU PIC pieces:  lifted")
