@@ -2709,6 +2709,8 @@ def kit_train(out, dll, train):
     src = os.environ.get("GOWA_TRAIN_SETTINGS") or os.path.join(os.path.dirname(out), "ascension-r.ini")
     if not os.path.isfile(exe):
         return None, "no Ascension-R.exe beside the Kit"
+    if not os.path.isfile(src):
+        return None, "GOWA_TRAIN_SETTINGS must be the settings file, not a folder: %s" % src
     ini = ini_read(src)
     paths = ini.get("paths", {})
     hdd0 = paths.get("hdd0") or os.path.join(os.path.dirname(src), "gamedata", "dev_hdd0")

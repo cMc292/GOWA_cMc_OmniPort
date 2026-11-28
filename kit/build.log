@@ -1,4 +1,4 @@
-kit-build 2026-11-28 09:13:46: Python 3.12.10, 32 cores, 45578 MB free, 32 compiles at a time
+kit-build 2026-11-28 10:46:28: Python 3.12.10, 32 cores, 46221 MB free, 32 compiles at a time
 work C:\GOWA-Independent\GOWA_cMc_OmniPort\kit\work
 out  C:\GOWA-Independent\GOWA_cMc_OmniPort\kit
 [kit-build] check at 0 s
@@ -60,28 +60,28 @@ Lifting 16841 functions...
   insn-patches: 11 from C:\GOWA-Independent\GOWA_cMc_OmniPort\kit\work\analysis\GOWA.insn_patches.json
   insn-hooks: 30 from C:\GOWA-Independent\GOWA_cMc_OmniPort\scripts\ppu_hooks.json
   parallel lift: 32 workers, 260 chunks of ~65
-  ... lifted 65/16841 functions (0%) elapsed 0.2m eta 39.1m
-  ... lifted 130/16841 functions (0%) elapsed 0.2m eta 19.5m
+  ... lifted 65/16841 functions (0%) elapsed 0.2m eta 39.3m
+  ... lifted 130/16841 functions (0%) elapsed 0.2m eta 19.6m
   ... lifted 195/16841 functions (1%) elapsed 0.2m eta 13.0m
   ... lifted 260/16841 functions (1%) elapsed 0.2m eta 9.7m
-  ... lifted 325/16841 functions (1%) elapsed 0.2m eta 7.7m
+  ... lifted 325/16841 functions (1%) elapsed 0.2m eta 7.8m
   ... lifted 390/16841 functions (2%) elapsed 0.2m eta 6.4m
   ... lifted 455/16841 functions (2%) elapsed 0.2m eta 5.5m
   ... lifted 520/16841 functions (3%) elapsed 0.2m eta 4.8m
   ... lifted 585/16841 functions (3%) elapsed 0.2m eta 4.2m
   ... lifted 650/16841 functions (3%) elapsed 0.2m eta 3.8m
-  ... lifted 715/16841 functions (4%) elapsed 0.2m eta 3.4m
-  ... lifted 780/16841 functions (4%) elapsed 0.2m eta 3.1m
+  ... lifted 715/16841 functions (4%) elapsed 0.2m eta 3.5m
+  ... lifted 780/16841 functions (4%) elapsed 0.2m eta 3.2m
   ... lifted 845/16841 functions (5%) elapsed 0.2m eta 2.9m
   ... lifted 910/16841 functions (5%) elapsed 0.2m eta 2.7m
   ... lifted 975/16841 functions (5%) elapsed 0.2m eta 2.5m
   ... lifted 1040/16841 functions (6%) elapsed 0.2m eta 2.3m
   ... lifted 1105/16841 functions (6%) elapsed 0.2m eta 2.2m
-  ... lifted 1170/16841 functions (6%) elapsed 0.2m eta 2.0m
+  ... lifted 1170/16841 functions (6%) elapsed 0.2m eta 2.1m
   ... lifted 1235/16841 functions (7%) elapsed 0.2m eta 1.9m
   ... lifted 1300/16841 functions (7%) elapsed 0.2m eta 1.8m
   ... lifted 1365/16841 functions (8%) elapsed 0.2m eta 1.7m
-  ... lifted 1430/16841 functions (8%) elapsed 0.2m eta 1.6m
+  ... lifted 1430/16841 functions (8%) elapsed 0.2m eta 1.7m
   ... lifted 1495/16841 functions (8%) elapsed 0.2m eta 1.6m
   ... lifted 1560/16841 functions (9%) elapsed 0.2m eta 1.5m
   ... lifted 1625/16841 functions (9%) elapsed 0.2m eta 1.4m
@@ -109,7 +109,7 @@ Lifting 16841 functions...
   ... lifted 3055/16841 functions (18%) elapsed 0.2m eta 0.7m
   ... lifted 3120/16841 functions (18%) elapsed 0.2m eta 0.7m
   ... lifted 3185/16841 functions (18%) elapsed 0.2m eta 0.7m
-  ... lifted 3250/16841 functions (19%) elapsed 0.2m eta 0.6m
+  ... lifted 3250/16841 functions (19%) elapsed 0.2m eta 0.7m
   ... lifted 3315/16841 functions (19%) elapsed 0.2m eta 0.6m
   ... lifted 3380/16841 functions (20%) elapsed 0.2m eta 0.6m
   ... lifted 3445/16841 functions (20%) elapsed 0.2m eta 0.6m
@@ -126,7 +126,7 @@ Lifting 16841 functions...
   ... lifted 4160/16841 functions (24%) elapsed 0.2m eta 0.5m
   ... lifted 4225/16841 functions (25%) elapsed 0.2m eta 0.5m
   ... lifted 4290/16841 functions (25%) elapsed 0.2m eta 0.5m
-  ... lifted 4355/16841 functions (25%) elapsed 0.2m eta 0.4m
+  ... lifted 4355/16841 functions (25%) elapsed 0.2m eta 0.5m
   ... lifted 4420/16841 functions (26%) elapsed 0.2m eta 0.4m
   ... lifted 4485/16841 functions (26%) elapsed 0.2m eta 0.4m
   ... lifted 4550/16841 functions (27%) elapsed 0.2m eta 0.4m
@@ -160,7 +160,7 @@ Lifting 16841 functions...
   ... lifted 6370/16841 functions (37%) elapsed 0.2m eta 0.3m
   ... lifted 6435/16841 functions (38%) elapsed 0.2m eta 0.3m
   ... lifted 6500/16841 functions (38%) elapsed 0.2m eta 0.3m
-  ... lifted 6565/16841 functions (38%) elapsed 0.2m eta 0.2m
+  ... lifted 6565/16841 functions (38%) elapsed 0.2m eta 0.3m
   ... lifted 6630/16841 functions (39%) elapsed 0.2m eta 0.2m
   ... lifted 6695/16841 functions (39%) elapsed 0.2m eta 0.2m
   ... lifted 6760/16841 functions (40%) elapsed 0.2m eta 0.2m
@@ -289,7 +289,7 @@ Lifting 16841 functions...
   ... lifted 14755/16841 functions (87%) elapsed 0.2m eta 0.0m
   ... lifted 14820/16841 functions (87%) elapsed 0.2m eta 0.0m
   ... lifted 14885/16841 functions (88%) elapsed 0.2m eta 0.0m
-  ... lifted 14950/16841 functions (88%) elapsed 0.2m eta 0.0m
+  ... lifted 14891/16841 functions (88%) elapsed 0.2m eta 0.0m
   ... lifted 14956/16841 functions (88%) elapsed 0.2m eta 0.0m
   ... lifted 15021/16841 functions (89%) elapsed 0.2m eta 0.0m
   ... lifted 15086/16841 functions (89%) elapsed 0.2m eta 0.0m
@@ -645,62 +645,69 @@ re-run `build` so CMake picks up the new file list
 [module] the SPU programs inside the game's ELF, PGO gen
 [kit-build] train_spu_programs at 47 s
 [module] 213 translation units, 213 to compile, 32 at a time
-[kit-build] train_compile at 54 s
-[module] 10/213 compiled, 0:23
-[module] 20/213 compiled, 0:26
-[module] 30/213 compiled, 0:30
-[module] 40/213 compiled, 0:38
-[module] 50/213 compiled, 0:41
-[module] 60/213 compiled, 0:46
-[module] 70/213 compiled, 0:50
-[module] 80/213 compiled, 0:55
-[module] 90/213 compiled, 0:57
-[module] 100/213 compiled, 1:01
-[module] 110/213 compiled, 1:03
-[module] 120/213 compiled, 1:04
-[module] 130/213 compiled, 1:05
-[module] 140/213 compiled, 1:05
-[module] 150/213 compiled, 1:06
-[module] 160/213 compiled, 1:06
-[module] 170/213 compiled, 1:06
-[module] 180/213 compiled, 1:07
-[module] 190/213 compiled, 1:07
-[module] 200/213 compiled, 1:07
-[module] 210/213 compiled, 1:08
+[kit-build] train_compile at 55 s
+[module] 10/213 compiled, 0:26
+[module] 20/213 compiled, 0:28
+[module] 30/213 compiled, 0:33
+[module] 40/213 compiled, 0:40
+[module] 50/213 compiled, 0:43
+[module] 60/213 compiled, 0:48
+[module] 70/213 compiled, 0:52
+[module] 80/213 compiled, 0:56
+[module] 90/213 compiled, 0:59
+[module] 100/213 compiled, 1:02
+[module] 110/213 compiled, 1:05
+[module] 120/213 compiled, 1:06
+[module] 130/213 compiled, 1:06
+[module] 140/213 compiled, 1:06
+[module] 150/213 compiled, 1:07
+[module] 160/213 compiled, 1:07
+[module] 170/213 compiled, 1:07
+[module] 180/213 compiled, 1:08
+[module] 190/213 compiled, 1:08
+[module] 200/213 compiled, 1:08
+[module] 210/213 compiled, 1:09
 [module] 213/213 compiled, 1:10
 [kit-build] train_link at 118 s
 [module] linking
-[module] compile: 1936 s of compiler time; the most memory one took: 401 MB (spu_recomp.c)
-[module] C:\GOWA-Independent\GOWA_cMc_OmniPort\kit\work\build-train\gowa_cmc_omniport_game.dll: 159.1 MB, 1:10
-[pgo] no profile: the game's folder is not at C:\GOWA-Independent\GOWA_cMc_OmniPort\gamedata\dev_hdd0\game\BCUS98232; the build goes on without one
-[module] the SPU programs inside the game's ELF
-[kit-build] spu_programs at 118 s
+[module] compile: 1939 s of compiler time; the most memory one took: 402 MB (spu_recomp.c)
+[module] C:\GOWA-Independent\GOWA_cMc_OmniPort\kit\work\build-train\gowa_cmc_omniport_game.dll: 159.1 MB, 1:11
+[kit-build] train at 119 s
+[pgo] training: C:\GOWA-Independent\GOWA_cMc_OmniPort\build-train\GOWA-cMc.exe, pid 25004
+[pgo] the opening movie from 37 to 179 s
+[pgo] the opening level at 218 s
+[pgo] trained: 405 s in all, 186 s of the level, 14.8 MB of counters
+[kit-build] merge at 525 s
+
+[pgo] profile C:\GOWA-Independent\GOWA_cMc_OmniPort\kit\work\train\game.profdata: 15.9 MB, after 477 s
+[module] the SPU programs inside the game's ELF, PGO use e7405f84ccba
+[kit-build] spu_programs at 525 s
 [module] 213 translation units, 213 to compile, 32 at a time
-[kit-build] compile at 124 s
-[module] 10/213 compiled, 0:15
-[module] 20/213 compiled, 0:17
-[module] 30/213 compiled, 0:22
-[module] 40/213 compiled, 0:24
-[module] 50/213 compiled, 0:26
-[module] 60/213 compiled, 0:30
-[module] 70/213 compiled, 0:32
-[module] 80/213 compiled, 0:34
-[module] 90/213 compiled, 0:37
-[module] 100/213 compiled, 0:40
-[module] 110/213 compiled, 0:41
-[module] 120/213 compiled, 0:41
-[module] 130/213 compiled, 0:42
-[module] 140/213 compiled, 0:42
-[module] 150/213 compiled, 0:42
-[module] 160/213 compiled, 0:43
-[module] 170/213 compiled, 0:43
-[module] 180/213 compiled, 0:43
-[module] 190/213 compiled, 0:44
-[module] 200/213 compiled, 0:44
-[module] 210/213 compiled, 0:44
-[module] 213/213 compiled, 0:45
-[kit-build] link at 163 s
+[kit-build] compile at 531 s
+[module] 10/213 compiled, 0:12
+[module] 20/213 compiled, 0:13
+[module] 30/213 compiled, 0:17
+[module] 40/213 compiled, 0:19
+[module] 50/213 compiled, 0:20
+[module] 60/213 compiled, 0:25
+[module] 70/213 compiled, 0:25
+[module] 80/213 compiled, 0:28
+[module] 90/213 compiled, 0:30
+[module] 100/213 compiled, 0:32
+[module] 110/213 compiled, 0:34
+[module] 120/213 compiled, 0:34
+[module] 130/213 compiled, 0:35
+[module] 140/213 compiled, 0:35
+[module] 150/213 compiled, 0:35
+[module] 160/213 compiled, 0:36
+[module] 170/213 compiled, 0:36
+[module] 180/213 compiled, 0:36
+[module] 190/213 compiled, 0:36
+[module] 200/213 compiled, 0:36
+[module] 210/213 compiled, 0:38
+[module] 213/213 compiled, 0:38
+[kit-build] link at 563 s
 [module] linking
-[module] compile: 1227 s of compiler time; the most memory one took: 325 MB (spu_recomp.c)
-[module] C:\GOWA-Independent\GOWA_cMc_OmniPort\kit\work\build-module\gowa_cmc_omniport_game.dll: 81.8 MB, 0:45
-built in 2:43: C:\GOWA-Independent\GOWA_cMc_OmniPort\kit\gowa_cmc_omniport_game.dll
+[module] compile: 994 s of compiler time; the most memory one took: 337 MB (spu_recomp.c)
+[module] C:\GOWA-Independent\GOWA_cMc_OmniPort\kit\work\build-module\gowa_cmc_omniport_game.dll: 65.8 MB, 0:38
+built in 9:23: C:\GOWA-Independent\GOWA_cMc_OmniPort\kit\gowa_cmc_omniport_game.dll

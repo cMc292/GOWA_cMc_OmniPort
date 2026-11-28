@@ -53,3 +53,11 @@ BUILD.md
 # Compiled portable launchers
 portable/*.exe
 
+# Build outputs and training artifacts kept out of the repository
+/build2-c23/
+/build-train/
+/kit/
+/kit/work/
+/gamedata
+*.profraw
+*.profdata

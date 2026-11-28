@@ -73,6 +73,9 @@
  * -----------------------------------------------------------------------*/
 
 #define FRAME_COUNT         2   /* double buffering */
+#if FRAME_COUNT != 2
+#error "the per-draw upload streams keep two halves (vp_parity, s_parity_fence): port them before raising FRAME_COUNT"
+#endif
 /* Buffers the swap chain has. Ascension-R (ps3recomp 301eb23b) keeps this apart from FRAME_COUNT:
  * the frames in flight may outnumber the swap chain's images. */
 static u32 s_bufs = 2;
@@ -8202,8 +8205,9 @@ static void hdr_encode(u32 fi)
 static u32 fifi_dbg(void) { return s_d3d.frame_index; }
 static void present_to_backbuffer(u32 fi)
 {
-    { static unsigned long n; if ((n++ % 60) == 0) printf("[present] draw fi=%u present fi=%u\n",
-          fifi_dbg(), fi); }
+    { static int on = -1; static unsigned long n;
+      if (on < 0) on = getenv("D3D12_TRACE") ? 1 : 0;
+      if (on && (n++ % 60) == 0) printf("[present] draw fi=%u present fi=%u\n", fifi_dbg(), fi); }
     D3D12_CPU_DESCRIPTOR_HANDLE bb_rtv, tmp_rtv;
     s_d3d.bb_rtv_heap->lpVtbl->GetCPUDescriptorHandleForHeapStart(s_d3d.bb_rtv_heap, &bb_rtv);
     tmp_rtv = bb_rtv;
