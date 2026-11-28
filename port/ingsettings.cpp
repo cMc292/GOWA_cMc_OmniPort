@@ -53,7 +53,7 @@ const char* const V_FPS[] = { "off", "title", "overlay" };
 const char* const V_GRADE[] = { "off", "low", "medium", "high", "max" };
 const char* const V_AO[] = { "off", "on", "high" };
 const char* const V_SHF[] = { "game", "smooth" };
-const char* const V_FOV[] = { "0.9", "1", "1.1", "1.2", "1.3" };
+const char* const V_FOV[] = { "0.8", "0.9", "1", "1.1", "1.2" };   /* as Ascension-R: 80%, 90%, the game, 110%, 120% */
 
 const Row k_rows[] = {
     { "graphics", "render_scale", L"Resoluci\u00F3n interna", V_RSCALE, 5, 1,
