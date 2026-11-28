@@ -160,7 +160,7 @@ int game_module_load(void)
 {
     wchar_t path[MAX_PATH + 64];
     if (!game_module_where(path, sizeof path / sizeof path[0])) {
-        fprintf(stderr, "[module] no gowa_cmc_omniport_game.dll beside the program or in %ls: the launcher builds it\n", path);
+        fprintf(stderr, "[module] no module loaded: set GOWA_GAME_MODULE to a DLL, or let the launcher build one in %ls\n", path);
         return 0;
     }
     HMODULE dll = LoadLibraryExW(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
