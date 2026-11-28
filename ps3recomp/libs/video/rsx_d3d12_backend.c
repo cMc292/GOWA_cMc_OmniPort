@@ -4965,7 +4965,7 @@ static void wait_for_gpu_once(void)
 #define PP_SLOT_HUD_E    33u   /* and SMAA's tables for it */
 #define PP_SLOT_HUD_N    36u
 #define PP_SLOT_UP(out, fi) (40u + 3u * ((out) * (u32)FRAME_COUNT + (u32)(fi)))   /* the upscaler's output, the frame, the picture */
-#define PP_SLOT_GRADE(out) (52u + (out))   /* the upscaler's output as a UAV, for the grade (s_grade) */
+#define PP_SLOT_GRADE(out) (40u + 3u * 2u * (u32)FRAME_COUNT + (out))   /* after the upscaler slots, whose count follows FRAME_COUNT */   /* the upscaler's output as a UAV, for the grade (s_grade) */
 #define PP_SRV_SLOTS     54u
 
 /* RTVs for the swap chain's buffers, made again after each resize. */
