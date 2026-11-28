@@ -8164,8 +8164,11 @@ static void hdr_encode(u32 fi)
     cl->lpVtbl->SetDescriptorHeaps(cl, s_d3d.samp_heap ? 2 : 1, hp);
 }
 
+static u32 fifi_dbg(void) { return s_d3d.frame_index; }
 static void present_to_backbuffer(u32 fi)
 {
+    { static unsigned long n; if ((n++ % 60) == 0) printf("[present] draw fi=%u present fi=%u\n",
+          fifi_dbg(), fi); }
     D3D12_CPU_DESCRIPTOR_HANDLE bb_rtv, tmp_rtv;
     s_d3d.bb_rtv_heap->lpVtbl->GetCPUDescriptorHandleForHeapStart(s_d3d.bb_rtv_heap, &bb_rtv);
     tmp_rtv = bb_rtv;
