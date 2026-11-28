@@ -72,10 +72,10 @@
  * Constants
  * -----------------------------------------------------------------------*/
 
-#define FRAME_COUNT         3   /* the most frames in flight; s_bufs of them are */
+#define FRAME_COUNT         2   /* double buffering */
 /* Buffers the swap chain has. Ascension-R (ps3recomp 301eb23b) keeps this apart from FRAME_COUNT:
  * the frames in flight may outnumber the swap chain's images. */
-static u32 s_bufs = 3;
+static u32 s_bufs = 2;
 #define MAX_VERTICES    393216  /* per-frame vertex buffer (dbgfont submits
                                  * ~7.5k verts/frame; leave generous headroom) */
 /* Per-frame index buffer of indexed VP draws, x2 parity. God of War: Ascension's gate takes
