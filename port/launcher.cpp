@@ -160,6 +160,11 @@ static const char* const k_gpu_n[] = { "Discrete", "Integrated" };
 static const char* const k_rscale[] = { "1", "1.5", "2", "3", "native" };
 static const char* const k_rscale_n[] = { "720p, as the game draws it", "1080p", "1440p", "2160p", "The window's size" };
 static const char* const k_rscale_s[] = { "720p", "1080p", "1440p", "4K", "Window" };
+
+/* Field of view, as Ascension-R's launcher: 80 %, 90 %, the game's, 110 %, 120 %. */
+static const char* const k_fov[] = { "0.8", "0.9", "1", "1.1", "1.2" };
+static const char* const k_fov_n[] = { "80%, narrower", "90%", "The game's", "110%", "120%, wider" };
+static const char* const k_fov_s[] = { "80%", "90%", "Game", "110%", "120%" };
 static const char* const k_aa[] = { "off", "smaa" };
 static const char* const k_aa_n[] = { "Off", "SMAA 1x" };
 static const char* const k_aa_s[] = { "Off", "SMAA" };
@@ -238,6 +243,9 @@ static Opt s_opt[] = {
     { T_GRAPHICS, "graphics", "render_scale", "1", "Internal resolution", 0, LIST(k_rscale, k_rscale_n), k_rscale_s,
       "What the scene is drawn at. Bloom, blur and shadow maps stay at the game's size. "
       "FSR 3.1 and frame generation go no higher than the window." },
+    { T_GRAPHICS, "graphics", "fov", "1", "Field of view", 0, LIST(k_fov, k_fov_n), k_fov_s,
+      "How wide the view is in play, against the game's: wider shows more around Kratos, narrower "
+      "brings the view in. The in-engine cinematics keep the game's own." },
     { T_GRAPHICS, "graphics", "scaling", "bilinear", "Scaling", 0, LIST(k_scale, k_scale_n), k_scale_s,
       "How the picture is scaled to the window. FSR 3.1 builds the detail from past frames, "
       "in place of SMAA, and FSR 1 takes over where there is no scene." },
