@@ -10916,11 +10916,22 @@ int rsx_d3d12_prebuild_fragment_programs(const uint8_t* const* ucode, const uint
     }
     char mname[64];
     snprintf(mname, sizeof mname, "Local\\ps3recomp-prebuild-%016llx", (unsigned long long)ph);
-    HANDLE mx = CreateMutexA(NULL, FALSE, mname);
-    if (!mx || GetLastError() == ERROR_ALREADY_EXISTS) {
-        if (mx) CloseHandle(mx);
-        snprintf(why, why_len, "another build of the pixel shaders is running");
-        return -1;
+    /* One build a file: a second one waits for the first to finish instead of failing (the launcher's background
+     * build and the game overlapped and the game showed "another build ... is running", 2026-11-27). If it is still
+     * busy after two minutes it stands aside quietly: the game reuses what the cache has and retries next start. */
+    HANDLE mx = NULL;
+    int busy = 0;
+    for (int tick = 0; tick < 240; tick++) {
+        mx = CreateMutexA(NULL, FALSE, mname);
+        if (mx && GetLastError() != ERROR_ALREADY_EXISTS) { busy = 0; break; }
+        if (mx) { CloseHandle(mx); mx = NULL; }
+        busy = 1;
+        Sleep(500);
+    }
+    if (!mx) {
+        (void)busy;
+        why[0] = 0;   /* no message: the game starts with what the cache has */
+        return 0;
     }
     HANDLE h = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                            NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
