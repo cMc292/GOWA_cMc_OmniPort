@@ -10916,10 +10916,20 @@ int rsx_d3d12_prebuild_fragment_programs(const uint8_t* const* ucode, const uint
     }
     char mname[64];
     snprintf(mname, sizeof mname, "Local\\ps3recomp-prebuild-%016llx", (unsigned long long)ph);
-    HANDLE mx = CreateMutexA(NULL, FALSE, mname);
-    if (!mx || GetLastError() == ERROR_ALREADY_EXISTS) {
-        if (mx) CloseHandle(mx);
-        snprintf(why, why_len, "another build of the pixel shaders is running");
+    /* One build a file. If another process is building it (the launcher starts this one before its own build ends),
+     * wait for it instead of failing: the "another build ... is running" card aborted a half-done build and the
+     * game recompiled from zero next time. Waits up to ten minutes, then goes on anyway. */
+    HANDLE mx = NULL;
+    for (int tick = 0; tick < 1200; tick++) {
+        mx = CreateMutexA(NULL, FALSE, mname);
+        if (!mx) break;
+        if (GetLastError() != ERROR_ALREADY_EXISTS) break;
+        CloseHandle(mx); mx = NULL;
+        Sleep(500);
+    }
+    if (!mx) mx = CreateMutexA(NULL, FALSE, mname);
+    if (!mx) {
+        snprintf(why, why_len, "cannot create the build mutex");
         return -1;
     }
     HANDLE h = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
