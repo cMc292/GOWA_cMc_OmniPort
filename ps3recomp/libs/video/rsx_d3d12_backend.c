@@ -10929,13 +10929,9 @@ int rsx_d3d12_prebuild_fragment_programs(const uint8_t* const* ucode, const uint
         Sleep(500);
     }
     if (!mx) {
-        /* Still busy after the wait: go on anyway (the launcher's own build must not be left at 0%). */
         (void)busy;
-        mx = CreateMutexA(NULL, FALSE, mname);
-        if (!mx) {
-            snprintf(why, why_len, "cannot create the build mutex");
-            return -1;
-        }
+        why[0] = 0;   /* no message: the game starts with what the cache has */
+        return 0;
     }
     HANDLE h = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                            NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
