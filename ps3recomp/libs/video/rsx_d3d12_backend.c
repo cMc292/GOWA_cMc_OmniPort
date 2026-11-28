@@ -73,6 +73,9 @@
  * -----------------------------------------------------------------------*/
 
 #define FRAME_COUNT         2   /* double buffering */
+/* Buffers the swap chain has. Ascension-R (ps3recomp 301eb23b) keeps this apart from FRAME_COUNT:
+ * the frames in flight may outnumber the swap chain's images. */
+static u32 s_bufs = 2;
 #define MAX_VERTICES    393216  /* per-frame vertex buffer (dbgfont submits
                                  * ~7.5k verts/frame; leave generous headroom) */
 /* Per-frame index buffer of indexed VP draws, x2 parity. God of War: Ascension's gate takes
@@ -4166,7 +4169,7 @@ static int init_d3d12(u32 width, u32 height)
     sc_desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     sc_desc.SampleDesc.Count = 1;
     sc_desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    sc_desc.BufferCount = FRAME_COUNT;
+    sc_desc.BufferCount = s_bufs;
     sc_desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
     /* D3D12_VSYNC=0 presents with a sync interval of 0, but a windowed
      * flip-model swap chain still waits for the compositor, which runs at the
@@ -4201,6 +4204,7 @@ static int init_d3d12(u32 width, u32 height)
             sc2->lpVtbl->Release(sc2);
         }
     }
+    if (s_bufs != 2) printf("[D3D12] swap chain: %u buffers\n", s_bufs);
     if (FAILED(hr)) {
         printf("[D3D12] ERROR: CreateSwapChainForHwnd failed (0x%08lX)\n", hr);
         factory->lpVtbl->Release(factory);
