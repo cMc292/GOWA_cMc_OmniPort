@@ -5404,6 +5404,12 @@ static int pp_init(void)
 static void bb_resize(void)
 {
     u32 w = (u32)s_view_w, h = (u32)s_view_h;
+    /* The window's real client area: s_view_* can lag behind it (a maximised 4K window kept a 1080p swap
+     * chain, so FSR 3 saw render == display and stood aside; 2026-11-28). */
+    RECT rc;
+    if (s_d3d.view && GetClientRect(s_d3d.view, &rc) && rc.right > 0 && rc.bottom > 0) {
+        w = (u32)rc.right; h = (u32)rc.bottom;
+    }
     if (!w || !h) return;
     /* FSR 3 takes no render larger than the display: a view made smaller than the render
      * keeps a swap chain that big, and the flip stretches it down. */
