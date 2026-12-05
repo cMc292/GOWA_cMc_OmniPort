@@ -49,6 +49,30 @@
 | [E31](#e31) | Proceso | `printf` sin `fflush` no llega al log | 📝 |
 | [E32](#e32) | i18n | Desajuste de claves entre `.lang` | ✅ |
 | [E33](#e33) | Proceso | Namespace `Global\` en mutex sin privilegio | ✅ |
+| [E34](#e34) | Compilación | Escape hex greedy en un literal | ✅ |
+| [E35](#e35) | Launcher/UI | Discos descolocados por doble escala DPI | ✅ |
+| [E36](#e36) | Launcher/UI | `D2D1::RoundedRect` no existe con 6 argumentos | ✅ |
+| [E37](#e37) | Launcher/ACERCA DE | SHA-256 truncado en la columna de datos | ✅ |
+| [E38](#e38) | Launcher/ACERCA DE | Scroll con rueda no llega al final | ✅ |
+| [E39](#e39) | i18n | Créditos a símbolos al cambiar de idioma | ✅ |
+| [E40](#e40) | Launcher/F1 | Panel F1 sin identidad ni traducción | ✅ |
+| [E41](#e41) | Launcher/F1 | Panel F1 sin idioma con `--no-launcher` | ✅ |
+| [E42](#e42) | Overlay/Escape | Aviso de Escape borroso | ✅ |
+| [E43](#e43) | Overlay/Escape | Glifos de mando fijos en estilo PlayStation | ✅ |
+| [E44](#e44) | Overlay/Avisos | Avisos en inglés fijo y estilo viejo | ✅ |
+| [E45](#e45) | Overlay/Panel GC | Título del panel GC con mojibake | ✅ |
+| [E46](#e46) | Overlay/Panel GC | Imagen vieja al volver del panel oculto | ✅ |
+| [E47](#e47) | Overlay/Panel GC | Panel GC grande y sin tamaños | ✅ |
+| [E48](#e48) | Render/Texturas | copy-tex: vaciado del lote cada frame | ⏳ |
+| [E49](#e49) | Render/RT | rt-feedback: dibujo lee su propio target | ⏳ |
+| [E50](#e50) | VRAM/Texturas | Cargas de texturas de 4–16 s | ⏳ |
+| [E51](#e51) | Audio/SPU | Fallos de audio (SPU interpretado / downmix) | ⏳ |
+| [E52](#e52) | Render/Escalado | 1440p estirado a 4K (nitidez) | ⏳ |
+| [E53](#e53) | Shaders | Repack de caché de 22,4 s | ⏳ |
+| [E54](#e54) | Vértices | Anillo de vértices: 27 reinicios | ⏳ |
+| [E55](#e55) | Render/Vértices | VPFB: proyección sustituida | ⏳ |
+| [E56](#e56) | Guardado | cellSaveData error -4 | ⏳ |
+| [E57](#e57) | Launcher/Arranque | 9 i18n_init al arrancar | ⏳ |
 
 Estados: ✅ resuelto y verificado · ⏳ pendiente · 📝 lección de proceso (no es fallo del producto).
 
@@ -533,4 +557,245 @@ Select-String build2\logs\sessions\*.log -Pattern '\[precompile\]'   # una vez '
 - **Lección**: nunca poner `\x00XX` justo antes de un dígito hexadecimal (`0-9a-f`); y al traducir,
   usar el carácter literal.
 
+<a id="e35"></a>
+## E35 · Discos y anillos descolocados por doble escala DPI
 
+- **Área**: Launcher/UI.
+- **Síntoma**: Círculos y anillos «fantasma» en posiciones erróneas por las páginas.
+- **Causa raíz**: `disc`/`ring` multiplicaban la posición por `s_px` y el render target de D2D ya aplica el DPI: doble escala.
+- **Solución aplicada**: Usar DIPs crudos en `disc`/`ring` (sin `s_px`).
+- **Archivos**: port/launcher.cpp.
+- **Verificación**: Capturas de todas las páginas sin círculos sueltos.
+- **Lección**: El render target D2D aplica la escala DPI; multiplicarla otra vez descoloca la geometría.
+
+<a id="e36"></a>
+## E36 · No compila: `D2D1::RoundedRect` con seis argumentos
+
+- **Área**: Launcher/UI.
+- **Síntoma**: Error de compilación al construir un rectángulo redondeado.
+- **Causa raíz**: La sobrecarga `D2D1::RoundedRect(l,t,r,b,rx,ry)` no existe en la API de D2D1.
+- **Solución aplicada**: Construir `D2D1::RectF` y llamar `RoundedRect(rect, rr, rr)`; encapsulado en `round_fill`/`round_frame`.
+- **Archivos**: port/launcher.cpp.
+- **Verificación**: Compilación exit 0 y bordes redondeados correctos en pantalla.
+- **Lección**: Usar siempre los helpers del launcher en vez de la API cruda.
+
+<a id="e37"></a>
+## E37 · El SHA-256 del ejecutable se cortaba
+
+- **Área**: Launcher/ACERCA DE.
+- **Síntoma**: El hash de 64 caracteres aparecía truncado en ACERCA DE.
+- **Causa raíz**: La columna de valores era demasiado estrecha para un SHA-256.
+- **Solución aplicada**: El hash en su propia etiqueta y un párrafo a todo el ancho (`about_para`); el resto de datos en pares etiqueta/valor.
+- **Archivos**: port/ui_new.inc (`about_extra`).
+- **Verificación**: Captura con las 64 cifras visibles, comparadas con `Get-FileHash`.
+- **Lección**: Los datos largos necesitan su propio renglón; no forzarlos en una columna.
+
+<a id="e38"></a>
+## E38 · El scroll no llegaba al final (capturas)
+
+- **Área**: Launcher/ACERCA DE.
+- **Síntoma**: Con la rueda no se alcanzaba el pie de ACERCA DE para revisarlo.
+- **Causa raíz**: La captura moviendo la rueda es poco fiable (aceleración del ratón).
+- **Solución aplicada**: Hook `GOWA_UI_SCROLL9=1`: arranca la página desplazada al final, solo para capturas.
+- **Archivos**: port/ui_new.inc.
+- **Verificación**: Captura final con licencia y créditos visibles.
+- **Lección**: Para capturas, dejar un hook determinista en vez de depender del ratón.
+
+<a id="e39"></a>
+## E39 · Los créditos pasaban a símbolos al cambiar de idioma
+
+- **Área**: i18n.
+- **Síntoma**: Al cambiar de idioma, las cuatro líneas de créditos mostraban símbolos, en todos los idiomas.
+- **Causa raíz**: El array de créditos era `static` y guardaba punteros de `i18n_tr`, que apuntan dentro de `g_text`; `i18n_init` vacía el mapa y los punteros quedaban colgando.
+- **Solución aplicada**: Quitar `static`: las cuatro líneas se resuelven en cada dibujo.
+- **Archivos**: port/ui_new.inc (créditos), port/i18n.cpp.
+- **Verificación**: Siete cambios de idioma seguidos por el chip real (en→es→pt-BR→fr→de→it→auto→en) sin símbolos.
+- **Lección**: `i18n_tr` no devuelve copias: nunca cachear sus punteros entre llamadas.
+
+<a id="e40"></a>
+## E40 · El panel F1 no seguía la identidad ni los idiomas
+
+- **Área**: Launcher/F1.
+- **Síntoma**: Georgia en el título, textos fijos en español, valores crudos (`on`/`off`) y descripción cortada.
+- **Causa raíz**: El panel se escribió antes de la identidad del launcher y sin i18n.
+- **Solución aplicada**: Cinzel incrustada (RCDATA 103), paleta del launcher, rótulos/descripciones desde `opt.*`, valores con nombre (`panel.val.*`), claves `panel.*` propias y descripción con `text_wrap`.
+- **Archivos**: port/ingsettings.cpp, locale/*.lang.
+- **Verificación**: En juego; capturas del panel en es, en, de y fr.
+- **Lección**: Reutilizar las claves `opt.*` del launcher evita traducir dos veces lo mismo.
+
+<a id="e41"></a>
+## E41 · El panel F1 salía sin traducir con `--no-launcher`
+
+- **Área**: Launcher/F1.
+- **Síntoma**: Arrancando el juego sin el launcher, el panel F1 y los avisos caían a los respaldos.
+- **Causa raíz**: Con `--no-launcher` nadie llama a `i18n_init`.
+- **Solución aplicada**: `i18n_init(ps3_settings_str("launcher","language",…))` al abrir el panel; en el backend, `gowa_i18n_init` perezoso para avisos e indicador.
+- **Archivos**: port/ingsettings.cpp, port/i18n.cpp (`gowa_i18n_init`), backend.
+- **Verificación**: En juego sin launcher y con `GOWA_LAUNCHER_LANGUAGE=es`.
+- **Lección**: Todo subsistema que pinte texto debe asegurar i18n, no asumirlo.
+
+<a id="e42"></a>
+## E42 · El aviso de Escape salía borroso
+
+- **Área**: Overlay/Escape.
+- **Síntoma**: Texto poco nítido y aviso pequeño en 4K.
+- **Causa raíz**: El aviso se dibujaba en el lienzo del overlay de 640×480 con unidad `0,75·font_px` (tope 30) y se estiraba al presentar.
+- **Solución aplicada**: Lienzo del overlay a 1280×960 (`OV_W`/`OVD_H`) y unidad `1,2·font_px` (tope 46): el aviso llega a 1242 px y el texto se pinta a ~44 px, 1:1.
+- **Archivos**: ps3recomp/libs/video/rsx_d3d12_backend.c (`OV_W`, `OVD_H`, `ovd_render`).
+- **Verificación**: En juego; detalle ampliado del aviso con el texto nítido.
+- **Lección**: La nitidez del overlay depende de la resolución del lienzo, no del tamaño de la fuente.
+
+<a id="e43"></a>
+## E43 · Glifos PlayStation con mando Xbox
+
+- **Área**: Overlay/Escape.
+- **Síntoma**: El pie mostraba ✕/○ aunque el mando conectado fuera de Xbox.
+- **Causa raíz**: Los glifos estaban fijos en estilo PlayStation.
+- **Solución aplicada**: Familia del mando por la regla del juego (`gowa_textures_xbox_icons` vía puente C `gowa_ui_xbox_icons`): con Xbox, discos **A** verde y **B** rojo con la letra dentro; con PlayStation, ✕/○.
+- **Archivos**: ps3recomp/libs/video/rsx_d3d12_backend.c (`ovd_glyph`), port/launcher.cpp.
+- **Verificación**: En juego con mando Xbox (A/B); la rama PlayStation validada por el usuario.
+- **Lección**: Todo glifo de botón debe seguir la familia del mando conectado.
+
+<a id="e44"></a>
+## E44 · Los avisos estaban en inglés fijo y con el estilo viejo
+
+- **Área**: Overlay/Avisos.
+- **Síntoma**: «Borderless fullscreen», «Compiling shaders»… en inglés y con caja negra cuadrada.
+- **Causa raíz**: Los textos eran literales del código.
+- **Solución aplicada**: Claves `toast.*` (8) e `ind.*` (2) en 6 idiomas; caja redondeada de carbón con filete oro y texto crema; i18n perezoso y copia a buffer propio.
+- **Archivos**: ps3recomp/libs/video/rsx_d3d12_backend.c (`ov_render`, `ovl_i18n_once`).
+- **Verificación**: En juego: F10 con el launcher en es y en en.
+- **Lección**: El texto del overlay también es UI y se traduce.
+
+<a id="e45"></a>
+## E45 · El panel GC mostraba «GC Â· RENDIMIENTO»
+
+- **Área**: Overlay/Panel GC.
+- **Síntoma**: El separador «·» y las tildes salían como `Â·` / `Ã©`.
+- **Causa raíz**: El texto es UTF-8 y se pintaba con `ExtTextOutA` (ANSI).
+- **Solución aplicada**: `ovs_put`/`ovs_width` convierten a wide (`MultiByteToWideChar`) y usan `ExtTextOutW`.
+- **Archivos**: ps3recomp/libs/video/rsx_d3d12_backend.c (`ovs_put`, `ovs_width`).
+- **Verificación**: En juego: «GC · RENDIMIENTO» correcto.
+- **Lección**: En el backend, pintar texto siempre en wide; ANSI rompe acentos y «·».
+
+<a id="e46"></a>
+## E46 · Al volver del oculto se pintaba el tamaño anterior
+
+- **Área**: Overlay/Panel GC.
+- **Síntoma**: Al pasar de oculto a mínimo se veía un instante el panel grande antes del nuevo.
+- **Causa raíz**: La imagen del panel queda en memoria y el presentador la pintaba antes de que el hilo del panel rehiciera la nueva.
+- **Solución aplicada**: Etiquetar la imagen con su modo (`s_ovs_mode_img`) y no pintarla si no coincide con el tamaño actual.
+- **Archivos**: ps3recomp/libs/video/rsx_d3d12_backend.c (`ovs_copy`, `ov_render_panel`).
+- **Verificación**: Ráfaga de 6 capturas en la transición oculto→mínimo: ninguna muestra el panel viejo.
+- **Lección**: Con doble búfer entre hilos, la imagen debe viajar con su estado.
+
+<a id="e47"></a>
+## E47 · El panel GC ocupaba demasiado y no tenía tamaños
+
+- **Área**: Overlay/Panel GC.
+- **Síntoma**: Un único tamaño grande en pantalla, sin opción de mostrar solo el rendimiento.
+- **Causa raíz**: El tamaño derivaba solo de `font_px`.
+- **Solución aplicada**: Cuatro tamaños (**mínimo** = solo lecturas + gráfico, compacto, normal, grande) y **ocultar** en el mismo ciclo de F10; escalas 0,62/0,72/0,85/1,0 × 4/5, con recorte si no cabe en el lienzo 900×1150.
+- **Archivos**: ps3recomp/libs/video/rsx_d3d12_backend.c (`s_ovn_size`, `ov_render_panel`, handler de F10).
+- **Verificación**: En juego los cinco estados: normal, grande, oculto, mínimo y compacto.
+- **Lección**: El panel debe convivir con el HUD; el mínimo es la opción útil para jugar.
+
+<a id="e48"></a>
+## E48 · `[copy-tex]` fuerza un vaciado del lote cada fotograma (PENDIENTE)
+
+- **Área**: Render/Texturas.
+- **Síntoma**: Parpadeos de texturas.
+- **Evidencia**: 60–70 eventos por segundo, con ~697 registros esperando; primer evento en la línea 2357 del log del portable v0.1.7.
+- **Causa probable**: Una subida de textura pisa una textura que aún leen dibujos pendientes; el puerto fuerza «read records first» y rompe el batching cada frame.
+- **Plan**: Identificar la textura/registro implicados y si el parpadeo coincide con sus eventos; valorar doble búfer de esa textura.
+- **Estado**: PENDIENTE — analizado en `docs/notes/2026-12-05-analisis-portable-v0.1.7.md` (2026-12-05).
+
+<a id="e49"></a>
+## E49 · `[rt-feedback] op 983` lee su propio render target (PENDIENTE)
+
+- **Área**: Render/RT.
+- **Síntoma**: Parpadeo o estela en un efecto.
+- **Evidencia**: `op 983 unit 3 reads its own target 0x1D90000`; pico inicial de 32.636–49.914/s y luego 60/s.
+- **Causa probable**: Un dibujo muestrea el RT en el que dibuja; el puerto copia el RT (1,1 MB, 1280×720) y el efecto lee una copia.
+- **Plan**: Identificar el dibujo 983 (¿FMV/UI?) y decidir si el feedback es legítimo o hay que emularlo de otra forma (RT_FEEDBACK).
+- **Estado**: PENDIENTE — analizado en `docs/notes/2026-12-05-analisis-portable-v0.1.7.md` (2026-12-05).
+
+<a id="e50"></a>
+## E50 · Cargas de texturas de 4–16 s y pop-in (PENDIENTE)
+
+- **Área**: VRAM/Texturas.
+- **Síntoma**: «Tarda en cargar las texturas» y texturas que aparecen tarde.
+- **Evidencia**: 25 cargas de 4,0–15,7 s (≈152 s); el gestor mueve 55 MB–1,4 GB por carga; pool al 100 % (`room left 0,2 MB`), 6–63 MB de huecos, hasta 43 trims.
+- **Causa probable**: El pool de texturas emulado (memoria RSX) está al límite y compacta constantemente.
+- **Plan**: Revisar tamaño/evicción del pool y el umbral de compactación; medir las mismas cargas antes y después.
+- **Estado**: PENDIENTE — analizado en `docs/notes/2026-12-05-analisis-portable-v0.1.7.md` (2026-12-05).
+
+<a id="e51"></a>
+## E51 · Fallos de audio en sesiones largas (PENDIENTE)
+
+- **Área**: Audio/SPU.
+- **Síntoma**: Cortes o glitches de audio.
+- **Evidencia**: Dispositivo estéreo 2 canales con el juego en 6 (downmix); búfer 2.880 frames (60 ms), cola 30 ms; 24 bloques SPU interpretados (hasta 28,9 M llamadas; 1,7–1,9 M reales); `[mfc-list] STALL` ×32. Sin errores de audio en el log.
+- **Causa probable**: Hipótesis: mezclador en la SPU ejecutado por intérprete + inanición durante las ventanas de carga; agravado por el downmix y `steady_audio`.
+- **Plan**: Telemetría de xruns; medir con `SPU_INTERP_STATS`; revisar el búfer de 60 ms; comprobar si el fallo cae en las cargas grandes.
+- **Estado**: PENDIENTE — analizado en `docs/notes/2026-12-05-analisis-portable-v0.1.7.md` (2026-12-05).
+
+<a id="e52"></a>
+## E52 · Nitidez: 1440p estirado a 4K en el present (PENDIENTE)
+
+- **Área**: Render/Escalado.
+- **Síntoma**: Imagen blanda o inestable.
+- **Evidencia**: `scaler output: 2560x1440 into a 3840x2160 window (stretched at present)`; `output_resolution=2560x1440` con ventana borderless 4K.
+- **Causa probable**: Cadena de tres escalados: 1280×720 → 1920×1080 (render_scale 1,5) → FSR 1 → 2560×1440 → stretch → 3840×2160.
+- **Plan**: Alinear `output_resolution` con la ventana (o `auto`) y comparar; es configuración, no código.
+- **Estado**: PENDIENTE — analizado en `docs/notes/2026-12-05-analisis-portable-v0.1.7.md` (2026-12-05).
+
+<a id="e53"></a>
+## E53 · Repack de la caché de shaders de 22,4 s (PENDIENTE)
+
+- **Área**: Shaders.
+- **Síntoma**: Pico de CPU en segundo plano durante la partida.
+- **Evidencia**: `shader cache packed (the journal has grown): … 131,9 MB in 18,0 MB, 22,4 s`.
+- **Causa probable**: El journal crece al compilar shaders nuevos y se compacta entero.
+- **Plan**: Ver si el repack se puede trocear o programar en pausa.
+- **Estado**: PENDIENTE — analizado en `docs/notes/2026-12-05-analisis-portable-v0.1.7.md` (2026-12-05).
+
+<a id="e54"></a>
+## E54 · Reinicios del anillo residente y lotes a conversión CPU (PENDIENTE)
+
+- **Área**: Vértices.
+- **Síntoma**: Geometría resubida; posible tirón.
+- **Evidencia**: `[vtx-kept]` 27 reinicios del anillo (224 MB + 100 MB); 32.768 fills; 906 lotes a `index buffer full`.
+- **Causa probable**: El anillo residente se queda corto para el flujo del título; el index buffer llena y cae a la conversión por CPU.
+- **Plan**: Medir si los reinicios coinciden con tirones; revisar `VP_MAX_INDICES` y el tamaño del anillo.
+- **Estado**: PENDIENTE — analizado en `docs/notes/2026-12-05-analisis-portable-v0.1.7.md` (2026-12-05).
+
+<a id="e55"></a>
+## E55 · `[VPFB] fallback proj` en algunos dibujos (PENDIENTE)
+
+- **Área**: Render/Vértices.
+- **Síntoma**: Posible deformación en 6 dibujos.
+- **Evidencia**: `[VPFB] fallback proj on draw slot … (c00≈-0,196)`.
+- **Causa probable**: El puerto sustituye la matriz de proyección cuando el caso no encaja.
+- **Plan**: Revisar el caso y confirmar que no deforma la geometría.
+- **Estado**: PENDIENTE — analizado en `docs/notes/2026-12-05-analisis-portable-v0.1.7.md` (2026-12-05).
+
+<a id="e56"></a>
+## E56 · `cellSaveData` stat callback error -4 (PENDIENTE)
+
+- **Área**: Guardado.
+- **Síntoma**: Fallos al consultar el guardado.
+- **Evidencia**: 3 líneas `[cellSaveData] stat callback returned error -4`; 403 líneas de save data.
+- **Causa probable**: Por confirmar (¿directorio PROFDATA?).
+- **Plan**: Reproducir con un guardado nuevo y revisar el directorio.
+- **Estado**: PENDIENTE — analizado en `docs/notes/2026-12-05-analisis-portable-v0.1.7.md` (2026-12-05).
+
+<a id="e57"></a>
+## E57 · Nueve inicializaciones de idioma al arrancar (PENDIENTE)
+
+- **Área**: Launcher/Arranque.
+- **Síntoma**: El arranque recorre varios idiomas.
+- **Evidencia**: `[i18n] selected=en → es → pt-BR → fr → de → it → auto×3` en el log del portable.
+- **Causa probable**: Por confirmar: ¿clics de idioma al inicio o algo que recorre todos?
+- **Plan**: Confirmar si fue manual; si no, revisar el arranque del launcher.
+- **Estado**: PENDIENTE — analizado en `docs/notes/2026-12-05-analisis-portable-v0.1.7.md` (2026-12-05).
