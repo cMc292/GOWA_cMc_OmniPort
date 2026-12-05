@@ -20,7 +20,7 @@
 | Checksums | `SHA256SUMS-v0.1.7.txt` |
 | Cuerpo del release | `docs\notes\RELEASE-NOTES-v0.1.7.md` — **ya está rellenado: se pega tal cual** |
 | Página del release | `https://github.com/cMc292/GOWA_cMc_OmniPort/releases/tag/v0.1.7` |
-| `python` / `git` / `gh` | 3.12.10 · 2.55.0 · **no instalado** |
+| `python` / `git` / `gh` | 3.12.10 · 2.55.0 · 2.101.0 (autenticado como cMc292) |
 
 **Comandos, en orden** (PowerShell, desde la raíz del repositorio):
 
@@ -165,13 +165,15 @@ gh release create v0.1.7 `
 | Dato | Valor |
 |---|---|
 | Versión | v0.1.7 (`port\version.h` y `build_pkg.py`) |
-| Rama | `perf-present` (árbol con cambios pendientes de commitear) |
+| Rama | `perf-present` publicada (commit `f4d132b`) |
 | Ejecutable | 2026-12-05 00:03:17 · 106.208.256 bytes |
 | SHA-256 del exe | `B5F180C495BB8D51C951BF05BCFDDB29786631B0620FD25EAB6E3A20DB0A36BB` |
-| Cuerpo del release | `docs\notes\RELEASE-NOTES-v0.1.7.md` (listo) |
-| Tags publicados | `v0.1.5`, `v0.1.6` |
-| ZIP en `dist\` | pendiente de generar |
-| `gh` | no instalado |
+| Cuerpo del release | `docs\notes\RELEASE-NOTES-v0.1.7.md` (publicado tal cual) |
+| Tags publicados | `v0.1.5`, `v0.1.6`, `v0.1.7` |
+| ZIP en `dist\` | `GOWA_cMc_OmniPort-v0.1.7-Windows-x64.zip` · 273.048.195 B · `e003bdb5e4d48c1969e6d652ca73c0bb6de73d1d698680b978c505b58840d4ec` |
+| Checksums | `SHA256SUMS-v0.1.7.txt` (junto al ZIP y adjunto al release) |
+| Release | <https://github.com/cMc292/GOWA_cMc_OmniPort/releases/tag/v0.1.7> (sin borrador) |
+| `gh` | 2.101.0, autenticado como cMc292 (el del entorno, fuera del PATH) |
 
 Cambios de la sesión de estética y traducción (2026-12-04/05), ya incluidos en
 `docs\notes\RELEASE-NOTES-v0.1.7.md`, en la plantilla del README y en la página ACERCA DE:
