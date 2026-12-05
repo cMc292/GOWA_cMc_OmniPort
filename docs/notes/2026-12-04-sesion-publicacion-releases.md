@@ -165,15 +165,19 @@ gh release create v0.1.7 `
 | Dato | Valor |
 |---|---|
 | Versión | v0.1.7 (`port\version.h` y `build_pkg.py`) |
-| Rama | `perf-present` publicada (commit `f4d132b`) |
+| Rama | `perf-present` publicada (commit del release `f4d132b`; documentación después en `c17a160`) |
 | Ejecutable | 2026-12-05 00:03:17 · 106.208.256 bytes |
 | SHA-256 del exe | `B5F180C495BB8D51C951BF05BCFDDB29786631B0620FD25EAB6E3A20DB0A36BB` |
-| Cuerpo del release | `docs\notes\RELEASE-NOTES-v0.1.7.md` (publicado tal cual) |
+| Cuerpo del release | `docs\notes\RELEASE-NOTES-v0.1.7.md` (publicado tal cual, con FSR 4.1.2, generación de fotogramas y HDR) |
 | Tags publicados | `v0.1.5`, `v0.1.6`, `v0.1.7` |
-| ZIP en `dist\` | `GOWA_cMc_OmniPort-v0.1.7-Windows-x64.zip` · 273.048.195 B · `e003bdb5e4d48c1969e6d652ca73c0bb6de73d1d698680b978c505b58840d4ec` |
+| ZIP en `dist\` | `GOWA_cMc_OmniPort-v0.1.7-Windows-x64.zip` · 273.049.050 B · `0c029d73e7665454c4a66788db648aaf6bbcc85dee017c40dc4c1c20db291ef7` |
 | Checksums | `SHA256SUMS-v0.1.7.txt` (junto al ZIP y adjunto al release) |
 | Release | <https://github.com/cMc292/GOWA_cMc_OmniPort/releases/tag/v0.1.7> (sin borrador) |
 | `gh` | 2.101.0, autenticado como cMc292 (el del entorno, fuera del PATH) |
+
+Los assets se sustituyeron el 2026-12-05 con el mismo ejecutable y el README del paquete
+corregido (FSR 4.1.2, Frame Generation, HDR y la lista sin XeSS): había 0 descargas y el hash del
+exe no cambia, solo el del ZIP.
 
 Cambios de la sesión de estética y traducción (2026-12-04/05), ya incluidos en
 `docs\notes\RELEASE-NOTES-v0.1.7.md`, en la plantilla del README y en la página ACERCA DE:
