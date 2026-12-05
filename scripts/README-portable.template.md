@@ -80,6 +80,35 @@ Repositorio y versiones:
 - **Informes:** `GOWA-cMc.exe --report` genera un ZIP con los logs y tus rutas
   ocultas.
 
+### Gráficos: FSR 4.1.2, generación de fotogramas y HDR
+
+- **Escalado:** Bilineal, Bilineal nítido, AMD FSR 1, **AMD FSR 3.1** y
+  **AMD FSR 4.1**, en el launcher y en el panel F1. El ejecutable elige la más
+  reciente que ofrezcan la tarjeta y su controlador: el **escalador ML de
+  FSR 4.1.2** en AMD Radeon RX 6000 y posteriores (en las RX 6000, controlador
+  26.10.1 o posterior), y **FSR 3.1** (3.1.6) en cualquier otra GPU. FSR 4.1 deja
+  bordes y líneas finas más limpios; FSR 3.1 conserva algo más de nitidez en las
+  texturas y cuesta menos.
+- **Generación de fotogramas** (apagada por defecto): duplica los fotogramas que
+  llegan a la pantalla —30 a 60 Hz, 60 a 120 Hz— con los vectores de movimiento,
+  la profundidad y el jitter de FSR. El juego queda a la mitad del refresco del
+  monitor, así que conviene **VSync**; por debajo de 25 FPS se aparta sola, y
+  `graphics.frame_generation_refresh` fija el ritmo a mano para pantallas VRR.
+  Necesita el parche **Disable MLAA** activo y el **motion blur** del juego sin
+  desactivar: de sus pases salen los vectores.
+- **Resolución interna** (720p, 1080p, 1440p, 4K o la ventana) y **resolución de
+  salida de los escaladores** (auto, 720p–4K): la escena se dibuja a la
+  resolución que elijas y FSR la lleva al tamaño de la ventana.
+- **FSR 4 en color lineal** (`graphics.fsr_linear`): un pase extra para que
+  vibrance, contraste y nitidez mantengan su aspecto con el escalador ML.
+- **HDR10**, con brillo máximo y blanco de papel, en una pantalla que Windows
+  tenga en HDR.
+- **Movimiento y latencia:** **VSync**, **baja latencia** (un fotograma en
+  vuelo), límite de **20/30/120/144 FPS** y **contador de FPS** con la carga de
+  CPU, GPU, PPU, SPU y RSX.
+- **Sin XeSS:** el escalado solo ofrece FSR; la generación de fotogramas de XeSS
+  queda en un aviso y el valor `xess` del `.ini` migra a FSR 4.1 o 3.1.
+
 ## Descarga e instalación
 
 1. Descarga el ZIP desde la página de releases.
