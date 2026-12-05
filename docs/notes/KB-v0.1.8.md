@@ -84,6 +84,9 @@ Estas reglas no se negocian; vienen de `REGLAS.md`/`CLAUDE.md` y de la disciplin
 
 ## 4. Entorno, compilación y verificación
 
+> **v0.1.8:** se compila en el árbol **`build_v0.1.8`** con `GOWA_BUILD_DIR=build_v0.1.8`; `build2`
+> es la referencia congelada de v0.1.7 (guarda el exe publicado) y **no** se recompila.
+
 ### Compilar
 
 ```powershell
