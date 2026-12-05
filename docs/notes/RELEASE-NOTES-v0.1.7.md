@@ -88,10 +88,10 @@ overlay** van traducidos, y **XeSS sale del escalado**: quedan **FSR 4.1 (escala
 ### Gráficos: FSR 4.1.2, generación de fotogramas y HDR
 
 - **Escalado:** Bilineal, Bilineal nítido, AMD FSR 1, **AMD FSR 3.1** y **AMD FSR 4.1**, en el
-  launcher y en el panel F1. El ejecutable elige la más reciente que ofrezcan la tarjeta y su
-  controlador: el **escalador ML de FSR 4.1.2** en AMD Radeon RX 6000 y posteriores (en las RX 6000,
-  controlador 26.10.1 o posterior), y **FSR 3.1** (3.1.6) en cualquier otra GPU. FSR 4.1 deja bordes
-  y líneas finas más limpios; FSR 3.1 conserva algo más de nitidez en las texturas y cuesta menos.
+  launcher y en el panel F1. Con **FSR 4.1** se fija el **escalador ML 4.1.2**, en AMD Radeon RX 6000
+  y posteriores (en las RX 6000, controlador 26.10.1 o posterior); con **FSR 3.1** se usa el
+  escalador temporal **3.1.6**, que funciona en cualquier GPU. FSR 4.1 deja bordes y líneas finas más
+  limpios; FSR 3.1 conserva algo más de nitidez en las texturas y cuesta menos a la GPU.
 - **Generación de fotogramas** (apagada por defecto): duplica los fotogramas que llegan a la
   pantalla —30 a 60 Hz, 60 a 120 Hz— con los vectores de movimiento, la profundidad y el jitter de
   FSR. El juego queda a la mitad del refresco del monitor, así que conviene **VSync**; por debajo de
