@@ -21,30 +21,30 @@ Repositorio y versiones:
 > [!IMPORTANT]
 > Este paquete **no contiene archivos del juego**. Necesitas tu propia copia legítima de
 > **BCUS98232 1.12** con su Update. No se incluye `GOWA.elf`: se genera en la primera ejecución.
-> Consulta [Legal](#legal).
+> Consulta [Legal](#user-content-legal).
 
 **Novedades de v0.1.7:** el panel de ajustes **F1** y el **aviso de Escape** estrenan la identidad del
 launcher (Cinzel, paleta, insignias), el **panel GC** pasa a cuatro tamaños, todos los **avisos del
 overlay** van traducidos, y **XeSS sale del escalado**: quedan **FSR 4.1 (escalador ML 4.1.2)** y
 **FSR 3.1**, con la **generación de fotogramas** de FSR.
 
-## Contenido
+## Contenido <a id="user-content-contenido"></a>
 
-- [Estado](#estado)
-- [Características](#características)
-- [Descarga e instalación](#descarga-e-instalación)
-- [Requisitos](#requisitos)
-- [Primera ejecución](#primera-ejecución)
-- [Mods](#mods)
-- [Controles](#controles)
-- [Solución de problemas](#solución-de-problemas)
-- [Preguntas frecuentes](#preguntas-frecuentes)
-- [Legal](#legal)
-- [Créditos](#créditos)
-- [Licencia](#licencia)
-- [Información de la build](#información-de-la-build)
+- [Estado](#user-content-estado)
+- [Características](#user-content-características)
+- [Descarga e instalación](#user-content-descarga-e-instalación)
+- [Requisitos](#user-content-requisitos)
+- [Primera ejecución](#user-content-primera-ejecución)
+- [Mods](#user-content-mods)
+- [Controles](#user-content-controles)
+- [Solución de problemas](#user-content-solución-de-problemas)
+- [Preguntas frecuentes](#user-content-preguntas-frecuentes)
+- [Legal](#user-content-legal)
+- [Créditos](#user-content-créditos)
+- [Licencia](#user-content-licencia)
+- [Información de la build](#user-content-información-de-la-build)
 
-## Estado
+## Estado <a id="user-content-estado"></a>
 
 - **Juego:** God of War: Ascension **BCUS98232 1.12**, con su Update instalado en RPCS3.
 - **Plataforma:** Windows 10 u 11, 64 bits.
@@ -54,7 +54,7 @@ overlay** van traducidos, y **XeSS sale del escalado**: quedan **FSR 4.1 (escala
 - **Paquete:** portable, sin instalador. La configuración, los logs y el caché quedan junto al
   ejecutable gracias a `portable.txt`.
 
-## Características
+## Características <a id="user-content-características"></a>
 
 - **Launcher cMc:** 11 páginas para gráficos, pantalla, controles, parches, cheats, mods, sistema,
   trofeos, acerca de y log.
@@ -109,7 +109,7 @@ overlay** van traducidos, y **XeSS sale del escalado**: quedan **FSR 4.1 (escala
 - **Sin XeSS desde v0.1.7:** el escalado solo ofrece FSR; la generación de fotogramas de XeSS queda
   en un aviso y el valor `xess` del `.ini` migra a FSR 4.1 o 3.1.
 
-## Descarga e instalación
+## Descarga e instalación <a id="user-content-descarga-e-instalación"></a>
 
 1. Descarga el ZIP desde la página de releases.
 2. Comprueba el SHA-256 con el archivo `SHA256SUMS-v0.1.7.txt` incluido en el release.
@@ -126,7 +126,7 @@ el caché sigan junto al ejecutable.
 El release incluye `recomplauncher.json` en la raíz del ZIP con el nombre del proyecto, el
 repositorio, el ejecutable y las rutas de configuración y guardados.
 
-## Requisitos
+## Requisitos <a id="user-content-requisitos"></a>
 
 - Windows 10 u 11, 64 bits.
 - CPU con AVX2 y FMA.
@@ -136,7 +136,7 @@ repositorio, el ejecutable y las rutas de configuración y guardados.
 
 El paquete no incluye el juego, licencias, `PS3_GAME`, `*.psarc`, `EBOOT`, vídeos ni trofeos.
 
-## Primera ejecución
+## Primera ejecución <a id="user-content-primera-ejecución"></a>
 
 1. Ejecuta `GOWA-cMc.exe`.
 2. En **SISTEMA**, elige la carpeta que contiene **`PS3_GAME`**. No elijas `Update\BCUS98232`:
@@ -149,7 +149,7 @@ El paquete no incluye el juego, licencias, `PS3_GAME`, `*.psarc`, `EBOOT`, víde
 
 Si ya tienes un `GOWA.elf`, usa **USAR GOWA.ELF...** en SISTEMA.
 
-## Mods
+## Mods <a id="user-content-mods"></a>
 
 El paquete incluye una carpeta `mods` funcional, con `skip-intro` ya convertido al formato del port:
 
@@ -168,7 +168,7 @@ mods\skip-intro\archive\INTRO\BOOT_BCUS98232.TXT
 
 `skip-intro` salta los avisos y logos iniciales. Se puede desactivar en MODS.
 
-## Controles
+## Controles <a id="user-content-controles"></a>
 
 | Tecla | Acción |
 |---|---|
@@ -181,7 +181,7 @@ mods\skip-intro\archive\INTRO\BOOT_BCUS98232.TXT
 El launcher se controla con ratón y teclado; los mandos Xbox y PlayStation se configuran en
 **CONTROLES**.
 
-## Solución de problemas
+## Solución de problemas <a id="user-content-solución-de-problemas"></a>
 
 ### Se queda en COMPILANDO SHADERS
 
@@ -228,7 +228,7 @@ Extrae el paquete en una ruta más corta. No uses una carpeta con una ruta muy p
 
 En SISTEMA elige manualmente la carpeta que contiene `PS3_GAME`. No elijas `Update\BCUS98232`.
 
-## Preguntas frecuentes
+## Preguntas frecuentes <a id="user-content-preguntas-frecuentes"></a>
 
 ### ¿Es una versión oficial de PC?
 
@@ -258,7 +258,7 @@ Sí. La carpeta `mods` está incluida y es funcional. Añade carpetas o `.zip` y
 Porque compila los shaders del juego. Es un proceso único por versión; después se usa el caché
 generado.
 
-## Legal
+## Legal <a id="user-content-legal"></a>
 
 Aviso legal
 
@@ -271,7 +271,7 @@ ofrece para usarse con una copia legítima y la licencia MIT del proyecto no la 
 God of War es una marca de Sony Interactive Entertainment LLC / Santa Monica Studio. Proyecto de
 aficionados, sin ánimo de lucro, no afiliado a Sony.
 
-## Créditos
+## Créditos <a id="user-content-créditos"></a>
 
 - **Motor y runtime:** ps3recomp — © 2026 Ned Heller / sp00nznet (MIT):
   <https://github.com/sp00nznet/ps3recomp>
@@ -285,12 +285,12 @@ aficionados, sin ánimo de lucro, no afiliado a Sony.
 El texto íntegro de las licencias de terceros está en `LICENSES/`, `THIRD-PARTY.txt` y
 `THIRD_PARTY_NOTICES.md`. La oferta de fuente de FFmpeg está en `SOURCE_OFFER.txt`.
 
-## Licencia
+## Licencia <a id="user-content-licencia"></a>
 
 El código del proyecto está bajo la licencia **MIT**; consulta `LICENSE`.
 La licencia MIT **no cubre** el juego ni el código derivado de él.
 
-## Información de la build
+## Información de la build <a id="user-content-información-de-la-build"></a>
 
 ```text
 Paquete:      v0.1.7

@@ -20,29 +20,29 @@ Repositorio: <https://github.com/cMc292/GOWA_cMc_OmniPort>
 
 > [!IMPORTANT]
 > Este repositorio no contiene archivos del juego. El port se construye y se
-> ejecuta con tu propia copia legítima. Consulta [Legal](#legal).
+> ejecuta con tu propia copia legítima. Consulta [Legal](#user-content-legal).
 
 <a href="https://recomplauncher.com/game/gowa-cmc-omniport"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## Contenido
+## Contenido <a id="user-content-contenido"></a>
 
-- [Estado](#estado)
-- [Características](#características)
-- [Descarga](#descarga)
-- [Requisitos](#requisitos)
-- [Primera ejecución](#primera-ejecución)
-- [Compilar desde el código](#compilar-desde-el-código)
-- [Mods](#mods)
-- [Controles](#controles)
-- [Informes de problemas](#informes-de-problemas)
-- [Cómo funciona](#cómo-funciona)
-- [Estructura del proyecto](#estructura-del-proyecto)
-- [Preguntas frecuentes](#preguntas-frecuentes)
-- [Legal](#legal)
-- [Créditos](#créditos)
-- [Licencia](#licencia)
+- [Estado](#user-content-estado)
+- [Características](#user-content-características)
+- [Descarga](#user-content-descarga)
+- [Requisitos](#user-content-requisitos)
+- [Primera ejecución](#user-content-primera-ejecución)
+- [Compilar desde el código](#user-content-compilar-desde-el-código)
+- [Mods](#user-content-mods)
+- [Controles](#user-content-controles)
+- [Informes de problemas](#user-content-informes-de-problemas)
+- [Cómo funciona](#user-content-cómo-funciona)
+- [Estructura del proyecto](#user-content-estructura-del-proyecto)
+- [Preguntas frecuentes](#user-content-preguntas-frecuentes)
+- [Legal](#user-content-legal)
+- [Créditos](#user-content-créditos)
+- [Licencia](#user-content-licencia)
 
-## Estado
+## Estado <a id="user-content-estado"></a>
 
 - **Juego:** God of War: Ascension **BCUS98232 1.12**, con su Update.
 - **Plataforma:** Windows 10 u 11, 64 bits.
@@ -52,7 +52,7 @@ Repositorio: <https://github.com/cMc292/GOWA_cMc_OmniPort>
 - **Paquete:** portable, sin instalador; la configuración, los logs y el caché
   quedan junto al ejecutable gracias a `portable.txt`.
 
-## Características
+## Características <a id="user-content-características"></a>
 
 - **Launcher cMc:** páginas de gráficos, pantalla, controles, parches, cheats,
   mods, sistema, avanzado, log y trofeos.
@@ -99,7 +99,7 @@ Repositorio: <https://github.com/cMc292/GOWA_cMc_OmniPort>
 - **Sin XeSS:** el escalado solo ofrece FSR; la generación de fotogramas de XeSS
   queda en un aviso y el valor `xess` del `.ini` migra a FSR 4.1 o 3.1.
 
-## Descarga
+## Descarga <a id="user-content-descarga"></a>
 
 La página de releases publica el paquete portable. No contiene `PS3_GAME`,
 `*.psarc`, `EBOOT`, vídeos, trofeos, claves ni licencias de la consola.
@@ -123,7 +123,7 @@ También puedes instalar y actualizar el Release desde
 [RecompLauncher](https://recomplauncher.com/game/gowa-cmc-omniport).
 El paquete incluye `recomplauncher.json` para esa integración.
 
-## Requisitos
+## Requisitos <a id="user-content-requisitos"></a>
 
 - Windows 10 u 11, 64 bits.
 - CPU con AVX2 y FMA.
@@ -131,7 +131,7 @@ El paquete incluye `recomplauncher.json` para esa integración.
 - Tu copia legítima de **BCUS98232 1.12** con el Update `1.04–1.12`.
 - RPCS3 para descifrar la primera vez, o tu propio `GOWA.elf`.
 
-## Primera ejecución
+## Primera ejecución <a id="user-content-primera-ejecución"></a>
 
 1. Extrae el ZIP en una **ruta corta** (`C:\GOWA`, el Escritorio).
    Evita rutas profundas: Windows y el juego tienen un límite práctico de
@@ -145,7 +145,7 @@ El paquete incluye `recomplauncher.json` para esa integración.
 
 Si ya tienes un `GOWA.elf`, usa **USAR GOWA.ELF...** en SISTEMA.
 
-## Compilar desde el código
+## Compilar desde el código <a id="user-content-compilar-desde-el-código"></a>
 
 Requisitos de compilación: Git, CMake, Ninja, Visual Studio con el compilador
 C++ de Clang para Windows, Windows SDK, Python y FFmpeg compartido en `_src\ffmpeg`.
@@ -158,7 +158,7 @@ tools\python\python.exe scripts\gowa.py build --jobs 8
 El ejecutable sale en `build\GOWA-cMc.exe`. Consulta
 [BUILD.md](BUILD.md) para las dependencias locales y el empaquetado.
 
-## Mods
+## Mods <a id="user-content-mods"></a>
 
 El port lee la carpeta `mods` situada junto a la configuración. Un mod puede ser
 una carpeta o un `.zip`; el launcher lo lista en **MODS**, donde se activa,
@@ -175,7 +175,7 @@ USRDIR\...
 El paquete incluye `skip-intro` convertido a este formato, con dos entries
 `BOOT_*.TXT` vacíos. Los mods son solo archivos: no se ejecuta código de un mod.
 
-## Controles
+## Controles <a id="user-content-controles"></a>
 
 | Tecla | Acción |
 |---|---|
@@ -185,13 +185,13 @@ El paquete incluye `skip-intro` convertido a este formato, con dos entries
 | `F9` | Releer texturas |
 | `ESC` | Cerrar el juego, si está activado en SISTEMA |
 
-## Informes de problemas
+## Informes de problemas <a id="user-content-informes-de-problemas"></a>
 
 `GOWA-cMc.exe --report` genera un ZIP con los logs, la configuración y los datos
 del sistema. Las rutas, el usuario y el nombre del PC se ocultan. No se incluye
 ningún archivo del juego.
 
-## Cómo funciona
+## Cómo funciona <a id="user-content-cómo-funciona"></a>
 
 1. `gowa.py lift` traduce el código PPU de `GOWA.elf` a C++; el build hace lo
    mismo con los programas SPU y los job modules.
@@ -204,7 +204,7 @@ ningún archivo del juego.
 5. El código SPU no traducido se ejecuta en un intérprete; la sesión lo registra
    y el siguiente `lift` lo incorpora.
 
-## Estructura del proyecto
+## Estructura del proyecto <a id="user-content-estructura-del-proyecto"></a>
 
 ```text
 port/          entrada, launcher y código específico del juego
@@ -219,7 +219,7 @@ _src/          FFmpeg y SDL3 locales
 locale/        textos del launcher
 ```
 
-## Preguntas frecuentes
+## Preguntas frecuentes <a id="user-content-preguntas-frecuentes"></a>
 
 ### ¿Es una versión oficial de PC?
 
@@ -251,7 +251,7 @@ actívalos en MODS.
 Porque compila los shaders del juego. Es un proceso único por versión; después
 se usa el caché generado.
 
-## Legal
+## Legal <a id="user-content-legal"></a>
 
 Aviso legal
 
@@ -261,7 +261,7 @@ El ejecutable contiene código traducido del juego, obra derivada de God of War:
 
 God of War es una marca de Sony Interactive Entertainment LLC / Santa Monica Studio. Proyecto de aficionados, sin ánimo de lucro, no afiliado a Sony.
 
-## Créditos
+## Créditos <a id="user-content-créditos"></a>
 
 - **Ascension-R** — código base heredado (Ryan Bagas, MIT):
   <https://github.com/rigaz29/Ascension-R>
@@ -276,7 +276,7 @@ God of War es una marca de Sony Interactive Entertainment LLC / Santa Monica Stu
 
 Lee `CREDITOS.md`, `LICENSE`, `THIRD-PARTY.txt`, `LICENSES/` y
 `THIRD_PARTY_NOTICES.md` antes de redistribuir.
-## Licencia
+## Licencia <a id="user-content-licencia"></a>
 
 El código del proyecto está bajo la licencia **MIT**; consulta `LICENSE`.
 La licencia MIT **no cubre** el juego ni el código derivado de él.

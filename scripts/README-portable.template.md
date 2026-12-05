@@ -22,27 +22,27 @@ Repositorio y versiones:
 > [!IMPORTANT]
 > Este paquete **no contiene archivos del juego**. Necesitas tu propia copia
 > legítima de **BCUS98232 1.12** con su Update. No se incluye `GOWA.elf`:
-> se genera en la primera ejecución. Consulta [Legal](#legal).
+> se genera en la primera ejecución. Consulta [Legal](#user-content-legal).
 
 <a href="https://recomplauncher.com/game/gowa-cmc-omniport"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-## Contenido
+## Contenido <a id="user-content-contenido"></a>
 
-- [Estado](#estado)
-- [Características](#características)
-- [Descarga e instalación](#descarga-e-instalación)
-- [Requisitos](#requisitos)
-- [Primera ejecución](#primera-ejecución)
-- [Mods](#mods)
-- [Controles](#controles)
-- [Solución de problemas](#solución-de-problemas)
-- [Preguntas frecuentes](#preguntas-frecuentes)
-- [Legal](#legal)
-- [Créditos](#créditos)
-- [Licencia](#licencia)
-- [Información de la build](#información-de-la-build)
+- [Estado](#user-content-estado)
+- [Características](#user-content-características)
+- [Descarga e instalación](#user-content-descarga-e-instalación)
+- [Requisitos](#user-content-requisitos)
+- [Primera ejecución](#user-content-primera-ejecución)
+- [Mods](#user-content-mods)
+- [Controles](#user-content-controles)
+- [Solución de problemas](#user-content-solución-de-problemas)
+- [Preguntas frecuentes](#user-content-preguntas-frecuentes)
+- [Legal](#user-content-legal)
+- [Créditos](#user-content-créditos)
+- [Licencia](#user-content-licencia)
+- [Información de la build](#user-content-información-de-la-build)
 
-## Estado
+## Estado <a id="user-content-estado"></a>
 
 - **Juego:** God of War: Ascension **BCUS98232 1.12**, con su Update instalado
   en RPCS3.
@@ -53,7 +53,7 @@ Repositorio y versiones:
 - **Paquete:** portable, sin instalador. La configuración, los logs y el caché
   quedan junto al ejecutable gracias a `portable.txt`.
 
-## Características
+## Características <a id="user-content-características"></a>
 
 - **Launcher cMc:** 11 páginas para gráficos, pantalla, controles, parches,
   cheats, mods, sistema, avanzado, log y trofeos.
@@ -109,7 +109,7 @@ Repositorio y versiones:
 - **Sin XeSS:** el escalado solo ofrece FSR; la generación de fotogramas de XeSS
   queda en un aviso y el valor `xess` del `.ini` migra a FSR 4.1 o 3.1.
 
-## Descarga e instalación
+## Descarga e instalación <a id="user-content-descarga-e-instalación"></a>
 
 1. Descarga el ZIP desde la página de releases.
 2. Extrae el ZIP en una **ruta corta**, por ejemplo `C:\GOWA` o el Escritorio.
@@ -128,7 +128,7 @@ También puedes instalar y actualizar el Release desde
 [RecompLauncher](https://recomplauncher.com/game/gowa-cmc-omniport).
 El paquete incluye `recomplauncher.json` para esa integración.
 
-## Requisitos
+## Requisitos <a id="user-content-requisitos"></a>
 
 - Windows 10 u 11, 64 bits.
 - CPU con AVX2 y FMA.
@@ -139,7 +139,7 @@ El paquete incluye `recomplauncher.json` para esa integración.
 El paquete no incluye el juego, licencias, `PS3_GAME`, `*.psarc`, `EBOOT`,
 vídeos ni trofeos.
 
-## Primera ejecución
+## Primera ejecución <a id="user-content-primera-ejecución"></a>
 
 1. Ejecuta `GOWA-cMc.exe`.
 2. En **SISTEMA**, elige la carpeta que contiene **`PS3_GAME`**.
@@ -154,7 +154,7 @@ vídeos ni trofeos.
 
 Si ya tienes un `GOWA.elf`, usa **USAR GOWA.ELF...** en SISTEMA.
 
-## Mods
+## Mods <a id="user-content-mods"></a>
 
 El paquete incluye una carpeta `mods` funcional, con `skip-intro` ya convertido
 al formato del port:
@@ -175,7 +175,7 @@ mods\skip-intro\archive\INTRO\BOOT_BCUS98232.TXT
 
 `skip-intro` salta los avisos y logos iniciales. Se puede desactivar en MODS.
 
-## Controles
+## Controles <a id="user-content-controles"></a>
 
 | Tecla | Acción |
 |---|---|
@@ -188,7 +188,7 @@ mods\skip-intro\archive\INTRO\BOOT_BCUS98232.TXT
 El launcher se controla con ratón y teclado; los mandos Xbox y PlayStation se
 configuran en **CONTROLES**.
 
-## Solución de problemas
+## Solución de problemas <a id="user-content-solución-de-problemas"></a>
 
 ### Se queda en COMPILANDO SHADERS
 
@@ -234,7 +234,7 @@ profunda.
 En SISTEMA elige manualmente la carpeta que contiene `PS3_GAME`. No elijas
 `Update\BCUS98232`.
 
-## Preguntas frecuentes
+## Preguntas frecuentes <a id="user-content-preguntas-frecuentes"></a>
 
 ### ¿Es una versión oficial de PC?
 
@@ -266,7 +266,7 @@ actívalos en MODS.
 Porque compila los shaders del juego. Es un proceso único por versión; después
 se usa el caché generado.
 
-## Legal
+## Legal <a id="user-content-legal"></a>
 
 Aviso legal
 
@@ -276,7 +276,7 @@ El ejecutable contiene código traducido del juego, obra derivada de God of War:
 
 God of War es una marca de Sony Interactive Entertainment LLC / Santa Monica Studio. Proyecto de aficionados, sin ánimo de lucro, no afiliado a Sony.
 
-## Créditos
+## Créditos <a id="user-content-créditos"></a>
 
 - **Ascension-R** — port original y motor:
   <https://github.com/rigaz29/Ascension-R>
@@ -291,12 +291,12 @@ God of War es una marca de Sony Interactive Entertainment LLC / Santa Monica Stu
 
 Lee `CREDITOS.md`, `LICENSE`, `THIRD-PARTY.txt` y
 `THIRD_PARTY_NOTICES.md` antes de redistribuir.
-## Licencia
+## Licencia <a id="user-content-licencia"></a>
 
 El código del proyecto está bajo la licencia **MIT**; consulta `LICENSE`.
 La licencia MIT **no cubre** el juego ni el código derivado de él.
 
-## Información de la build
+## Información de la build <a id="user-content-información-de-la-build"></a>
 
 ```text
 Paquete:      {{VERSION}}
