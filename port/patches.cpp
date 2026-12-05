@@ -81,9 +81,10 @@ extern "C" void gowa_title_patches_apply(void)
          * MLAA on the blur itself never reaches the picture; without it FSR 3 stays off (main.cpp). */
         if (!strcmp(p->id, "disable_motion_blur") && gowa_title_patch_wanted("disable_mlaa") &&
             (ps3_settings_ieq(ps3_settings_str("graphics", "frame_generation", "D3D12_FRAME_GENERATION", "off"), "on") ||
-             ps3_settings_ieq(ps3_settings_str("graphics", "scaling", NULL, "bilinear"), "fsr3")) &&
+             ps3_settings_ieq(ps3_settings_str("graphics", "scaling", NULL, "bilinear"), "fsr3") ||
+             ps3_settings_ieq(ps3_settings_str("graphics", "scaling", NULL, "bilinear"), "fsr4")) &&
             ps3_settings_bool("graphics", "frame_generation_objects", "D3D12_FG_OBJECTS", 1)) {
-            fprintf(stderr, "[patches] %s: left off for FSR's motion\n", p->name);
+            fprintf(stderr, "[patches] %s: left off for FSR's motion vectors (Disable MLAA already keeps the blur out of the picture)\n", p->name);
             continue;
         }
         const int self = (int)(p - k_title_patches);

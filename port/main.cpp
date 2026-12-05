@@ -82,6 +82,8 @@ void     cellGame_init_from_paramsfo(const char* sfo_path);  /* libs/system/cell
  * and the program starts itself again, at most twice (GOWA_BOOT_RETRY), as the other port does: the runs that
  * stalled on the SPU jobs before graphics come back without the player having to notice. */
 static volatile LONG g_boot_stage;   /* 0 starting, 2 the window is open */
+/* 1 while the shader gate builds (it sets the named event; see the watchdog). Not a hung boot, however long. */
+#define GATE_EVENT L"Local\\gowa_shader_gate_active"
 static DWORD WINAPI boot_watchdog(LPVOID arg)
 {
     (void)arg;
@@ -91,8 +93,18 @@ static DWORD WINAPI boot_watchdog(LPVOID arg)
     for (int i = 0; i < seconds * 4; i++) {
         Sleep(250);
         if (InterlockedCompareExchange(&g_boot_stage, 0, 0) >= 2) return 0;
+        /* The shader gate sets this while it builds: its screen is the progress, so the countdown starts over. */
+        {
+            static HANDLE gate_evt;
+            if (!gate_evt) gate_evt = OpenEventW(SYNCHRONIZE, FALSE, GATE_EVENT);
+            if (gate_evt && WaitForSingleObject(gate_evt, 0) == WAIT_OBJECT_0) i = 0;
+        }
     }
     if (InterlockedCompareExchange(&g_boot_stage, 0, 0) >= 2) return 0;
+    {
+        HANDLE ge = OpenEventW(SYNCHRONIZE, FALSE, GATE_EVENT);
+        if (ge) { if (WaitForSingleObject(ge, 0) == WAIT_OBJECT_0) { CloseHandle(ge); return 0; } CloseHandle(ge); }
+    }
     const char* r = getenv("GOWA_BOOT_RETRY");
     const int retry = r && *r ? atoi(r) : 0;
     fprintf(stderr, "[watchdog] the boot hung: no window after %d s (retry %d)%c", seconds, retry, 10);
@@ -174,6 +186,7 @@ extern "C" int  rsx_d3d12_backend_generating(void);
 extern "C" double rsx_d3d12_backend_refresh_hz(void);
 extern "C" void rsx_d3d12_backend_camera_register(int reg, int prev_reg, int prev_attr);
 extern "C" void rsx_d3d12_backend_fsr3_refuse(const char* why);
+extern "C" void* rsx_d3d12_backend_window(void);   /* the game's window, for the boot screen's hand-over */
 extern "C" int  gowa_title_patch_wanted(const char* id);
 #  define rsx_backend_init    rsx_d3d12_backend_init
 #  define rsx_backend_present rsx_d3d12_backend_present
@@ -351,6 +364,12 @@ static DWORD WINAPI frame_clock(LPVOID)
     if (rsx_ok) InterlockedExchange(&g_boot_stage, 2);   /* the boot is up: the watchdog stands down */
 #ifdef _WIN32
     gowa_loading_screen_close();   /* the precompile screen, if there was one: the game's window is up */
+    /* The screen had the foreground (it calls SetForegroundWindow on itself): hand it to the game's window so
+     * the first frames are not drawn behind an already gone window, or without the keyboard's focus. */
+    if (void* gw = rsx_d3d12_backend_window()) {
+        SetForegroundWindow((HWND)gw);
+        SetFocus((HWND)gw);
+    }
 #endif
 
     unsigned  last_flip = 0;
@@ -388,26 +407,31 @@ static DWORD WINAPI frame_clock(LPVOID)
     {
         const char* cap = ps3_settings_str("display", "frame_cap", "GOWA_FRAME_CAP", "off");
         double fps = cap ? atof(cap) : 0.0;
-        /* Frame generation shows two frames for each flip, so with no cap of its own it is held
-         * at what fills the display: half the refresh rate. Past the 60 a PS3 flips at, half of
-         * that again, or of a third, so a frame still stays on screen for a whole number of
-         * refreshes. A flip lands on the pass after its time, ~0.8 ms late: at 60 Hz 32.5 ms is
-         * 59.7 frames on the display, 33.4 ms 58.1. */
+        /* Frame generation shows two frames for each flip, so the app's base rate is doubled on the display.
+         * The menu's cap names that base rate: off is the game's own 60 (up to 120 presented, which a 60 Hz
+         * monitor then holds back -- on one, the generation's swap chain needs a free refresh slot for the
+         * interpolated frame, which is why 30 was once forced here); 20 and 30 are the fixed paces; 120, 144
+         * and Unlocked are the experimental unlock and are taken by the unlock path below. */
         const bool generating = rsx_ok && rsx_backend_generating();
         if (generating && !(fps >= 10 && fps <= 60)) {
             double hz = atof(ps3_settings_str("graphics", "frame_generation_refresh", "D3D12_FG_REFRESH", "0"));
             if (hz <= 0.0) hz = rsx_backend_refresh_hz();
             if (hz <= 0.0) hz = 60.0;
-            int n = 2;
-            while (hz / n > 60.5) n += 2;
-            fps = hz / n;
-            fprintf(stderr, "[gowa] frame generation: a %.2f Hz display, %.2f flips a second\n", hz, fps);
-            /* At half the refresh VSync holds that pace by itself, through the swap chain's queue:
-             * the title gets ~10 ms ahead of the display, and that takes up what a slow frame
-             * loses. A minimum as long as a frame throws it away: the gate went from 28.4 flips a
-             * second to 30.0, and from 93% of frames a refresh apart to 99.5. Only the 60 of the
-             * vblanks stays. */
-            if (n == 2 && ps3_settings_bool("display", "vsync", "D3D12_VSYNC", 1)) fps = 60.0;
+            if (ps3_settings_ieq(cap, "off")) {
+                fps = 60.0;
+                fprintf(stderr, "[gowa] frame generation: %.2f Hz display, 60 base (the game's own) -> up to %.0f presented%c",
+                        hz, fps * 2.0, 10);
+            } else if (fps < 10.0) {
+                fprintf(stderr, "[gowa] frame generation: %.2f Hz display, unlocked base%c", hz, 10);
+            } else {
+                fprintf(stderr, "[gowa] frame generation: %.2f Hz display, %.0f base -> up to %.0f presented%c",
+                        hz, fps, fps * 2.0, 10);
+            }
+            /* A base above half the refresh leaves no free slot for the frame the interpolation puts between two
+             * flips, so on this display the generation passes through: the "up to" is reached on a faster one. */
+            if (fps > hz / 2.0 + 0.5)
+                fprintf(stderr, "[gowa] frame generation: %.0f base is over half the %.2f Hz display, the generation passes through%c",
+                        fps, hz, 10);
         }
         if (fps >= 10 && fps <= 60.5) {
             flip_min_us = (ULONGLONG)(1000000.0 / fps - (generating ? 833 : 2000));
@@ -1500,6 +1524,7 @@ static LONG WINAPI crash_report(EXCEPTION_POINTERS* ep)
 
 /* launcher.cpp: this port's defaults, and the settings window. */
 extern "C" void gowa_port_defaults(void);
+extern "C" void gowa_first_run_defaults(void);   /* writes the balanced default when there is no settings file */
 extern "C" int  gowa_launcher(void);   /* 1 = play, 0 = quit */
 extern "C" int  gowa_prepare_cli(const char* game, const char* rpcs3, const char* rap, const char* settings);   /* game_prepare.cpp */
 extern "C" int  gowa_find_game_cli(const char* under);   /* game_find.cpp */
@@ -1522,6 +1547,7 @@ extern "C" int gowa_prebuild(void);
 /* A variable the title needs, unless the environment already has one. */
 extern "C" void gowa_skel_prop_start(void);   /* skel_prop.c */
 extern "C" void gowa_ingsettings_start(void);   /* ingsettings.cpp */
+extern "C" int gowa_ingsettings_preview(const char* path);   /* el panel de F1 a un BMP */
 
 static void env_default(const char* name, const char* value)
 {
@@ -1888,6 +1914,7 @@ int main(int argc, char** argv)
 #ifdef _WIN32
     if (argc == 4 && !strcmp(argv[1], "--end-process")) return end_process_cli(argv[2], argv[3]);
     if (argc == 3 && !strcmp(argv[1], "--loading-preview")) return gowa_loading_preview(argv[2]);
+    if (argc == 3 && !strcmp(argv[1], "--panel-preview")) return gowa_ingsettings_preview(argv[2]) ? 0 : 1;
     if ((argc == 3 || argc == 4) && !strcmp(argv[1], "--music-preview"))
         return gowa_music_preview(argv[2], argc == 4 ? atof(argv[3]) : 100.0);
     /* GOWA_CPU_MASK=<mask>: the process on those logical CPUs only, set before any thread starts, as a CPU with fewer
@@ -1945,6 +1972,7 @@ int main(int argc, char** argv)
     const int src = ps3_settings_load(settings);
     rebase_missing_paths();
     gowa_port_defaults();
+    if (src == 1) gowa_first_run_defaults();   /* no file yet: a balanced default, never over a saved config */
     printf("[settings] %s: %s\n", settings,
            src == 0 ? "loaded" : src == 1 ? "no file, defaults" : "could not be read, defaults");
     if (portable_note[0]) printf("%s\n", portable_note);
@@ -2075,7 +2103,9 @@ int main(int argc, char** argv)
     /* The vertex shaders built for this version before anything of the game's runs, on a screen of their own
      * where its window is about to be (loading_screen.cpp). The frame clock takes the screen down once the
      * game's window is up. */
-    gowa_precompile_gate();
+    /* Los procesos que construyen (--precompile-shaders, --prebuild-pixel-shaders) son el constructor mismo:
+     * si abrieran esta pantalla se llamarian a si propios en bucle (la pantalla quedaba a 0 % y sin dueno). */
+    if (!precompile && !prebuild) gowa_precompile_gate();
 #endif
     /* Install the guest-callback hook, then start the frame clock. It no-ops
      * until the title registers its vblank and flip handlers during init. */

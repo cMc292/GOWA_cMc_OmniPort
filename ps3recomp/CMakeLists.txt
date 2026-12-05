@@ -92,6 +92,10 @@ endif()
 if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../_src/xess/inc/xess/xess.h")
     list(APPEND HLE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/libs/video/rsx_xess.cpp")
 endif()
+# XeSS Frame Generation (libxess_fg, xefg_swapchain): its own module, loaded at run time like libxess above.
+if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../_src/xess/inc/xess_fg/xefg_swapchain_d3d12.h")
+    list(APPEND HLE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/libs/video/rsx_xess_fg.cpp")
+endif()
 # cellAtrac decodes with FFmpeg's ATRAC3plus decoder as extracted by PPSSPP
 # (LGPL-2.1, kept separate in third_party/at3_standalone -- see its README).
 file(GLOB AT3_SOURCES "third_party/at3_standalone/*.cpp")

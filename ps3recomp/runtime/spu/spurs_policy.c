@@ -432,9 +432,12 @@ int spu_run_policy_module(spu_lifted_entry_fn entry, int image_id,
         extern unsigned spu_recent_pcs(uint32_t*, unsigned);
         uint32_t r[32]; unsigned n = spu_recent_pcs(r, 32);
         static volatile long s_pe; if (__atomic_add_fetch(&s_pe, 1, __ATOMIC_RELAXED) <= 64) {
-            fprintf(stderr, "[pm-end] lane %u ctx=%p halted=%d status=0x%X pc=0x%05X lr=0x%05X r3=0x%08X depth=%u recent:",
+            extern volatile uint32_t g_mfc_size0_count;
+            fprintf(stderr, "[pm-end] lane %u ctx=%p halted=%d status=0x%X pc=0x%05X lr=0x%05X r3=0x%08X depth=%u "
+                            "zero_mfc=%u recent:",
                     spu_num, (void*)ctx, pm_halted, ctx->status, (uint32_t)ctx->pc & SPU_LS_MASK,
-                    ctx->gpr[0]._u32[0] & SPU_LS_MASK, ctx->gpr[3]._u32[0], ctx->host_depth);
+                    ctx->gpr[0]._u32[0] & SPU_LS_MASK, ctx->gpr[3]._u32[0], ctx->host_depth,
+                    __atomic_load_n(&g_mfc_size0_count, __ATOMIC_RELAXED));
             for (unsigned k = 0; k < n; k++) fprintf(stderr, " %05X", r[k]);
             fprintf(stderr, "\n"); fflush(stderr); } }
 

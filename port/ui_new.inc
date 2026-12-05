@@ -5,8 +5,11 @@
  * amber #D97724 / #F2A93B for attention and the chips, and Delphi water #4A90A4 only for
  * information. The controls are the launcher's own s_opt table: every row reads and writes
  * the same section/key of gowa-cmc.ini the classic launcher does. */
+#if defined(__clang__)
+#pragma clang diagnostic ignored "-Wunsafe-buffer-usage"
+#endif
 
-static const unsigned NC_BG = 0x0D0F12;         /* la oscuridad de la prisiÃ³n */
+static const unsigned NC_BG = 0x0D0F12;         /* la oscuridad de la prisión */
 static const unsigned NC_PANEL = 0x1A1E24;      /* piedra antigua */
 static const unsigned NC_ACCENT = 0x9E1B1E;     /* la sangre de Esparta: rellenos */
 static const unsigned NC_ACCENT_HI = 0xB52326;
@@ -14,7 +17,7 @@ static const unsigned NC_ACCENT_DEEP = 0x5E0B0D;
 static const unsigned NC_RED = 0xD94A46;        /* el mismo rojo, legible como texto */
 static const unsigned NC_GOLD = 0xD97724;       /* el fuego del caos */
 static const unsigned NC_GOLD_HI = 0xF2A93B;    /* el oro de los dioses */
-static const unsigned NC_INFO = 0x4A90A4;       /* el agua de Delfos: informaciÃ³n */
+static const unsigned NC_INFO = 0x4A90A4;       /* el agua de Delfos: información */
 static const unsigned NC_TEXT = 0xEAE6DF;       /* blanco hueso */
 static const unsigned NC_TEXT2 = 0x8C929A;      /* gris ceniza */
 static const unsigned NC_DESC = 0x7D838B;
@@ -27,8 +30,8 @@ static const unsigned NC_WARN = 0xE0A030;
 static const float NC_PANEL_W = 604.0f, NC_NAV_H = 64.0f;
 
 enum { H_NEW_NAV = 9100, H_NEW_CTL = 9200, H_NEW_SAVE = 9300, H_NEW_DDO = 9400, H_NEW_ACT = 9500,
-       H_NEW_TOOL = 9600, H_NEW_LOGACT = 9700, H_NEW_MODS = 9800, H_NEW_MODS_ACT = 9900, H_NEW_PREBUILD = 9920,
-       H_NEW_LANG = 9930, H_NEW_BK = 9950 };   /* H_NEW_BK: the save backups panel's rows */
+       H_NEW_LOGACT = 9700, H_NEW_MODS = 9800, H_NEW_MODS_ACT = 9900, H_NEW_PREBUILD = 9920,
+       H_NEW_LANG = 9930, H_NEW_MUSIC = 9931, H_NEW_BK = 9950, H_NEW_LINK = 9960 };   /* H_NEW_BK: backups; H_NEW_LINK: About's links */
 static int s_new_page = -1;         /* -1: follow s_tab */
 static int s_new_dd = -1;           /* the row whose list is open, or -1 */
 static int s_new_dirty;             /* a control changed since the last save */
@@ -43,13 +46,9 @@ static void toast(const char* s);   /* defined below in launcher.cpp */
 
 static int new_ui_on(void)
 {
-    if (getenv("GOWA_UI_NEW")) return 1;
-    if (getenv("GOWA_UI_CLASSIC")) return 0;
-    /* New by default now; [launcher] ui = classic (or 0/off/old) brings the original back. */
-    const char* ui = ps3_settings_str("launcher", "ui", NULL, "new");
-    if (!ui || !ui[0]) return 1;
-    return !(ps3_settings_ieq(ui, "classic") || ps3_settings_ieq(ui, "old") ||
-             ps3_settings_ieq(ui, "0") || ps3_settings_ieq(ui, "off"));
+    /* v0.1.7: el launcher clasico ya no se usa: la interfaz moderna es la unica. Se deja de leer
+     * launcher.ui y GOWA_UI_CLASSIC para que no se pueda volver a el ni por .ini ni por entorno. */
+    return 1;
 }
 
 static int new_page(void)
@@ -66,9 +65,9 @@ static const wchar_t* new_page_title(int p)
 {
     static const wchar_t* keys[11] = { L"nav.home", L"nav.graphics", L"nav.display", L"nav.controls",
                                        L"nav.patches", L"nav.cheats", L"nav.mods", L"nav.system",
-                                       L"nav.advanced", L"nav.log", L"nav.trophies" };
+                                       L"nav.trophies", L"nav.advanced", L"nav.log" };
     static const wchar_t* fallback[11] = { L"HOME", L"GR\x00C1" L"FICOS", L"PANTALLA", L"CONTROLES",
-                                          L"PARCHES", L"CHEATS", L"MODS", L"SISTEMA", L"AVANZADO", L"LOG", L"TROFEOS" };
+                                          L"PARCHES", L"CHEATS", L"MODS", L"SISTEMA", L"TROFEOS", L"ACERCA DE", L"LOG" };
     const int i = p >= 0 && p < 11 ? p : 0;
     return i18n_tr(keys[i], fallback[i]);
 }
@@ -78,7 +77,7 @@ static const wchar_t* new_page_sub(int p)
     static const wchar_t* keys[11] = {
         L"page.home.sub", L"page.graphics.sub", L"page.display.sub", L"page.controls.sub",
         L"page.patches.sub", L"page.cheats.sub", L"page.mods.sub", L"page.system.sub",
-        L"page.advanced.sub", L"page.log.sub", L"page.trophies.sub"
+        L"page.trophies.sub", L"page.advanced.sub", L"page.log.sub"
     };
     static const wchar_t* fallback[11] = {
         L"",
@@ -89,9 +88,9 @@ static const wchar_t* new_page_sub(int p)
         L"Trampas: da\x00F1o, orbes y magia.",
         L"Mods: carpetas y .zip; orden y estado.",
         L"Rutas, audio, guardados e idioma.",
-        L"Versi\x00F3n, cr\x00E9" L"ditos y herramientas del paquete.",
-        L"\x00DA" L"ltimas l\x00EDneas del registro de la build m\x00E1s reciente.",
         L"Conjunto de trofeos del juego: iconos del TRP y su carpeta.",
+        L"Versi\x00F3n, cr\x00E9" L"ditos y rutas.",
+        L"\x00DA" L"ltimas l\x00EDneas del registro de la build m\x00E1s reciente.",
     };
     const int i = p >= 0 && p < 11 ? p : 0;
     return i18n_tr(keys[i], fallback[i]);
@@ -122,8 +121,6 @@ static const NewEs k_es[] = {
       L"las cinem\x00E1ticas siguen en 16:9. Se aplica al siguiente arranque." },
     { "display", "shader_hint", L"Indicador de shaders",
       L"Un spinner abajo a la izquierda mientras se compilan shaders nuevos, como en RPCS3." },
-    { "display", "effects", L"Efectos retro",
-      L"Scanlines y glow ne\x00F3n en esta ventana. El juego no cambia." },
     { "graphics", "gpu", L"Tarjeta gr\x00E1" L"fica", L"" },
     { "graphics", "vibrance", L"Vibrance del color", L"Fuerza de la vibrance en la imagen final." },
     { "graphics", "contrast", L"Contraste", L"Fuerza del contraste en la imagen final." },
@@ -132,14 +129,26 @@ static const NewEs k_es[] = {
       L"A la que se dibuja la escena. El bloom, el desenfoque y las sombras quedan al tama\x00F1o del "
       L"juego. FSR 3.1 y la generaci\x00F3n de fotogramas no pasan de la ventana." },
     { "graphics", "scaling", L"Escalado",
-      L"C\x00F3mo se escala la imagen a la ventana. FSR 3.1 crea detalle a partir de fotogramas "
+      L"C\x00F3mo se escala la imagen a la ventana. FSR 3.1 y FSR 4.1 crean detalle a partir de fotogramas "
       L"pasados, en lugar de SMAA, y FSR 1 toma el relevo cuando no hay escena." },
+    { "graphics", "output_resolution", L"Resoluci\x00F3n de salida del escalado",
+      L"A qu\x00E9 tama\x00F1o dibujan los escaladores (FSR 4.1, FSR 3.1, FSR 1, bilineal) antes de "
+      L"mostrarlo en la ventana. Auto es el tama\x00F1o de la ventana; 720p a 4K permiten que una ventana a "
+      L"pantalla completa (sin bordes) lleve una imagen menor, que el sistema estira limpia hasta la pantalla. "
+      L"Se puede escribir cualquier ANCHOxALTO en el .ini." },
     { "graphics", "sharpening", L"Nitidez FSR",
       L"Paso de nitidez de FSR (RCAS). Solo con escalado FSR." },
+    { "graphics", "fsr_linear", L"Color lineal en FSR 4",
+      L"Da al upscaler ML (FSR 4.1) el color lineal que AMD documenta para \x00E9l, y devuelve su resultado a "
+      L"sRGB antes del grade, para que vibrance, contraste y nitidez conserven su aspecto. Cuesta un pase extra "
+      L"a pantalla completa por fotograma escalado. Solo con escalado FSR 4; desactivado usa el manejo "
+      L"non-linear del propio API. Se aplica al siguiente arranque." },
     { "graphics", "frame_generation", L"Generaci\x00F3n de fotogramas",
       L"FSR 3.1: el doble de fotogramas en pantalla, con VSync. El juego se limita a la mitad del "
       L"refresco del monitor, 30 a 60 Hz y 60 a 120 Hz. Se crea un fotograma entre cada dos, lo que "
-      L"retrasa la imagen cerca de un fotograma, y por debajo de 25 se aparta." },
+      L"retrasa la imagen cerca de un fotograma, y por debajo de 25 se aparta."
+      L"no se inicia: su historial temporal y la interpolaci\x00F3n no comparten cadena, y la imagen "
+      L"sal\x00ED a en bloques. Con FSR 4 s\x00ED." },
     { "graphics", "antialiasing", L"Antialiasing",
       L"Suaviza bordes dentados despu\x00E9s de que el juego dibuje el fotograma. Casi no cuesta. "
       L"El escalado FSR 3.1 ya lo hace en partida." },
@@ -295,6 +304,17 @@ static const NewEs* new_es(const Opt* o)
     return NULL;
 }
 
+/* Options that only the classic launcher's own window owns. It draws its retro theme with them (the palette,
+ * the scanlines and the glow of its scene); this window has no such theme and never reads them, so offering
+ * them here would be a control that does nothing. They stay in the option table and in the .ini, so the
+ * classic launcher keeps working and a saved profile is not touched. */
+static int new_opt_legacy(const Opt* o)
+{
+    if (!o) return 0;
+    if (strcmp(o->section, "launcher")) return 0;
+    return o->key && (!strcmp(o->key, "style") || !strcmp(o->key, "effects"));
+}
+
 /* How many option rows a page has; F3 gives PATCHES, CHEATS, SYSTEM and ADVANCED theirs. */
 static int new_page_opts(int p, Opt** out, int max)
 {
@@ -307,7 +327,7 @@ static int new_page_opts(int p, Opt** out, int max)
     const int tab = (p == 7) ? T_SYSTEM : p;   /* SYSTEM moved to page 7 */
     if (tab < 1 || tab > T_SYSTEM) return 0;
     for (int i = 0; i < N_OPT && n < max; i++)
-        if (s_opt[i].tab == tab) out[n++] = &s_opt[i];
+        if (s_opt[i].tab == tab && !new_opt_legacy(&s_opt[i])) out[n++] = &s_opt[i];
     return n;
 }
 
@@ -356,6 +376,27 @@ static void new_grad2(D2D1_RECT_F r, unsigned c0, unsigned c1)
     stops->Release();
 }
 
+/* El mismo degradado dentro de un bloque redondeado: los botones PLAY y GUARDAR, como los de la referencia. */
+static void new_grad2_round(D2D1_RECT_F r, unsigned c0, unsigned c1, float rad)
+{
+    D2D1_GRADIENT_STOP gs[2] = {
+        { 0.0f, D2D1::ColorF(c0, 1.0f) },
+        { 1.0f, D2D1::ColorF(c1, 1.0f) },
+    };
+    ID2D1GradientStopCollection* stops = NULL;
+    if (FAILED(s_d->CreateGradientStopCollection(gs, 2, &stops))) return;
+    const D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES lp =
+        D2D1::LinearGradientBrushProperties(D2D1::Point2F(0, r.top), D2D1::Point2F(0, r.bottom));
+    ID2D1LinearGradientBrush* br = NULL;
+    if (SUCCEEDED(s_d->CreateLinearGradientBrush(lp, stops, &br))) {
+        const D2D1_RECT_F sr = SR(r);
+        const float rr = thick(rad);
+        s_d->FillRoundedRectangle(D2D1::RoundedRect(sr, rr, rr), br);
+        br->Release();
+    }
+    stops->Release();
+}
+
 /* The user's own cover art, beside the exe: assets\launcher-bg.jpg or .png. It is never shipped
  * inside the package (that art is Santa Monica Studio's); when it is missing the procedural
  * background below is used instead. */
@@ -367,6 +408,12 @@ static void new_art_load(void)
     if (s_new_art || s_new_art_tried) return;
     s_new_art_tried = 1;
     if (!s_wic || !s_rt) return;
+    /* La del ejecutable primero: es la portada fija, tambien en el paquete. */
+    s_new_art = d2d_bitmap_from_res(302);
+    if (s_new_art) {
+        printf("[art] the launcher's background: the exe's own cover\n");
+        return;
+    }
     wchar_t dir[GAME_PATH_MAX];
     if (!GetModuleFileNameW(NULL, dir, GAME_PATH_MAX)) return;
     if (wchar_t* e = wcsrchr(dir, L'\\')) *e = 0;
@@ -418,6 +465,12 @@ static void new_logo_load(void)
 {
     if (s_new_logo || s_new_logo_tried) return;
     s_new_logo_tried = 1;
+    /* El del ejecutable primero: el wordmark fijo, tambien en el paquete. */
+    s_new_logo = d2d_bitmap_from_res(303);
+    if (s_new_logo) {
+        printf("[art] the launcher's wordmark: the exe's own\n");
+        return;
+    }
     if (!s_wic || !s_rt) return;
     wchar_t dir[GAME_PATH_MAX];
     if (!GetModuleFileNameW(NULL, dir, GAME_PATH_MAX)) return;
@@ -440,6 +493,26 @@ static void new_logo_load(void)
         if (frame) frame->Release();
         if (dec) dec->Release();
     }
+}
+
+/* Un foco de calor: un degradado radial de un color, de a en el centro a nada en el borde, como la capa de
+ * fuego de la referencia. No hay rotacion ni pulso: una captura tiene que salir igual siempre. */
+static void new_glow(float cx, float cy, float rad, unsigned rgb, float a)
+{
+    D2D1_GRADIENT_STOP gs[2] = {
+        { 0.0f, D2D1::ColorF(rgb, a) },
+        { 1.0f, D2D1::ColorF(rgb, 0.0f) },
+    };
+    ID2D1GradientStopCollection* stops = NULL;
+    if (FAILED(s_d->CreateGradientStopCollection(gs, 2, &stops))) return;
+    const D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES rp =
+        D2D1::RadialGradientBrushProperties(D2D1::Point2F(cx, cy), D2D1::Point2F(0, 0), rad, rad);
+    ID2D1RadialGradientBrush* br = NULL;
+    if (SUCCEEDED(s_d->CreateRadialGradientBrush(rp, stops, &br))) {
+        s_d->FillRectangle(R(cx - rad, cy - rad, rad * 2.0f, rad * 2.0f), br);
+        br->Release();
+    }
+    stops->Release();
 }
 
 static void new_background(void)
@@ -486,6 +559,9 @@ static void new_background(void)
                  R(0, WIN_H - 230, WIN_W, 230));
         new_fade(D2D1::Point2F(0, 0), D2D1::Point2F(320, 0), 0x000000, 0.45f, 0.0f, R(0, 0, 320, WIN_H));
     }
+    /* El calor del fondo, abajo a la derecha: el fuego del caos en los bordes de la portada. */
+    new_glow(WIN_W * 0.80f, WIN_H - 30.0f, 620.0f, 0xEB531E, 0.30f);
+    new_glow(WIN_W * 0.70f, WIN_H - 90.0f, 300.0f, 0xF2A93B, 0.16f);
     /* Embers: still, fixed spots, so a capture is stable. */
     for (int i = 0; i < 90; i++) {
         const float x = (float)((i * 197 + 43) % 1100);
@@ -500,8 +576,8 @@ static float new_chip_tint(const wchar_t* s, float x, float y, float a, unsigned
 {
     const float w = snap(text_w(s, s_tf_small) + 26.0f);
     const D2D1_RECT_F r = R(x, y, w, 26);
-    fill(r, 0x121820, 0.92f * a);
-    frame(r, border, 0.55f * a, 1.0f);
+    round_fill(r, 0x121820, 0.92f * a, 10.0f);
+    round_frame(r, border, 0.55f * a, 1.0f, 10.0f);
     text(s, s_tf_small, r, txt, a, DWRITE_TEXT_ALIGNMENT_CENTER);
     return w;
 }
@@ -515,15 +591,24 @@ static void new_nav(void)
     const float y = WIN_H - NC_NAV_H;
     const int page = new_page();
     fill(R(0, y, WIN_W, NC_NAV_H), 0x0A0C0F, 0.97f);
-    fill(R(0, y, WIN_W, 1), 0x000000, 0.60f);
-    float x = 28.0f;
+    fill(R(0, y, WIN_W, 1), NC_RED, 0.50f);   /* la hairline del cromo, como en el launcher de referencia */
+    /* Las 11 pestanas comparten la barra: el relleno se encoge si el idioma las alarga (pt-BR, fr). */
+    float names = 0.0f;
+    for (int i = 0; i < 11; i++) names += text_w(new_page_title(i), s_tf_nav);
+    float pad = 30.0f;
+    if (names + 11.0f * pad + 36.0f > WIN_W) pad = (WIN_W - names - 36.0f) / 11.0f;
+    if (pad < 12.0f) pad = 12.0f;
+    float x = 18.0f;
     for (int i = 0; i < 11; i++) {
         const int on = (i == page);
+        const int hot = hovered(H_NEW_NAV + i);
         const wchar_t* s = new_page_title(i);
-        const float w = text_w(s, s_tf_small) + 34.0f;
-        text(s, s_tf_small, R(x, y + 10, w - 34.0f, 44.0f),
-             on ? NC_RED : (hovered(H_NEW_NAV + i) ? NC_TEXT : NC_TEXT2));
-        if (on) fill(R(x, y, w - 34.0f, 2.0f), NC_RED);
+        const float w = text_w(s, s_tf_nav) + pad;
+        /* La pestana activa va sobre su placa, con la linea de 2 px roja encima. */
+        if (on) fill(R(x + 4, y + 1, w - 8, NC_NAV_H - 1), 0x1C1517, 1.0f);
+        else if (hot) fill(R(x + 4, y + 9, w - 8, NC_NAV_H - 17), 0xFFFFFF, 0.035f);
+        text(s, s_tf_nav, R(x + 4, y + 10, w - 8, 44.0f), on ? NC_RED : (hot ? NC_TEXT : NC_TEXT2));
+        if (on) fill(R(x + 4, y + 1, w - 8, 2.0f), NC_RED);
         hit(R(x, y, w, NC_NAV_H), H_NEW_NAV + i);
         x += w;
     }
@@ -536,6 +621,16 @@ static void new_nav(void)
         text(b, s_tf_small, r, NC_GOLD, 1.0f, DWRITE_TEXT_ALIGNMENT_TRAILING);
         hit(r, H_UPDATE_OPEN);
     }
+}
+
+/* La barra de la pagina: carril de 8 px en el borde interior del panel y su pulgar, como la referencia. */
+static void new_bar(float top, float h, float scrolled, float scroll_max)
+{
+    if (scroll_max <= 0.0f) return;
+    const float track = h, thumb = track * h / (h + scroll_max + 6.0f);
+    const float at = top + (track - thumb) * (scrolled / scroll_max);
+    fill(R(NC_PANEL_W - 12, top, 8, track), 0x000000, 0.30f);
+    fill(R(NC_PANEL_W - 12, at, 8, thumb), NC_RED, 0.80f);
 }
 
 /* The line that summarises the display settings. */
@@ -588,11 +683,11 @@ static void new_hero(float a, int chips)
     const int hot = hovered(H_PLAY) && a > 0.9f;
     if (a > 0.9f) {
         /* Crimson to blood red, with the gods' amber on the edge: Spartan armour, not a flat button. */
-        new_grad2(pb, hot ? NC_ACCENT_HI : NC_ACCENT, NC_ACCENT_DEEP);
-        frame(pb, NC_GOLD, 0.85f, 1.5f);
+        new_grad2_round(pb, hot ? NC_ACCENT_HI : NC_ACCENT, NC_ACCENT_DEEP, 4.0f);
+        round_frame(pb, NC_GOLD, 0.85f, 1.5f, 4.0f);
     } else {
-        fill(pb, NC_ACCENT, a);
-        frame(pb, NC_GOLD, 0.5f * a, 1.0f);
+        round_fill(pb, NC_ACCENT, a, 4.0f);
+        round_frame(pb, NC_GOLD, 0.5f * a, 1.0f, 4.0f);
     }
     text(L"PLAY", s_tf_display_md, pb, 0xFFFFFF, a, DWRITE_TEXT_ALIGNMENT_CENTER);
     hit(pb, H_PLAY);
@@ -602,8 +697,8 @@ static void new_hero(float a, int chips)
     wchar_t c1[220], c2[160], c3[160];
     if (s_game.g.title_id[0]) swprintf(c1, 220, L"\x2713 %ls \x00B7 %ls", W(s_game.g.title_id), game_version());
     else swprintf(c1, 220, L"\x2713 BCUS98232 \x00B7 1.12");
-    swprintf(c2, 160, L"%ls", s_rc.elf_ok ? i18n_tr(L"home.elf.ready", L"✓ GOWA.elf listo") : i18n_tr(L"home.elf.missing", L"✗ Falta GOWA.elf"));
-    swprintf(c3, 160, L"%ls", i18n_tr(L"home.d3d12", L"✓ Direct3D 12"));
+    swprintf(c2, 160, L"%ls", s_rc.elf_ok ? i18n_tr(L"home.elf.ready", L"\x2713 GOWA.elf listo") : i18n_tr(L"home.elf.missing", L"\x2717 Falta GOWA.elf"));
+    swprintf(c3, 160, L"%ls", i18n_tr(L"home.d3d12", L"\x2713 Direct3D 12"));
     const float w1 = snap(text_w(c1, s_tf_small) + 26.0f);
     const float w2 = snap(text_w(c2, s_tf_small) + 26.0f);
     const float w3 = snap(text_w(c3, s_tf_small) + 26.0f);
@@ -626,11 +721,11 @@ static void new_save_button(int dirty)
     const D2D1_RECT_F r = R(NC_PANEL_W - 156, 32, 124, 40);
     const int hot = hovered(H_NEW_SAVE);
     if (dirty) {
-        new_grad2(r, hot ? NC_ACCENT_HI : NC_ACCENT, NC_ACCENT_DEEP);
-        frame(r, NC_GOLD, 0.85f, 1.5f);
+        new_grad2_round(r, hot ? NC_ACCENT_HI : NC_ACCENT, NC_ACCENT_DEEP, 4.0f);
+        round_frame(r, NC_GOLD, 0.85f, 1.5f, 4.0f);
     } else {
-        fill(r, 0x1E1618, 1.0f);
-        frame(r, NC_LINE, 0.9f, 2.0f);
+        round_fill(r, 0x1E1618, 1.0f, 4.0f);
+        round_frame(r, NC_LINE, 0.9f, 1.0f, 4.0f);
     }
     text(i18n_tr(L"common.save", L"GUARDAR"), s_tf_ui_b, r, dirty ? 0xFFFFFF : NC_DESC, 1.0f, DWRITE_TEXT_ALIGNMENT_CENTER);
     hit(r, H_NEW_SAVE);
@@ -645,8 +740,8 @@ static void new_check_row(Opt* o, int rowIndex, float x, float y, float w)
     const D2D1_RECT_F box = R(x + w - 26, y + 4, 20, 20);
     const D2D1_RECT_F area = R(x + w - 52, y - 6, 56, 40);
     const int hot = hovered(H_NEW_CTL + rowIndex);
-    fill(box, on ? NC_ACCENT : NC_FIELD, 1.0f);
-    frame(box, on ? NC_GOLD : (hot ? NC_GOLD : 0x3A4650), on ? 0.9f : 1.0f, 2.0f);
+    round_fill(box, on ? NC_ACCENT : NC_FIELD, 1.0f, 3.0f);
+    round_frame(box, on ? NC_GOLD : (hot ? NC_GOLD : 0x3A4650), on ? 0.9f : 1.0f, 1.5f, 3.0f);
     if (on) text(L"\x2713", s_tf_ui_b, box, 0xFFFFFF, 1.0f, DWRITE_TEXT_ALIGNMENT_CENTER);
     if (y >= s_new_vis_top - 6.0f && y + 40.0f <= s_new_vis_bot + 6.0f) hit(area, H_NEW_CTL + rowIndex);
 }
@@ -654,11 +749,15 @@ static void new_check_row(Opt* o, int rowIndex, float x, float y, float w)
 static void new_list_row(Opt* o, int rowIndex, float x, float y, float w)
 {
     const int idx = new_opt_index(o);
-    const wchar_t* name = W(o->names ? o->names[idx] : o->values[idx]);
+    int listed = 0;
+    for (int i = 0; o->values && i < o->n; i++)
+        if (ps3_settings_ieq(o->cur, o->values[i])) { listed = 1; break; }
+    /* A value the list does not carry (a WxH typed in the .ini) is shown as it is, not as the first entry. */
+    const wchar_t* name = listed ? W(o->names ? o->names[idx] : o->values[idx]) : W(o->cur);
     const D2D1_RECT_F f = R(x + w - 226, y - 2, 210, 34);
     const int hot = hovered(H_NEW_CTL + rowIndex);
-    fill(f, NC_FIELD, 1.0f);
-    frame(f, hot ? NC_GOLD : 0x2E3842, 0.9f, 2.0f);
+    round_fill(f, NC_FIELD, 1.0f, 3.0f);
+    round_frame(f, hot ? NC_GOLD : 0x2E3842, 0.9f, 1.0f, 3.0f);
     text(new_val_es(name), s_tf_small, R(f.left + 10, f.top, f.right - f.left - 34, 34), NC_TEXT);
     icon(k_ic_down, f.right - 24, f.top + 9, hot ? NC_GOLD : NC_TEXT2);
     if (y >= s_new_vis_top - 6.0f && y + 40.0f <= s_new_vis_bot + 6.0f) {
@@ -703,14 +802,14 @@ static void new_dropdown(void)
     if (top + o->n * itemH > WIN_H - NC_NAV_H - 8) top = s_new_dd_at.top - o->n * itemH - 2.0f;
     if (top < 8) top = 8;
     const D2D1_RECT_F box = R(s_new_dd_at.left, top, s_new_dd_at.right - s_new_dd_at.left, o->n * itemH + 8);
-    fill(box, 0x161E24, 0.99f);
-    frame(box, NC_GOLD, 0.75f, 2.0f);
+    round_fill(box, 0x161E24, 0.99f, 4.0f);
+    round_frame(box, NC_GOLD, 0.75f, 1.5f, 4.0f);
     for (int i = 0; i < o->n; i++) {
         const D2D1_RECT_F it = R(box.left + 4, box.top + 4 + i * itemH, box.right - box.left - 8, itemH);
         const int on = ps3_settings_ieq(o->cur, o->values[i]);
         const int hot = hovered(H_NEW_DDO + i);
-        if (on) fill(it, NC_ACCENT, 0.90f);
-        else if (hot) fill(it, 0x2A241C, 1.0f);
+        if (on) round_fill(it, NC_ACCENT, 0.90f, 2.0f);
+        else if (hot) round_fill(it, 0x2A241C, 1.0f, 2.0f);
         text(new_val_es(W(o->names ? o->names[i] : o->values[i])), s_tf_small,
              R(it.left + 10, it.top, it.right - it.left - 20, itemH), on ? 0xFFFFFF : NC_TEXT);
         hit(it, H_NEW_DDO + i);
@@ -722,62 +821,150 @@ static void new_dropdown(void)
 static wchar_t s_log_text[96000];
 static int s_log_lines;
 static wchar_t s_log_file[GAME_PATH_MAX];
+static ULONGLONG s_log_mtime, s_log_size;   /* what was read, to notice it growing */
+static ULONGLONG s_log_tick;                /* when it was read, to look again about once a second */
+static int s_log_empty;                     /* a file was found but it holds no text */
+
+/* The newest *.log under <build>\logs[\sub], its full path in out: 0 when there is none. */
+static int new_log_newest(const wchar_t* build, const wchar_t* sub, wchar_t* out, int cap, ULONGLONG* mt, ULONGLONG* sz)
+{
+    wchar_t pat[GAME_PATH_MAX], name[300] = L"";
+    if (sub && *sub) swprintf(pat, GAME_PATH_MAX, L"%ls\\logs\\%ls\\*.log", build, sub);
+    else swprintf(pat, GAME_PATH_MAX, L"%ls\\logs\\*.log", build);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    int found = 0;
+    ULONGLONG best = 0;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        const ULONGLONG t = ((ULONGLONG)fd.ftLastWriteTime.dwHighDateTime << 32) | fd.ftLastWriteTime.dwLowDateTime;
+        if (!found || t >= best) {
+            best = t;
+            wcsncpy(name, fd.cFileName, 299);
+            name[299] = 0;
+            if (sz) *sz = ((ULONGLONG)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+            found = 1;
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    if (!found) return 0;
+    if (sub && *sub) swprintf(out, cap, L"%ls\\logs\\%ls\\%ls", build, sub, name);
+    else swprintf(out, cap, L"%ls\\logs\\%ls", build, name);
+    if (mt) *mt = best;
+    return 1;
+}
+
+/* The bytes into s_log_text, by encoding. The port's session logs are UTF-8, but the build's own
+ * lift.log is UTF-16LE with a BOM: read as UTF-8 its second byte is a NUL, the wide string ended
+ * there and the page looked empty. enc: 0 UTF-8, 1 UTF-16LE, 2 UTF-16BE. */
+static int new_log_decode(const unsigned char* u, DWORD got, int enc, int at_start)
+{
+    int n = 0;
+    DWORD skip = 0, units = 0;
+    if (enc == 1 || enc == 2) {
+        if (at_start && got >= 2) skip = 2;           /* the BOM */
+        units = (got - skip) / 2;
+        for (DWORD i = 0; i < units && n < 95999; i++) {
+            const unsigned char lo = u[skip + 2 * i], hi = u[skip + 2 * i + 1];
+            const wchar_t w = (wchar_t)(enc == 1 ? (lo | (hi << 8)) : (hi | (lo << 8)));
+            if (w) s_log_text[n++] = w;
+        }
+    } else {
+        if (at_start && got >= 3 && u[0] == 0xEF && u[1] == 0xBB && u[2] == 0xBF) skip = 3;
+        n = MultiByteToWideChar(CP_UTF8, 0, (const char*)u + skip, (int)(got - skip), s_log_text, 95999);
+        if (n <= 0) n = MultiByteToWideChar(CP_ACP, 0, (const char*)u + skip, (int)(got - skip), s_log_text, 95999);
+        if (n < 0) n = 0;
+    }
+    if (n < 0) n = 0;
+    s_log_text[n] = 0;
+    for (int i = 0; i < n; i++)
+        if (!s_log_text[i]) s_log_text[i] = L' ';   /* one stray NUL must not cut the page short */
+    int lines = n ? 1 : 0;
+    for (int i = 0; i < n; i++)
+        if (s_log_text[i] == L'\n') lines++;
+    return lines;
+}
 
 static void new_log_reload(void)
 {
     s_log_lines = 0;
+    s_log_empty = 0;
     s_log_text[0] = 0;
     s_log_file[0] = 0;
-    wchar_t dir[GAME_PATH_MAX], pat[GAME_PATH_MAX], name[300] = L"";
-    if (!GetModuleFileNameW(NULL, dir, GAME_PATH_MAX)) return;
-    if (wchar_t* e = wcsrchr(dir, L'\\')) *e = 0;          /* build */
-    swprintf(pat, GAME_PATH_MAX, L"%ls\\logs\\*.log", dir);
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW(pat, &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        ULONGLONG best = 0;
-        do {
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            const ULONGLONG t = ((ULONGLONG)fd.ftLastWriteTime.dwHighDateTime << 32) | fd.ftLastWriteTime.dwLowDateTime;
-            if (t >= best) { best = t; wcscpy(name, fd.cFileName); }
-        } while (FindNextFileW(h, &fd));
-        FindClose(h);
-    }
-    if (!name[0]) return;
-    swprintf(s_log_file, GAME_PATH_MAX, L"%ls\\logs\\%ls", dir, name);
-    HANDLE f = CreateFileW(s_log_file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
-                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    s_log_mtime = s_log_size = 0;
+    s_log_tick = GetTickCount64();
+    wchar_t build[GAME_PATH_MAX];
+    if (!GetModuleFileNameW(NULL, build, GAME_PATH_MAX)) return;
+    if (wchar_t* e = wcsrchr(build, L'\\')) *e = 0;          /* the build's folder */
+    /* logs\sessions\session-*.log is what this port writes for every run, so it comes first; the
+     * build's own logs\*.log (lift.log) is only the fallback. */
+    if (!new_log_newest(build, L"sessions", s_log_file, GAME_PATH_MAX, &s_log_mtime, &s_log_size) &&
+        !new_log_newest(build, L"", s_log_file, GAME_PATH_MAX, &s_log_mtime, &s_log_size))
+        return;
+    s_log_empty = 1;
+    HANDLE f = CreateFileW(s_log_file, GENERIC_READ,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
     if (f == INVALID_HANDLE_VALUE) return;
     LARGE_INTEGER sz;
-    if (GetFileSizeEx(f, &sz)) {
+    if (GetFileSizeEx(f, &sz) && sz.QuadPart > 0) {
+        char hdr[4];
+        DWORD gotb = 0;
+        LARGE_INTEGER zero;
+        zero.QuadPart = 0;
+        int enc = 0;
+        SetFilePointerEx(f, zero, NULL, FILE_BEGIN);
+        if (ReadFile(f, hdr, 4, &gotb, NULL) && gotb >= 2) {
+            const unsigned char* h = (const unsigned char*)hdr;
+            if (h[0] == 0xFF && h[1] == 0xFE) enc = 1;
+            else if (h[0] == 0xFE && h[1] == 0xFF) enc = 2;
+        }
         const long long keep = 96 * 1024;
         LARGE_INTEGER pos;
         pos.QuadPart = sz.QuadPart > keep ? sz.QuadPart - keep : 0;
+        if ((enc == 1 || enc == 2) && pos.QuadPart > 0 && (((pos.QuadPart - 2) & 1) != 0)) pos.QuadPart++;
         SetFilePointerEx(f, pos, NULL, FILE_BEGIN);
         char* buf = (char*)malloc((size_t)keep + 1);
         DWORD got = 0;
         if (buf && ReadFile(f, buf, (DWORD)keep, &got, NULL) && got) {
-            buf[got] = 0;
-            const int wn = MultiByteToWideChar(CP_UTF8, 0, buf, (int)got, s_log_text, 96000 - 1);
-            if (wn > 0) {
-                s_log_text[wn] = 0;
-                int n = 1;
-                for (const wchar_t* q = s_log_text; *q; q++) if (*q == L'\n') n++;
-                s_log_lines = n;
-            }
+            s_log_empty = 0;
+            s_log_lines = new_log_decode((const unsigned char*)buf, got, enc, pos.QuadPart == 0);
         }
         if (buf) free(buf);
     }
     CloseHandle(f);
 }
 
+/* 1 when the file this page shows changed on disk since it was read, or when there is a newer one. */
+static int new_log_stale(void)
+{
+    if (!s_log_file[0]) return 1;
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    if (!GetFileAttributesExW(s_log_file, GetFileExInfoStandard, &fa)) return 1;
+    const ULONGLONG mt = ((ULONGLONG)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
+    const ULONGLONG sz = ((ULONGLONG)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
+    return mt != s_log_mtime || sz != s_log_size;
+}
+
 static void new_log_page(float x, float w)
 {
     const float top = 146.0f, viewH = WIN_H - NC_NAV_H - 8.0f - top;
-    if (!s_log_lines) new_log_reload();
+    /* Looked at about once a second, and always after a failure or an empty read, so the page follows
+     * the log of the session that is running instead of freezing on whatever was there when it opened. */
+    if (!s_log_lines && !s_log_empty) {
+        new_log_reload();
+    } else if (GetTickCount64() - s_log_tick > 1000) {
+        s_log_tick = GetTickCount64();
+        if (new_log_stale()) new_log_reload();
+    }
     {
         const wchar_t* base = s_log_file[0] ? wcsrchr(s_log_file, L'\\') : NULL;
-        text(base ? base + 1 : i18n_tr(L"log.no_records", L"(todavía sin registros)"), s_tf_small, R(x, top - 28, w - 340, 20), NC_TEXT2);
+        wchar_t head[128];
+        const wchar_t* nm = base ? base + 1 : NULL;
+        if (nm) swprintf(head, 128, i18n_tr(L"log.file", L"%ls (%d l\x00EDneas)"), nm, s_log_lines > 0 ? s_log_lines : 0);
+        text(nm ? head : i18n_tr(L"log.no_records", L"(todav\x00EDa sin registros)"), s_tf_small,
+             R(x, top - 28, w - 340, 20), NC_TEXT2);
         const D2D1_RECT_F b1 = R(x + w - 316, top - 32, 146, 28);
         const D2D1_RECT_F b2 = R(x + w - 162, top - 32, 150, 28);
         fill(b1, NC_FIELD, 1.0f); frame(b1, NC_GOLD, 0.8f, 2.0f);
@@ -789,13 +976,19 @@ static void new_log_page(float x, float w)
     }
     const float lineH = 16.0f;
     const float total = (float)s_log_lines * lineH;
-    s_new_scroll_max[8] = total > viewH ? total - viewH + 6.0f : 0.0f;
-    if (s_new_scroll[8] < 0.0f) s_new_scroll[8] = 0.0f;
-    if (s_new_scroll[8] > s_new_scroll_max[8]) s_new_scroll[8] = s_new_scroll_max[8];
+    s_new_scroll_max[10] = total > viewH ? total - viewH + 6.0f : 0.0f;
+    if (s_new_scroll[10] < 0.0f) s_new_scroll[10] = 0.0f;
+    if (s_new_scroll[10] > s_new_scroll_max[10]) s_new_scroll[10] = s_new_scroll_max[10];
     s_new_vis_top = top;
     s_new_vis_bot = top + viewH;
+    if (!s_log_lines) {
+        text(s_log_empty ? i18n_tr(L"log.empty", L"El registro est\x00E1 vac\x00EDo.")
+                         : i18n_tr(L"log.no_records", L"(todav\x00EDa sin registros)"),
+             s_tf_small, R(x, top + 6, w - 8, 22), NC_TEXT2);
+        return;
+    }
     s_d->PushAxisAlignedClip(R(0, top - 6, NC_PANEL_W, viewH + 12), D2D1_ANTIALIAS_MODE_ALIASED);
-    float y = top - s_new_scroll[8];
+    float y = top - s_new_scroll[10];
     const wchar_t* q = s_log_text;
     while (q && *q) {
         const wchar_t* nl = q;
@@ -813,12 +1006,7 @@ static void new_log_page(float x, float w)
         q = *nl ? nl + 1 : nl;
     }
     s_d->PopAxisAlignedClip();
-    if (s_new_scroll_max[8] > 0.0f) {
-        const float track = viewH, thumb = track * viewH / (total + 6.0f);
-        const float at = top + (track - thumb) * (s_new_scroll[8] / s_new_scroll_max[8]);
-        fill(R(NC_PANEL_W - 8, top, 3, track), 0x1E262E, 0.9f);
-        fill(R(NC_PANEL_W - 8, at, 3, thumb), NC_ACCENT, 0.85f);
-    }
+    new_bar(top, viewH, s_new_scroll[10], s_new_scroll_max[10]);
 }
 
 /* --- the TROPHIES page ------------------------------------------------------- */
@@ -1150,11 +1338,12 @@ static void new_trophies_load(void)
 
 static const wchar_t* new_trophy_type_name(char t)
 {
+    /* Los nombres de tipo ya estan en los seis .lang (trophies.type.*): aqui se leian literales en espanol. */
     switch (t) {
-    case 'P': return L"PLATINO";
-    case 'G': return L"ORO";
-    case 'S': return L"PLATA";
-    default: return L"BRONCE";
+    case 'P': return i18n_tr(L"trophies.type.platinum", L"PLATINO");
+    case 'G': return i18n_tr(L"trophies.type.gold", L"ORO");
+    case 'S': return i18n_tr(L"trophies.type.silver", L"PLATA");
+    default: return i18n_tr(L"trophies.type.bronze", L"BRONCE");
     }
 }
 
@@ -1179,17 +1368,19 @@ static void new_trophies_page(float x, float w)
 {
     const float top = 146.0f, viewH = WIN_H - NC_NAV_H - 8.0f - top;
     new_trophies_load();
-    text(s_trop_id[0] ? s_trop_id : i18n_tr(L"trophies.title", L"TROFEOS"), s_tf_display_md, R(x, top - 34, w - 220, 30), NC_GOLD_HI);
     {
-        wchar_t head[160];
+        wchar_t head[160], line[220];
         if (s_trop_usr)
             swprintf(head, 160, i18n_tr(L"trophies.count", L"%d trofeos \x00B7 %d conseguidos"), s_trop_defs, s_trop_earned_n);
         else
             swprintf(head, 160, i18n_tr(L"trophies.no_progress", L"%d trofeos \x00B7 sin registro de progreso"), s_trop_defs);
-        text(head, s_tf_small, R(x, top - 4, w - 220, 20), NC_TEXT2);
+        /* El identificador del juego (NPWR...) va delante de la cuenta: asi no cruza el filete del titulo. */
+        if (s_trop_id[0]) swprintf(line, 220, L"%ls \x00B7 %ls", s_trop_id, head);
+        else wcscpy(line, head);
+        text(line, s_tf_small, R(x, top - 4, w, 20), NC_TEXT2);
         const D2D1_RECT_F b = R(x + w - 190, top - 34, 180, 30);
-        fill(b, NC_FIELD, 1.0f);
-        frame(b, hovered(H_NEW_LOGACT + 2) ? NC_GOLD_HI : NC_GOLD, 0.8f, 2.0f);
+        round_fill(b, NC_FIELD, 1.0f, 4.0f);
+        round_frame(b, hovered(H_NEW_LOGACT + 2) ? NC_GOLD_HI : NC_GOLD, 0.8f, 1.5f, 4.0f);
         text(i18n_tr(L"log.open_folder", L"ABRIR CARPETA"), s_tf_small, b, NC_TEXT, 1.0f, DWRITE_TEXT_ALIGNMENT_CENTER);
         hit(b, H_NEW_LOGACT + 2);
     }
@@ -1198,62 +1389,46 @@ static void new_trophies_page(float x, float w)
         return;
     }
 
-    const float rowH = 70.0f;
+    const float rowH = 84.0f;
     const float total = (float)s_trop_defs * rowH;
-    s_new_scroll_max[10] = total > viewH ? total - viewH + 6.0f : 0.0f;
-    if (s_new_scroll[10] < 0.0f) s_new_scroll[10] = 0.0f;
-    if (s_new_scroll[10] > s_new_scroll_max[10]) s_new_scroll[10] = s_new_scroll_max[10];
+    s_new_scroll_max[8] = total > viewH ? total - viewH + 6.0f : 0.0f;
+    if (s_new_scroll[8] < 0.0f) s_new_scroll[8] = 0.0f;
+    if (s_new_scroll[8] > s_new_scroll_max[8]) s_new_scroll[8] = s_new_scroll_max[8];
     s_new_vis_top = top + 24.0f;
     s_new_vis_bot = top + viewH;
     s_d->PushAxisAlignedClip(R(0, top + 20, NC_PANEL_W, viewH - 20), D2D1_ANTIALIAS_MODE_ALIASED);
-    float y = top + 24.0f - s_new_scroll[10];
+    float y = top + 24.0f - s_new_scroll[8];
     for (int id = 0; id < 64; id++) {
         if (!s_trop_name[id][0]) continue;
         if (y > top + viewH) break;
-        const D2D1_RECT_F ib = R(x, y + 4, 44, 44);
+        /* Una tarjeta por trofeo, como la referencia: icono de 56, borde rojo en los conseguidos y la
+         * linea del tipo (bronce, plata, oro, platino) con su color. */
+        const int earned = s_trop_earned[id];
+        const unsigned tcol = new_trophy_type_color(s_trop_ttype[id]);
+        round_fill(R(x, y, w, 78.0f), earned ? 0x141A21 : 0x0F151B, 1.0f, 4.0f);
+        round_frame(R(x, y, w, 78.0f), earned ? NC_RED : 0x2A3038, earned ? 0.65f : 0.9f, earned ? 1.5f : 1.0f, 4.0f);
+        const D2D1_RECT_F ib = R(x + 10.0f, y + 11.0f, 56.0f, 56.0f);
         const int ic = (id + 1 < s_trop_icons) ? id + 1 : (id < s_trop_icons ? id : -1);
-        if (ic >= 0) {
-            fill(ib, 0x0B0F13, 1.0f);
-            frame(ib, 0x2E3842, 0.9f, 1.0f);
-            s_d->DrawBitmap(s_trop_icon[ic], ib, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-        }
-        text(s_trop_name[id], s_tf_ui, R(x + 56, y + 2, w - 210, 24),
-             s_trop_earned[id] ? NC_GOLD_HI : NC_TEXT);
+        round_fill(ib, 0x0B0F13, 1.0f, 3.0f);
+        if (ic >= 0) s_d->DrawBitmap(s_trop_icon[ic], ib, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        round_frame(ib, earned ? NC_RED : 0x2E3842, earned ? 0.55f : 0.9f, 1.0f, 3.0f);
+        text(s_trop_name[id], s_tf_ui, R(x + 80.0f, y + 8.0f, w - 250.0f, 22.0f), NC_TEXT);
         if (s_trop_detail[id][0])
-            text(s_trop_detail[id], s_tf_desc, R(x + 56, y + 24, w - 210, 40), NC_DESC);
-        if (s_trop_earned[id])
-            text(i18n_tr(L"trophies.earned", L"\x2713 CONSEGUIDO"), s_tf_small, R(x + w - 130, y + 8, 130, 22), NC_GOLD_HI, 1.0f,
-                 DWRITE_TEXT_ALIGNMENT_TRAILING);
-        else
-            text(new_trophy_type_name(s_trop_ttype[id]), s_tf_small, R(x + w - 120, y + 8, 120, 22),
-                 new_trophy_type_color(s_trop_ttype[id]), 1.0f, DWRITE_TEXT_ALIGNMENT_TRAILING);
+            text(s_trop_detail[id], s_tf_desc, R(x + 80.0f, y + 30.0f, w - 250.0f, 22.0f), NC_DESC);
+        text(new_trophy_type_name(s_trop_ttype[id]), s_tf_desc, R(x + 80.0f, y + 52.0f, 200.0f, 18.0f), tcol);
+        if (earned)
+            text(i18n_tr(L"trophies.earned", L"\x2713 CONSEGUIDO"), s_tf_small, R(x + w - 150.0f, y + 12.0f, 140.0f, 20.0f),
+                 NC_GOLD_HI, 1.0f, DWRITE_TEXT_ALIGNMENT_TRAILING);
         y += rowH;
     }
     s_d->PopAxisAlignedClip();
-    if (s_new_scroll_max[10] > 0.0f) {
-        const float track = viewH - 20.0f, thumb = track * (viewH - 20.0f) / (total + 6.0f);
-        const float at = top + 20.0f + (track - thumb) * (s_new_scroll[10] / s_new_scroll_max[10]);
-        fill(R(NC_PANEL_W - 8, top + 20.0f, 3, track), 0x1E262E, 0.9f);
-        fill(R(NC_PANEL_W - 8, at, 3, thumb), NC_ACCENT, 0.85f);
-    }
+    new_bar(top + 20.0f, viewH - 20.0f, s_new_scroll[8], s_new_scroll_max[8]);
 }
 
 /* --- the ADVANCED page ------------------------------------------------------- */
 /* --- the ADVANCED page ------------------------------------------------------- */
 
 /* The package root, from the exe (which sits in _src\GOWA-cMc\build). */
-static void new_pkg_root(wchar_t* out, size_t n)
-{
-    if (!GetModuleFileNameW(NULL, out, (DWORD)n)) { out[0] = 0; return; }
-    for (int i = 0; i < 4; i++) {   /* build, repo, _src, package */
-        wchar_t* e = wcsrchr(out, L'\\');
-        if (!e) break;
-        *e = 0;
-        if (i >= 3) break;
-    }
-}
-
-
 /* MODS: the real 0.2.0 loader (mods.cpp), not the old PS3_MODS_ROOT hook. */
 static void new_btn(const wchar_t* s, D2D1_RECT_F r, int id, int accent);
 static ModList s_mods;
@@ -1272,11 +1447,13 @@ static void new_mods_page(float x, float w)
 
     {
         wchar_t head[220];
-        swprintf(head, 220, i18n_tr(L"mods.count", L"%d mods \x00B7 %ls"), (int)s_mods.mods.size(),
-                 s_mods.use ? i18n_tr(L"mods.active", L"activos") : i18n_tr(L"mods.disabled", L"desactivados"));
+        const int nm = (int)s_mods.mods.size();
+        swprintf(head, 220,
+                 nm == 1 ? i18n_tr(L"mods.count.one", L"%d mod \x00B7 %ls") : i18n_tr(L"mods.count", L"%d mods \x00B7 %ls"),
+                 nm, s_mods.use ? i18n_tr(L"mods.active", L"activos") : i18n_tr(L"mods.disabled", L"desactivados"));
         text(head, s_tf_small, R(x, top - 4, w - 360, 20), NC_TEXT2);
         text(s_mods.dir.empty() ? i18n_tr(L"mods.no_folder", L"Sin carpeta de mods") : s_mods.dir.c_str(),
-             s_tf_desc, R(x, top + 20, w - 360, 22), NC_DESC);
+             s_tf_small, R(x, top + 20, w - 360, 20), NC_DESC);
     }
     {
         const float by = top - 10, bw = 92;
@@ -1304,8 +1481,8 @@ static void new_mods_page(float x, float w)
     for (int i = 0; i < (int)s_mods.mods.size(); i++) {
         const ModInfo& m = s_mods.mods[i];
         const D2D1_RECT_F r = R(x, y, w, rowH - 6.0f);
-        fill(r, m.on ? 0x151C23 : 0x10151B, 1.0f);
-        frame(r, m.on ? NC_LINE : 0x20252C, 0.8f, 1.0f);
+        round_fill(r, m.on ? 0x151C23 : 0x10151B, 1.0f, 3.0f);
+        round_frame(r, m.on ? NC_LINE : 0x20252C, 0.8f, 1.0f, 3.0f);
         hit(r, H_NEW_MODS + i);
         wchar_t line[320];
         swprintf(line, 320, L"%hs%ls%hs", "", m.on ? L"\x2713 " : L"  ", "");
@@ -1333,9 +1510,10 @@ static void new_open(const wchar_t* path)
 
 static void new_h3(const wchar_t* label, float x, float* y, float w)
 {
-    text(label, s_tf_display_md, R(x, *y, w, 30), NC_RED);
-    fill(R(x, *y + 32, w, 1), NC_LINE);
-    *y += 48.0f;
+    /* Una seccion es jerarquia, no titular: 15 semibold como la referencia, con su filete debajo. */
+    text(label, s_tf_ui_b, R(x, *y, w, 22), NC_RED);
+    fill(R(x, *y + 22, w, 1), NC_LINE);
+    *y += 40.0f;
 }
 
 static void new_kv(const wchar_t* k, const wchar_t* v, float x, float* y, float w)
@@ -1345,33 +1523,194 @@ static void new_kv(const wchar_t* k, const wchar_t* v, float x, float* y, float 
     *y += 26.0f;
 }
 
-static void new_tool_row(const wchar_t* label, const wchar_t* button, int tool, float x, float* y, float w)
+/* --- ACERCA DE: informacion de la build, novedades y caracteristicas ---------
+ * El texto de estas secciones vive en los .lang, con claves numeradas (about.news.N,
+ * about.feature.N, about.legal.N, about.license.N): la pagina dibuja mientras la clave
+ * exista, asi que publicar una version nueva es editar version.h y esas claves, sin
+ * tocar codigo. La fecha y el SHA-256 son los del ejecutable que se esta ejecutando. */
+
+#include <bcrypt.h>
+#pragma comment(lib, "bcrypt.lib")
+
+static const wchar_t* about_exe_sha(void)
 {
-    text(label, s_tf_ui, R(x, *y + 6, w - 190, 26), NC_TEXT2);
-    const D2D1_RECT_F b = R(x + w - 160, *y + 2, 150, 32);
-    const int hot = hovered(H_NEW_TOOL + tool);
-    fill(b, NC_FIELD, 1.0f);
-    frame(b, hot ? NC_GOLD : 0x2E3842, 0.85f, 2.0f);
-    text(button, s_tf_small, b, hot ? NC_GOLD_HI : NC_TEXT, 1.0f, DWRITE_TEXT_ALIGNMENT_CENTER);
-    hit(b, H_NEW_TOOL + tool);
-    *y += 44.0f;
+    static wchar_t hex[65];
+    static int done;
+    if (done) return hex;
+    done = 1;
+    wchar_t path[MAX_PATH] = { 0 };
+    if (!GetModuleFileNameW(NULL, path, MAX_PATH)) return hex;
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return hex;
+    BCRYPT_ALG_HANDLE alg = NULL;
+    BCRYPT_HASH_HANDLE hash = NULL;
+    unsigned char digest[32];
+    int ok = 0;
+    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, NULL, 0) == 0 &&
+        BCryptCreateHash(alg, &hash, NULL, 0, NULL, 0, 0) == 0) {
+        static unsigned char buf[1 << 16];
+        DWORD got = 0;
+        ok = 1;
+        while (ok && ReadFile(f, buf, sizeof buf, &got, NULL) && got) ok = BCryptHashData(hash, buf, got, 0) == 0;
+        if (ok) ok = BCryptFinishHash(hash, digest, sizeof digest, 0) == 0;
+    }
+    if (hash) BCryptDestroyHash(hash);
+    if (alg) BCryptCloseAlgorithmProvider(alg, 0);
+    CloseHandle(f);
+    if (ok)
+        for (int i = 0; i < 32; i++) swprintf(hex + i * 2, 3, L"%02X", digest[i]);
+    return hex;
+}
+
+/* __DATE__ llega como "Mmm dd yyyy"; se muestra como 2026-12-04. */
+static const wchar_t* about_build_date(void)
+{
+    static wchar_t iso[16];
+    static int done;
+    if (done) return iso;
+    done = 1;
+    static const char* const mons[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    char m[4] = { 0 };
+    int d = 0, y = 0;
+    if (sscanf(__DATE__, "%3s %d %d", m, &d, &y) == 3) {
+        int mo = 1;
+        for (int i = 0; i < 12; i++)
+            if (!_stricmp(m, mons[i])) mo = i + 1;
+        swprintf(iso, 16, L"%04d-%02d-%02d", y, mo, d);
+    } else {
+        swprintf(iso, 16, L"%hs", __DATE__);
+    }
+    return iso;
+}
+
+/* Los enlaces de la pagina (creditos y cambios): se abren con el navegador, new_open. */
+static const wchar_t* const k_about_links[] = {
+    L"https://github.com/sp00nznet/ps3recomp",
+    L"https://github.com/rigaz29/Ascension-R",
+    L"https://github.com/cMc292/GOWA_cMc_OmniPort",
+    L"https://github.com/cMc292/GOWA_cMc_OmniPort/compare/v0.1.6...v0.1.7",
+};
+int new_link_open(int i)
+{
+    if (i < 0 || i >= (int)(sizeof k_about_links / sizeof k_about_links[0])) return 0;
+    new_open(k_about_links[i]);
+    return 1;
+}
+
+static const wchar_t* about_item(int i, const wchar_t* fmt)
+{
+    wchar_t key[48];
+    swprintf(key, 48, fmt, i);
+    const wchar_t* s = i18n_tr(key, L"");
+    return s && *s ? s : NULL;
+}
+
+static void about_h3(const wchar_t* s, float x, float* y, float w, int draw)
+{
+    if (draw) {
+        text(s, s_tf_ui_b, R(x, *y, w, 22), NC_RED);
+        fill(R(x, *y + 22, w, 1), NC_LINE);
+    }
+    *y += 40.0f;
+}
+
+static void about_kv(const wchar_t* k, const wchar_t* v, float x, float* y, float w, int draw)
+{
+    if (draw) {
+        text(k, s_tf_ui, R(x, *y, w * 0.40f, 24), NC_TEXT2);
+        text(v, s_tf_small, R(x + w * 0.40f, *y, w * 0.60f, 24), NC_TEXT, 1.0f, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    }
+    *y += 26.0f;
+}
+
+static void about_para(const wchar_t* s, float x, float* y, float w, int draw, unsigned color)
+{
+    const float h = text_h(s, s_tf_small, w);
+    if (draw) text(s, s_tf_small, R(x, *y, w, h + 2), color);
+    *y += h + 4.0f;
+}
+
+static void about_line(const wchar_t* s, float x, float* y, float w, int draw, unsigned color)
+{
+    const float h = text_h(s, s_tf_desc, w - 16.0f);
+    if (draw) {
+        text(L"\x2022", s_tf_ui, R(x, *y - 1, 14, 20), NC_GOLD_HI);
+        text(s, s_tf_desc, R(x + 16, *y, w - 16, h + 2), color);
+    }
+    *y += h + 5.0f;
+}
+
+/* draw = 0: solo mide (para el tope del scroll). draw = 1: pinta desde y0. */
+static float about_extra(float x, float w, float y0, int draw)
+{
+    float y = y0;
+    about_h3(i18n_tr(L"about.build", L"INFORMACI\u00D3N DE LA BUILD"), x, &y, w, draw);
+    about_kv(i18n_tr(L"about.build.package", L"Paquete"), W("v" GOWA_RELEASE_VERSION), x, &y, w, draw);
+    about_kv(i18n_tr(L"about.build.compiled", L"Compilado"), about_build_date(), x, &y, w, draw);
+    /* El hash son 64 caracteres: va en su linea, a todo el ancho, o se corta. */
+    {
+        if (draw) text(i18n_tr(L"about.build.hash", L"SHA-256 del ejecutable"), s_tf_small, R(x, y, w, 20), NC_TEXT2);
+        y += 20.0f;
+        about_para(about_exe_sha(), x, &y, w, draw, NC_TEXT);
+    }
+    {
+        const float y0 = y;
+        const wchar_t* c = i18n_tr(L"about.build.changelog",
+                                   L"Cambios: https://github.com/cMc292/GOWA_cMc_OmniPort/compare/v0.1.6...v0.1.7");
+        about_para(c, x, &y, w, draw, hovered(H_NEW_LINK + 3) ? NC_GOLD_HI : NC_DESC);
+        if (draw) hit(R(x, y0, w, y - y0), H_NEW_LINK + 3);
+    }
+    y += 10.0f;
+
+    about_h3(i18n_tr(L"about.news", L"NOVEDADES DE ESTA VERSI\u00D3N"), x, &y, w, draw);
+    for (int i = 1;; i++) {
+        const wchar_t* s = about_item(i, L"about.news.%d");
+        if (!s) break;
+        about_line(s, x, &y, w, draw, NC_TEXT2);
+    }
+    y += 10.0f;
+
+    about_h3(i18n_tr(L"about.features", L"CARACTER\u00CDSTICAS"), x, &y, w, draw);
+    for (int i = 1;; i++) {
+        const wchar_t* s = about_item(i, L"about.feature.%d");
+        if (!s) break;
+        about_line(s, x, &y, w, draw, NC_TEXT2);
+    }
+    y += 10.0f;
+
+    about_h3(i18n_tr(L"about.legal", L"AVISO LEGAL"), x, &y, w, draw);
+    for (int i = 1;; i++) {
+        const wchar_t* s = about_item(i, L"about.legal.%d");
+        if (!s) break;
+        about_line(s, x, &y, w, draw, NC_DESC);
+    }
+    y += 10.0f;
+
+    about_h3(i18n_tr(L"about.license", L"LICENCIA"), x, &y, w, draw);
+    for (int i = 1;; i++) {
+        const wchar_t* s = about_item(i, L"about.license.%d");
+        if (!s) break;
+        about_line(s, x, &y, w, draw, NC_DESC);
+    }
+    return y - y0;
 }
 
 static void new_advanced(float x, float w)
 {
     const float top = 146.0f, viewH = WIN_H - NC_NAV_H - 8.0f - top;
-    wchar_t root[GAME_PATH_MAX];
-    new_pkg_root(root, GAME_PATH_MAX);
 
-    const float total = 610.0f;
-    s_new_scroll_max[7] = total > viewH ? total - viewH + 6.0f : 0.0f;
-    if (s_new_scroll[7] < 0.0f) s_new_scroll[7] = 0.0f;
-    if (s_new_scroll[7] > s_new_scroll_max[7]) s_new_scroll[7] = s_new_scroll_max[7];
+    const float total = 300.0f + about_extra(0.0f, w, 0.0f, 0);   /* version, creditos y el resto */
+    s_new_scroll_max[9] = total > viewH ? total - viewH + 6.0f : 0.0f;
+    if (s_new_scroll[9] < 0.0f) s_new_scroll[9] = 0.0f;
+    if (s_new_scroll[9] > s_new_scroll_max[9]) s_new_scroll[9] = s_new_scroll_max[9];
+    if (getenv("GOWA_UI_SCROLL9")) s_new_scroll[9] = s_new_scroll_max[9];   /* solo para capturas */
 
     s_new_vis_top = top;
     s_new_vis_bot = top + viewH;
     s_d->PushAxisAlignedClip(R(0, top - 6, NC_PANEL_W, viewH + 12), D2D1_ANTIALIAS_MODE_ALIASED);
-    float y = top - s_new_scroll[7];
+    float y = top - s_new_scroll[9];
 
     new_h3(i18n_tr(L"adv.version", L"VERSIÓN"), x, &y, w);
     new_kv(L"Port", W("v" GOWA_RELEASE_VERSION), x, &y, w);
@@ -1380,42 +1719,27 @@ static void new_advanced(float x, float w)
 
     new_h3(i18n_tr(L"adv.credits", L"CRÉDITOS"), x, &y, w);
     {
-        static const wchar_t* lines[] = {
-            i18n_tr(L"adv.credit.engine", L"Motor y port original: Ascension-R — Ryan Bagas (MIT)"),
-            i18n_tr(L"adv.credit.toolkit", L"Toolkit y runtime: ps3recomp — Ned Heller / sp00nznet y colaboradores (MIT)"),
-            i18n_tr(L"adv.credit.port", L"Port a BCUS98232: cMc-OmniPort"),
-            i18n_tr(L"adv.credit.libs", L"FFmpeg (LGPL) · DXC · MinGit · Cinzel (OFL)"),
-            i18n_tr(L"adv.credit.no_game", L"No se distribuyen archivos del juego."),
+        /* Sin static: i18n_tr devuelve punteros al mapa de textos, que i18n_init vacia al cambiar de
+         * idioma; guardarlos entre llamadas los dejaba colgando (la pagina mostraba simbolos). */
+        const wchar_t* lines[] = {
+            i18n_tr(L"adv.credit.engine", L"Motor y runtime: ps3recomp \x2014 \x00A9 2026 Ned Heller / sp00nznet (MIT)."),
+            i18n_tr(L"adv.credit.base", L"Parte del código procede de Ascension-R \x2014 \x00A9 2026 Ryan Bagas (MIT)."),
+            i18n_tr(L"adv.credit.port", L"Port a BCUS98232, launcher, traducciones y correcciones: cMc-OmniPort."),
+            i18n_tr(L"adv.credit.licenses", L"Texto \x00EDntegro de licencias: LICENSES/."),
         };
         for (size_t i = 0; i < sizeof lines / sizeof lines[0]; i++) {
-            text(lines[i], s_tf_small, R(x, y, w, 20), i == 4 ? NC_DESC : NC_TEXT2);
+            const int hot = i < 3 && hovered(H_NEW_LINK + (int)i);
+            text(lines[i], s_tf_small, R(x, y, w, 20), i == 3 ? NC_DESC : (hot ? NC_GOLD_HI : NC_TEXT2));
+            if (i < 3) hit(R(x, y, w, 20), H_NEW_LINK + (int)i);
             y += 20.0f;
         }
     }
     y += 10.0f;
-
-    new_h3(i18n_tr(L"adv.tools", L"HERRAMIENTAS DEL PAQUETE"), x, &y, w);
-    new_tool_row(i18n_tr(L"adv.tool.update", L"Buscar y compilar una versión nueva"), i18n_tr(L"adv.update", L"ACTUALIZAR"), 0, x, &y, w);
-    new_tool_row(i18n_tr(L"adv.tool.promote", L"Activar la build pendiente"), i18n_tr(L"adv.promote", L"PROMOVER"), 1, x, &y, w);
-    new_tool_row(i18n_tr(L"adv.tool.revert", L"Volver a la build anterior"), i18n_tr(L"adv.revert", L"REVERTIR"), 2, x, &y, w);
-    text(i18n_tr(L"adv.footer", L"Se abren en su propia ventana; la de actualizar compila en build.next."),
-         s_tf_small, R(x, y, w, 20), NC_DESC);
-    y += 34.0f;
-
-    new_h3(i18n_tr(L"adv.paths", L"RUTAS"), x, &y, w);
-    text(root, s_tf_small, R(x, y, w, 20), NC_TEXT2);
-    y += 24.0f;
-    new_tool_row(i18n_tr(L"adv.tool.logs", L"Carpeta de logs de la build"), i18n_tr(L"adv.open_logs", L"ABRIR LOGS"), 3, x, &y, w);
-    new_tool_row(i18n_tr(L"adv.tool.package", L"Carpeta del paquete"), i18n_tr(L"adv.open", L"ABRIR"), 4, x, &y, w);
+    about_extra(x, w, y, 1);
 
     s_d->PopAxisAlignedClip();
 
-    if (s_new_scroll_max[7] > 0.0f) {
-        const float track = viewH, thumb = track * viewH / (total + 6.0f);
-        const float at = top + (track - thumb) * (s_new_scroll[7] / s_new_scroll_max[7]);
-        fill(R(NC_PANEL_W - 8, top, 3, track), 0x1E262E, 0.9f);
-        fill(R(NC_PANEL_W - 8, at, 3, thumb), NC_ACCENT, 0.85f);
-    }
+    new_bar(top, viewH, s_new_scroll[9], s_new_scroll_max[9]);
 }
 
 /* The left settings page: title, subtitle, save, the rows and the scroll. */
@@ -1425,29 +1749,45 @@ static void new_advanced(float x, float w)
 static void new_btn(const wchar_t* s, D2D1_RECT_F r, int id, int accent)
 {
     const int hot = hovered(id);
-    fill(r, accent ? NC_ACCENT : NC_FIELD, 1.0f);
-    frame(r, accent ? NC_GOLD : (hot ? NC_GOLD : NC_LINE), accent ? 0.85f : 0.9f, 2.0f);
+    round_fill(r, accent ? NC_ACCENT : NC_FIELD, 1.0f, 4.0f);
+    round_frame(r, accent ? NC_GOLD : (hot ? NC_GOLD : NC_LINE), accent ? 0.85f : 0.9f, 1.5f, 4.0f);
     text(s, s_tf_small, r, accent ? 0xFFFFFF : (hot ? NC_TEXT : NC_TEXT2), 1.0f,
          DWRITE_TEXT_ALIGNMENT_CENTER);
     hit(r, id);
 }
 
-/* A check line: âœ“ good, â€¢ information, ! warning, âœ— bad. */
+/* A check line: ✓ good, • information, ! warning, ✗ bad. */
 static void new_line(float x, float y, float w, int level, const wchar_t* s)
-{
-    const unsigned c = level == 1 ? NC_OK : level == 0 ? NC_WARN : level == -1 ? NC_BAD : NC_INFO;
+{    const unsigned c = level == 1 ? NC_OK : level == 0 ? NC_WARN : level == -1 ? NC_BAD : NC_INFO;
     text(level == 1 ? L"\x2713" : level == 0 ? L"!" : level == -1 ? L"\x2717" : L"\x2022",
          s_tf_ui_b, R(x, y, 18, 20), c);
     text(s, s_tf_small, R(x + 22, y, w - 22, 40), level == -1 ? NC_BAD : level == 0 ? NC_GOLD_HI : NC_TEXT2);
 }
 
+/* The input each XeSS preset asks for at 3840x2160, as the libxess that ships returns it from its own
+ * xessGetInputResolution; 0 for auto, which keeps render_scale. The HOME line scales it to the real output
+ * so it reads the same as rs_init's choice. */
+static int xess_preset_input_4k(const char* v, unsigned* w, unsigned* h)
+{
+    static const struct { const char* v; unsigned w, h; } k[] = {
+        { "native", 3840, 2160 }, { "ultra_quality_plus", 2954, 1662 }, { "ultra_quality", 2560, 1440 },
+        { "quality", 2259, 1271 }, { "balanced", 1920, 1080 }, { "performance", 1670, 940 },
+        { "ultra_performance", 1280, 720 },
+    };
+    if (!v || !*v) return 0;
+    if (ps3_settings_ieq(v, "aa")) { *w = 3840; *h = 2160; return 1; }   /* the engine's alias of native */
+    for (size_t i = 0; i < sizeof k / sizeof k[0]; i++)
+        if (ps3_settings_ieq(v, k[i].v)) { *w = k[i].w; *h = k[i].h; return 1; }
+    return 0;
+}
+
 static void new_progress(float x, float y, float w, float frac, int warn)
 {
-    fill(R(x, y, w, 8), NC_FIELD, 1.0f);
-    frame(R(x, y, w, 8), NC_LINE, 0.9f, 1.0f);
+    round_fill(R(x, y, w, 8), NC_FIELD, 1.0f, 4.0f);
+    round_frame(R(x, y, w, 8), NC_LINE, 0.9f, 1.0f, 4.0f);
     if (frac < 0.0f) frac = 0.0f;
     if (frac > 1.0f) frac = 1.0f;
-    fill(R(x + 2, y + 2, (w - 4) * frac, 4), warn ? NC_BAD : NC_GOLD, 1.0f);
+    round_fill(R(x + 2, y + 2, (w - 4) * frac, 4), warn ? NC_BAD : NC_GOLD, 1.0f, 2.0f);
 }
 
 /* The one line SISTEMA gives a folder: short, and in Spanish. */
@@ -1539,8 +1879,7 @@ static void new_game_setup(float x, float y, float w)
 }
 
 /* HOME: the real pixel-shader prebuild state, not just the setting.
- * 1 built for this version, 2 on but pending, 0 off. */
-static int new_pixel_shaders_state(void)
+ * 1 built for this version, 2 on but pending, 0 off. */static int new_pixel_shaders_state(void)
 {
     if (!ps3_settings_bool("graphics", "shader_prebuild", NULL, 1)) return 0;
     const char* cache = ps3_settings_str("graphics", "shader_cache", NULL, NULL);
@@ -1559,8 +1898,8 @@ static int new_pixel_shaders_state(void)
 static void new_home_ready(void)
 {
     const float x = 32.0f, y = 286.0f, w = 480.0f, h = 360.0f;
-    fill(R(x, y, w, h), 0x0A0C0F, 0.86f);
-    frame(R(x, y, w, h), NC_GOLD, 0.55f, 2.0f);
+    round_fill(R(x, y, w, h), 0x0A0C0F, 0.86f, 6.0f);
+    round_frame(R(x, y, w, h), NC_GOLD, 0.55f, 1.5f, 6.0f);
     text(i18n_tr(L"home.status", L"ESTADO DE LA PARTIDA"), s_tf_small, R(x + 18, y + 14, w - 36, 20), NC_GOLD_HI);
 
     wchar_t b[GAME_PATH_MAX + 128];
@@ -1580,6 +1919,83 @@ static void new_home_ready(void)
     swprintf(b, sizeof b / sizeof b[0], i18n_tr(L"home.gpu", L"Gráfica: %ls"), gpu_chosen()[0] ? W(gpu_chosen()) : i18n_tr(L"home.gpu.none", L"sin adaptador Direct3D"));
     new_line(x + 18, yy, w - 36, gpu_chosen()[0] ? 1 : -1, b);
     yy += 26.0f;
+    {
+        /* Upscaler and resolutions (graphics.scaling, display.window_size, graphics.render_scale),
+         * the same line the port's own launcher shows: render = 720p x render_scale. */
+        const Opt* ws = opt_find("display", "window_size");
+        unsigned ww = 0, hh = 0;
+        if (ws && *ws->cur) {
+            char* end = nullptr;
+            ww = (unsigned)strtoul(ws->cur, &end, 10);
+            if (end && *end == 'x') hh = (unsigned)strtoul(end + 1, nullptr, 10);
+        }
+        /* Borderless covers the whole monitor: the picture goes out at the screen's own size,
+         * not the window's, so the line shows the real output (e.g. 1280x720 -> 3840x2160).
+         * EnumDisplaySettingsW gives the physical pixels; GetSystemMetrics is DPI-scaled. */
+        const Opt* mo = opt_find("display", "mode");
+        if (mo && ps3_settings_ieq(mo->cur, "borderless")) {
+            DEVMODEW dm;
+            memset(&dm, 0, sizeof dm);
+            dm.dmSize = sizeof dm;
+            if (EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &dm)) {
+                ww = (unsigned)dm.dmPelsWidth;
+                hh = (unsigned)dm.dmPelsHeight;
+            }
+        }
+        /* graphics.output_resolution: the scaler's own output size over the window's, as out_size_for does. */
+        {
+            const Opt* oo = opt_find("graphics", "output_resolution");
+            if (oo && oo->cur && !ps3_settings_ieq(oo->cur, "auto") && !ps3_settings_ieq(oo->cur, "native")) {
+                char* end = nullptr;
+                const unsigned ow = (unsigned)strtoul(oo->cur, &end, 10);
+                if (end && (*end == 'x' || *end == 'X')) {
+                    const unsigned oh = (unsigned)strtoul(end + 1, nullptr, 10);
+                    if (ow >= 320 && oh >= 200 && ow <= ww && oh <= hh) { ww = ow; hh = oh; }
+                }
+            }
+        }
+        /* render_scale multiplies the game's 720p base, as rs_dims does (pw = 1280 * scale):
+         * "1" = 1280x720, "1.5" = 1920x1080, "2" = 2560x1440, "native" = the output size. */
+        const Opt* rs = opt_find("graphics", "render_scale");
+        const char* rsv = rs ? rs->cur : "1";
+        unsigned rw = 0, rh = 0;
+        if (ps3_settings_ieq(rsv, "native")) {
+            rw = ww; rh = hh;
+        } else {
+            double scale = atof(rsv);
+            if (scale < 0.1) scale = 1.0;
+            rw = (unsigned)(1280.0 * scale + 0.5);
+            rh = (unsigned)(720.0 * scale + 0.5);
+        }
+        const char* sc = opt_find("graphics", "scaling")->cur;
+        const int xess = ps3_settings_ieq(sc, "xess");
+        /* With a fixed XeSS preset the engine draws at the preset's own input (rs_init reads it from libxess and
+         * ignores render_scale), so the line has to follow the preset too or it would keep saying 1920x1080. */
+        if (xess && ww && hh) {
+            const Opt* xq = opt_find("graphics", "xess_quality");
+            unsigned p4w = 0, p4h = 0;
+            if (xq && xess_preset_input_4k(xq->cur, &p4w, &p4h)) {
+                rw = (unsigned)((double)ww * (double)p4w / 3840.0 + 0.5);
+                rh = (unsigned)((double)hh * (double)p4h / 2160.0 + 0.5);
+            }
+        }
+        const wchar_t* label = ps3_settings_ieq(sc, "fsr4") ? L"AMD FSR 4.1" :
+                               ps3_settings_ieq(sc, "fsr3") ? L"AMD FSR 3.1" :
+                               xess ? L"Intel XeSS" :
+                               ps3_settings_ieq(sc, "fsr1") ? L"AMD FSR1" :
+                               i18n_tr(L"home.upscaling.off", L"Desactivado");
+        if (ww && hh && rw == ww && rh == hh) label = i18n_tr(L"home.upscaling.native", L"Nativo");
+        if (!ww || !hh)
+            swprintf(b, sizeof b / sizeof b[0], i18n_tr(L"home.upscaling.unknown", L"Escalado: %ls"), label);
+        else
+            swprintf(b, sizeof b / sizeof b[0], i18n_tr(L"home.upscaling", L"Escalado: %ls · %ux%u -> %ux%u"),
+                     label, rw, rh, ww, hh);
+        /* Green when a scaler is really doing the work: bilinear is the port's own fallback, not a setup. */
+        new_line(x + 18, yy, w - 36,
+                 (ps3_settings_ieq(sc, "fsr1") || ps3_settings_ieq(sc, "fsr3") || ps3_settings_ieq(sc, "fsr4") || xess) ? 1 : 2,
+                 b);
+    }
+    yy += 26.0f;
     if (s_rc.pad > 0) swprintf(b, sizeof b / sizeof b[0], i18n_tr(L"home.pad", L"Mando: %ls"), W(s_rc.pad_name));
     else swprintf(b, sizeof b / sizeof b[0], L"%ls", i18n_tr(L"home.nopad", L"Sin mando: teclado y ratón"));
     new_line(x + 18, yy, w - 36, s_rc.pad > 0 ? 1 : 2, b);
@@ -1587,7 +2003,7 @@ static void new_home_ready(void)
     int on = 0;
     for (int i = 0; i < s_npopt; i++) on += opt_on(s_popt[i]);
     swprintf(b, sizeof b / sizeof b[0], i18n_tr(L"home.patches", L"Parches: %d de %d activos"), on, s_npopt);
-    new_line(x + 18, yy, w - 36, 2, b);
+    new_line(x + 18, yy, w - 36, on > 0 ? 1 : 2, b);
     yy += 26.0f;
     {
         const int ps = new_pixel_shaders_state();
@@ -1599,10 +2015,24 @@ static void new_home_ready(void)
 
     text(i18n_tr(L"home.preset", L"PRESET"), s_tf_small, R(x + 18, y + 244, w - 36, 18), NC_GOLD_HI);
     const int pn = preset_now();
-    const wchar_t* name[3] = { i18n_tr(L"home.preset.soft", L"Suave"), i18n_tr(L"home.preset.balanced", L"Equilibrado"), i18n_tr(L"home.preset.faithful", L"Fieles") };
+    /* The reference launcher's presets (k_presets, launcher.cpp), named and described in the launcher's own
+     * language: the locale files carry these keys, English being the fallback, so the row reads the same as
+     * the rest of this window when [launcher] language is es, de, fr, it or pt-BR. */
+    static const wchar_t* const pname[3] = { L"home.preset.soft", L"home.preset.balanced", L"home.preset.faithful" };
+    static const wchar_t* const pname_en[3] = { L"Smooth", L"Balanced", L"Ultra" };
+    static const wchar_t* const pdesc[3] = { L"home.preset.desc.smooth", L"home.preset.desc.balanced",
+                                             L"home.preset.desc.ultra" };
+    static const wchar_t* const pdesc_en[3] = {
+        L"The fastest: 720p sharpened by AMD FSR 1, SMAA; no dynamic shadows or motion blur.",
+        L"1080p upscaled by AMD FSR 3.1, dynamic shadows and debanding; no motion blur.",
+        L"Every effect at its most: window resolution, SMAA, ambient occlusion, debanding. The slowest.",
+    };
     const float pw = (w - 36.0f - 16.0f) / 3.0f;
     for (int i = 0; i < N_PRESET && i < 3; i++) {
-        new_btn(name[i], R(x + 18 + i * (pw + 8), y + 266, pw, 30), H_PRESET + i, i == pn);
+        wchar_t nm[32];
+        swprintf(nm, 32, L"%ls", i18n_tr(pname[i], pname_en[i]));
+        CharUpperBuffW(nm, (DWORD)wcslen(nm));   /* the buttons' capitals, accents included */
+        new_btn(nm, R(x + 18 + i * (pw + 8), y + 266, pw, 30), H_PRESET + i, i == pn);
     }
     if (s_new_dirty) {
         new_btn(i18n_tr(L"home.save", L"GUARDAR"), R(x + 18, y + 310, 130, 30), H_SAVE, 1);
@@ -1610,9 +2040,121 @@ static void new_home_ready(void)
     } else if (!s_rc.elf_ok) {
         text(i18n_tr(L"home.choose", L"Elige la carpeta del juego en SISTEMA"), s_tf_small,
              R(x + 18, y + 310, w - 36, 30), NC_TEXT2);
+    } else if (pn >= 0 && pn < 3) {
+        /* As the reference launcher does: the description of the preset the settings currently match. */
+        text(i18n_tr(pdesc[pn], pdesc_en[pn]), s_tf_small, R(x + 18, y + 310, w - 36, 30), NC_TEXT2);
+    } else if (pn >= 0) {
+        text(i18n_tr(L"home.preset.desc.custom", L"Your own mix of game patches (Game patches tab)."), s_tf_small,
+             R(x + 18, y + 310, w - 36, 30), NC_TEXT2);
     } else {
         text(i18n_tr(L"home.ready", L"Listo para jugar"), s_tf_small, R(x + 18, y + 310, w - 36, 30), NC_OK);
     }
+}
+
+/* --- CONTROLES: el mando, la imagen de la referencia --------------------------
+ * Los cuerpos (app.rc: 311 Xbox, 312 DualShock 4) son los del launcher de SpartanPort (MIT; ver
+ * THIRD_PARTY_NOTICES.md). Cual se dibuja lo decide la misma regla que los iconos del juego:
+ * gowa_textures_xbox_icons() lee input.button_icons y, en auto, si hay un mando XInput. */
+
+/* textures.cpp: los iconos de boton que el juego usara (input.button_icons; en auto, mando XInput). */
+int gowa_textures_xbox_icons(void);
+
+static ID2D1Bitmap* s_pad_body[2];
+static int s_pad_body_tried;
+
+static void new_pad_bodies(void)
+{
+    if (s_pad_body_tried) return;
+    s_pad_body_tried = 1;
+    s_pad_body[0] = d2d_bitmap_from_res(312);   /* DualShock 4 */
+    s_pad_body[1] = d2d_bitmap_from_res(311);   /* Xbox */
+}
+
+/* The card at the top of the CONTROLES page: the pad, the dead zone on its left stick and the name of the one
+ * plugged in. The confirm button comes from input.enter_button: cross is A, circle is B. */
+/* Los sitios de los botones en el dibujo, de la tabla de la referencia (pad_art.rs): el bit de XInput, el centro y
+ * el radio, en el espacio de diseno de cada imagen (1100 x 925 la de Xbox, 1100 x 869 la de DualShock). */
+struct PadSpot { unsigned short bit; float x, y, r; };
+static const PadSpot k_pad_xbox[] = {
+    { 0x1000, 831.0f, 480.0f, 36.0f },   /* A */
+    { 0x2000, 905.0f, 406.0f, 36.0f },   /* B */
+    { 0x4000, 757.0f, 406.0f, 36.0f },   /* X */
+    { 0x8000, 831.0f, 331.0f, 36.0f },   /* Y */
+    { 0x0001, 408.0f, 533.0f, 27.0f },   /* cruceta arriba */
+    { 0x0002, 408.0f, 643.0f, 29.0f },   /* cruceta abajo */
+    { 0x0004, 353.0f, 588.0f, 27.0f },   /* cruceta izquierda */
+    { 0x0008, 463.0f, 588.0f, 27.0f },   /* cruceta derecha */
+    { 0x0010, 631.0f, 411.0f, 29.0f },   /* start */
+    { 0x0020, 472.0f, 411.0f, 28.0f },   /* back */
+    { 0x0100, 278.0f, 236.0f, 40.0f },   /* LB */
+    { 0x0200, 821.0f, 236.0f, 40.0f },   /* RB */
+    { 0x0400, 287.0f, 89.0f, 45.0f },    /* LT */
+    { 0x0800, 813.0f, 89.0f, 45.0f },    /* RT */
+};
+static const PadSpot k_pad_ds4[] = {
+    { 0x1000, 854.5f, 438.5f, 32.0f },   /* cruz */
+    { 0x2000, 925.5f, 367.5f, 32.0f },   /* circulo */
+    { 0x4000, 782.5f, 366.5f, 32.0f },   /* cuadrado */
+    { 0x8000, 854.5f, 295.0f, 32.0f },   /* triangulo */
+    { 0x0001, 246.0f, 320.0f, 30.0f },
+    { 0x0002, 246.0f, 413.0f, 36.0f },
+    { 0x0004, 199.0f, 367.0f, 30.0f },
+    { 0x0008, 293.0f, 366.0f, 30.0f },
+    { 0x0010, 748.0f, 269.0f, 29.0f },   /* options */
+    { 0x0020, 350.0f, 269.0f, 29.0f },   /* share */
+    { 0x0100, 248.0f, 193.0f, 16.0f },   /* L1 */
+    { 0x0200, 851.0f, 193.0f, 16.0f },   /* R1 */
+    { 0x0400, 241.0f, 101.0f, 50.0f },   /* L2 */
+    { 0x0800, 857.0f, 101.0f, 50.0f },   /* R2 */
+};
+
+static void new_pad_card(float x, float y, float w)
+{
+    new_pad_bodies();
+    round_fill(R(x, y, w, 340.0f), 0x0A0C0F, 0.86f, 6.0f);
+    round_frame(R(x, y, w, 340.0f), NC_GOLD, 0.55f, 1.5f, 6.0f);
+    /* La placa clara: el cuerpo de la referencia es casi negro y sobre el carbon no se leeria. */
+    round_fill(R(x + 12.0f, y + 12.0f, w - 24.0f, 280.0f), 0x232B33, 0.92f, 6.0f);
+    const int has = s_rc.pad > 0;
+    const float a = has ? 1.0f : 0.60f;   /* no controller: the picture stays, dimmed */
+    const int xbox = gowa_textures_xbox_icons();
+    ID2D1Bitmap* body = s_pad_body[xbox ? 1 : 0];
+    if (body) {
+        const D2D1_SIZE_U sz = body->GetPixelSize();
+        const float ih = 258.0f;
+        const float iw = sz.height ? ih * (float)sz.width / (float)sz.height : ih;
+        const float ix = x + (w - iw) * 0.5f, iy = y + 12.0f + (280.0f - ih) * 0.5f;
+        s_d->DrawBitmap(body, R(ix, iy, iw, ih), a, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        /* The confirm button, ringed in gold: its place in the picture, from the reference's own table
+         * (A/B on the Xbox body, cross/circle on the DualShock's). */
+        const float k = ih / (xbox ? 925.0f : 869.0f);
+        const float fx = xbox ? 831.0f : 854.5f, fy = xbox ? 480.0f : 438.5f;    /* A / cross */
+        const float sx = xbox ? 905.0f : 925.5f, sy = xbox ? 406.0f : 367.5f;    /* B / circle */
+        const int circ = ps3_settings_ieq(ps3_settings_str("input", "enter_button", NULL, "cross"), "circle");
+        ring(ix + (circ ? sx : fx) * k, iy + (circ ? sy : fy) * k, 13.0f, NC_GOLD_HI, a, 2.0f);
+        /* El boton pulsado ahora mismo, en blanco para no confundirlo con el anillo dorado de confirmar. */
+        if (s_pad_live) {
+            const PadSpot* spots = xbox ? k_pad_xbox : k_pad_ds4;
+            const int ns = xbox ? (int)(sizeof k_pad_xbox / sizeof k_pad_xbox[0])
+                                : (int)(sizeof k_pad_ds4 / sizeof k_pad_ds4[0]);
+            for (int i = 0; i < ns; i++)
+                if (s_pad_live & spots[i].bit)
+                    ring(ix + spots[i].x * k, iy + spots[i].y * k, spots[i].r * k + 2.0f, 0xFFFFFF, 0.85f, 2.0f);
+        }
+    }
+    wchar_t line[256], dz[160];
+    if (has) swprintf(line, 256, i18n_tr(L"home.pad", L"Mando: %ls"), W(s_rc.pad_name));
+    else swprintf(line, 256, L"%ls", i18n_tr(L"home.nopad", L"Sin mando: teclado y ratón"));
+    text(line, s_tf_small, R(x + 16.0f, y + 300.0f, w - 32.0f, 20.0f), has ? NC_TEXT2 : NC_DESC, 1.0f,
+         DWRITE_TEXT_ALIGNMENT_CENTER);
+    const Opt* dzo = opt_find("input", "deadzone");
+    const char* dzv = dzo ? dzo->cur : "0.24";
+    double z = dzv ? atof(dzv) : 0.24;
+    if (z < 0.0) z = 0.0;
+    if (z > 1.0) z = 1.0;
+    swprintf(dz, 160, L"%ls: %d %%", dzo ? new_opt_tr(dzo, L"label", L"Zona muerta") : L"Zona muerta",
+             (int)(z * 100.0 + 0.5));
+    text(dz, s_tf_desc, R(x + 16.0f, y + 320.0f, w - 32.0f, 20.0f), NC_DESC, 1.0f, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
 
 static void new_left_page(int p)
@@ -1637,22 +2179,25 @@ static void new_left_page(int p)
         return;
     }
     if (p == 8) {
-        new_advanced(32.0f, NC_PANEL_W - 72.0f);
+        new_trophies_page(32.0f, NC_PANEL_W - 72.0f);
         return;
     }
     if (p == 9) {
-        new_log_page(32.0f, NC_PANEL_W - 72.0f);
+        new_advanced(32.0f, NC_PANEL_W - 72.0f);
         return;
     }
     if (p == 10) {
-        new_trophies_page(32.0f, NC_PANEL_W - 72.0f);
+        new_log_page(32.0f, NC_PANEL_W - 72.0f);
         return;
     }
     Opt* rows[64];
     const int n = new_page_opts(p, rows, 64);
     const float setupH = (p == 7) ? new_setup_h() : 0.0f;
     const float x = 32.0f, w = NC_PANEL_W - 72.0f;
-    const float top = 146.0f + (setupH > 0.0f ? setupH + 14.0f : 0.0f);
+    /* CONTROLES: el mando arriba, fijo; las filas de ajustes ruedan debajo. */
+    const float padH = (p == 3) ? 352.0f : 0.0f;
+    if (p == 3) new_pad_card(32.0f, 146.0f, NC_PANEL_W - 72.0f);
+    const float top = 146.0f + padH + (setupH > 0.0f ? setupH + 14.0f : 0.0f);
     const float viewH = WIN_H - NC_NAV_H - 8.0f - top;
     if (p == 7) new_game_setup(32.0f, 146.0f, NC_PANEL_W - 72.0f);
 
@@ -1708,8 +2253,8 @@ static void new_left_page(int p)
             const D2D1_RECT_F b = R(x + w - 150, y + 4, 140, 32);
             text(acts[i], s_tf_ui, R(x + 12, y + 6, w - 200, 26), NC_TEXT2);
             const int hot = hovered(H_NEW_ACT + i);
-            fill(b, NC_FIELD, 1.0f);
-            frame(b, hot ? NC_GOLD : 0x2E3842, 0.85f, 2.0f);
+            round_fill(b, NC_FIELD, 1.0f, 4.0f);
+            round_frame(b, hot ? NC_GOLD : 0x2E3842, 0.85f, 1.5f, 4.0f);
             text(lab[i], s_tf_small, b, hot ? NC_GOLD_HI : NC_TEXT, 1.0f, DWRITE_TEXT_ALIGNMENT_CENTER);
             if (y >= s_new_vis_top - 6.0f && y + 40.0f <= s_new_vis_bot + 6.0f) hit(b, H_NEW_ACT + i);
             y += 56.0f;
@@ -1717,12 +2262,7 @@ static void new_left_page(int p)
     }
     s_d->PopAxisAlignedClip();
 
-    if (s_new_scroll_max[p] > 0.0f) {
-        const float track = viewH, thumb = track * viewH / (total + 6.0f);
-        const float at = top + (track - thumb) * (s_new_scroll[p] / s_new_scroll_max[p]);
-        fill(R(NC_PANEL_W - 8, top, 3, track), 0x1E262E, 0.9f);
-        fill(R(NC_PANEL_W - 8, at, 3, thumb), NC_ACCENT, 0.85f);
-    }
+    new_bar(top, viewH, s_new_scroll[p], s_new_scroll_max[p]);
 }
 
 /* Save backups (launcher.cpp: backups_list, backup_restore): the panel the System page opens, one row a backup,
@@ -1739,8 +2279,8 @@ static void new_backups_panel(void)
     fill(R(0, 0, WIN_W, WIN_H), 0x000000, 0.55f);
     const float w = 640.0f, h = 118.0f + 44.0f * (float)(s_bk.size() + 1);
     const float x = (WIN_W - w) * 0.5f, y = (WIN_H - h) * 0.5f;
-    fill(R(x, y, w, h), 0x0F1519, 0.98f);
-    frame(R(x, y, w, h), NC_GOLD, 0.8f, 2.0f);
+    round_fill(R(x, y, w, h), 0x0F1519, 0.98f, 6.0f);
+    round_frame(R(x, y, w, h), NC_GOLD, 0.8f, 1.5f, 6.0f);
     text(i18n_tr(L"sys.backups", L"Copias de guardado"), s_tf_small, R(x + 18, y + 12, w - 36, 20), NC_GOLD_HI);
     text(i18n_tr(L"sys.backups.hint", L"La copia se guarda antes de escribir encima de un guardado; restaurar deja la actual a salvo."),
          s_tf_small, R(x + 18, y + 34, w - 36, 18), NC_DESC);
@@ -1754,8 +2294,8 @@ static void new_backups_panel(void)
         text(lab, s_tf_ui, R(x + 18, yy, w - 210, 26), NC_TEXT2);
         const D2D1_RECT_F b = R(x + w - 172, yy - 2, 152, 30);
         const int hot = hovered(H_NEW_BK + i);
-        fill(b, NC_FIELD, 1.0f);
-        frame(b, hot ? NC_GOLD : 0x2E3842, 0.85f, 2.0f);
+        round_fill(b, NC_FIELD, 1.0f, 4.0f);
+        round_frame(b, hot ? NC_GOLD : 0x2E3842, 0.85f, 1.5f, 4.0f);
         text(i18n_tr(L"sys.restore", L"RESTAURAR"), s_tf_small, b, hot ? NC_GOLD_HI : NC_TEXT, 1.0f,
              DWRITE_TEXT_ALIGNMENT_CENTER);
         hit(b, H_NEW_BK + i);
@@ -1766,8 +2306,8 @@ static void new_backups_panel(void)
              s_tf_ui, R(x + 18, yy, w - 36, 26), NC_DESC);
     const D2D1_RECT_F cb = R(x + w - 172, y + h - 44, 152, 30);
     const int hot = hovered(H_NEW_BK + (int)s_bk.size());
-    fill(cb, NC_FIELD, 1.0f);
-    frame(cb, hot ? NC_GOLD : 0x2E3842, 0.85f, 2.0f);
+    round_fill(cb, NC_FIELD, 1.0f, 4.0f);
+    round_frame(cb, hot ? NC_GOLD : 0x2E3842, 0.85f, 1.5f, 4.0f);
     text(i18n_tr(L"sys.close", L"CERRAR"), s_tf_small, cb, hot ? NC_GOLD_HI : NC_TEXT, 1.0f,
          DWRITE_TEXT_ALIGNMENT_CENTER);
     hit(cb, H_NEW_BK + (int)s_bk.size());
@@ -1779,14 +2319,14 @@ static void draw_new_shell(void)
     if (new_page() != 0) fill(R(0, 0, WIN_W, WIN_H), 0x000000, 0.50f);
 
     if (new_page() == 0) {
-        fill(R(24, 20, 60, 60), 0x141A20, 0.92f);
-        frame(R(24, 20, 60, 60), NC_GOLD, 0.8f, 2.0f);
+        round_fill(R(24, 20, 60, 60), 0x141A20, 0.92f, 4.0f);
+        round_frame(R(24, 20, 60, 60), NC_GOLD, 0.8f, 1.5f, 4.0f);
         text(L"Gc", s_tf_display_md, R(24, 20, 60, 60), NC_RED, 1.0f, DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 
     {
         const float y = 24.0f;
-        const wchar_t* ver = W("v" AR_VERSION);
+        const wchar_t* ver = W("v" GOWA_RELEASE_VERSION);   /* la version del port, no la de actualizacion de Ascension-R (AR_VERSION) */
         /* The launcher's language, by its own name, as the chip that switches it. */
         static wchar_t langb[40];
         const char* cur = ps3_settings_str("launcher", "language", "GOWA_LAUNCHER_LANGUAGE", "auto");
@@ -1798,6 +2338,23 @@ static void draw_new_shell(void)
         const wchar_t* lang = langb;
         const float wl = snap(text_w(lang, s_tf_small) + 26.0f);
         const float wv = snap(text_w(ver, s_tf_small) + 26.0f);
+        /* Chip de la musica: apagarla o encenderla aqui, sin entrar en los ajustes. */
+        const int music_on = ps3_settings_ieq(ps3_settings_str("launcher", "music", NULL, "on"), "on");
+        const wchar_t* mus = i18n_tr(music_on ? L"home.music_on" : L"home.music_off",
+                                     music_on ? L"Music: on" : L"Music: off");
+        const float wm = snap(text_w(mus, s_tf_small) + 26.0f);
+        const float xm = WIN_W - 24 - wl - 10 - wv - 10 - wm;
+        new_chip(mus, xm, y, 1.0f);
+        hit(R(xm, y, wm, 26), H_NEW_MUSIC);
+        /* Una version nueva en GitHub: aviso en la HOME, con enlace a su pagina. */
+        if (update_notice()) {
+            wchar_t b[96];
+            swprintf(b, 96, i18n_tr(L"update.available", L"%ls available \x203A"), W(update_ver()));
+            const float wu = snap(text_w(b, s_tf_small) + 26.0f);
+            const float xu = xm - 10 - wu;
+            new_chip(b, xu, y, 1.0f);
+            hit(R(xu, y, wu, 26), H_UPDATE_OPEN);
+        }
         new_chip(ver, WIN_W - 24 - wl - 10 - wv, y, 1.0f);
         new_chip(lang, WIN_W - 24 - wl, y, 1.0f);
         hit(R(WIN_W - 24 - wl, y, wl, 26), H_NEW_LANG);
@@ -1816,3 +2373,4 @@ static void draw_new_shell(void)
     new_dropdown();
     new_backups_panel();
 }
+

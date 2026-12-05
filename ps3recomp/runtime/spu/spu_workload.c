@@ -1020,6 +1020,23 @@ static void spu_async_run(spu_async_job* j)
     free(j);
 }
 
+/* One job's run plus the end-of-job cleanup, shared by the plain thread and by
+ * the pool (spu_stask.inc). The pool's worker calls this, then resets the
+ * runtime's static TLS before it parks for the next task. */
+static void spu_async_run_one(spu_async_job* j)
+{
+    spu_async_run(j);
+#ifdef _WIN32
+    /* Nothing on this stack may stay in the lock-line reserver set. */
+    { ULONG_PTR lo, hi; GetCurrentThreadStackLimits(&lo, &hi);
+      extern void spu_coh_forget_range(uintptr_t, uintptr_t);
+      spu_coh_forget_range((uintptr_t)lo, (uintptr_t)hi);
+      spu_mfc_forget_range((uintptr_t)lo, (uintptr_t)hi); }
+#else
+    (void)j;
+#endif
+}
+
 #ifdef _WIN32
 static DWORD WINAPI spu_async_thread(LPVOID p) {
     ps3_thread_name("spu job");
@@ -1027,17 +1044,17 @@ static DWORD WINAPI spu_async_thread(LPVOID p) {
      * runaway brsl recursion) can actually reach the STACKOVERFLOW reporter
      * instead of killing the process silently with 0x80000001. */
     { ULONG g = 256 * 1024; SetThreadStackGuarantee(&g); }
-    spu_async_run((spu_async_job*)p);
-    /* Nothing on this stack may stay in the lock-line reserver set. */
-    { ULONG_PTR lo, hi; GetCurrentThreadStackLimits(&lo, &hi);
-      extern void spu_coh_forget_range(uintptr_t, uintptr_t);
-      spu_coh_forget_range((uintptr_t)lo, (uintptr_t)hi);
-      spu_mfc_forget_range((uintptr_t)lo, (uintptr_t)hi); }
+    spu_async_run_one((spu_async_job*)p);
     return 0;
 }
 #else
-static void* spu_async_thread(void* p) { spu_async_run((spu_async_job*)p); return NULL; }
+static void* spu_async_thread(void* p) { spu_async_run_one((spu_async_job*)p); return NULL; }
 #endif
+
+/* ST_POOL / ST_FPC: adapted from bc160201983/GoW-Ascension-Recomp v0.2.0
+ * (BilalReloaded, MIT), ps3kit/runtime/spu/spu_stask.inc. Dispatches to a
+ * parked worker when one is free; ST_POOL=0 leaves the CreateThread below. */
+#include "spu_stask.inc"
 
 int spu_workload_dispatch_job(const uint8_t* image, uint32_t image_size,
                               uint32_t job_ea, uint32_t job_desc_size)
@@ -1477,9 +1494,9 @@ void spu_taskset_signal_task(uint32_t taskset_ea, uint32_t taskId)
      * lock-line and take s_sig_lock, so lock-line must never nest inside it. */
     spu_signalled_update(taskset_ea, taskId, 1);
     spu_taskset_wake_written(NULL);
-    { static int _n = 0; if (PS3_LOG_FIRST(_n, 24))
-        fprintf(stderr, "[spu_workload] signal task %u (taskset 0x%08X)\n",
-                taskId, taskset_ea); fflush(stderr); }
+    { static int _n = 0; if (PS3_LOG_FIRST(_n, 24) || taskset_ea == 0x70037280u)
+        fprintf(stderr, "[spu_workload] signal task %u (taskset 0x%08X) caller=%p\n",
+                taskId, taskset_ea, __builtin_return_address(0)); fflush(stderr); }
     /* SPU_SIG_STATS=1: signals per second per (taskset, task, caller). */
     { static int s_on = -1; if (s_on < 0) s_on = getenv("SPU_SIG_STATS") ? 1 : 0;
       if (s_on) {
@@ -1584,6 +1601,36 @@ int spu_taskset_wait_signal(uint32_t taskset_ea, uint32_t taskId)
         fprintf(stderr, "[spu_workload] WAIT_SIGNAL#%u enter task=%u taskset=0x%08X ran=%llums\n",
                 _n, taskId, taskset_ea,
                 s_wait_exit_ms ? (_now - s_wait_exit_ms) : 0ull); }
+    /* GOWA_WS_PROBE=1: once per (taskset, task), what the task parks ON -- the four words of the taskset's signalled
+     * bitset (the bit it needs is the MSB-first one), that bit, and the host caller that parked it. Paired with the
+     * Set/signal logs, it says whether the wake was ever delivered (the audio cut and the loading loop). */
+    {
+        static int on = -1;
+        if (on < 0) on = getenv("GOWA_WS_PROBE") ? 1 : 0;
+        if (on) {
+            static uint32_t seen_ts[64], seen_tk[64]; static int n_seen;
+            int seen = 0;
+            for (int i = 0; i < n_seen; i++)
+                if (seen_ts[i] == taskset_ea && seen_tk[i] == taskId) { seen = 1; break; }
+            if (!seen && n_seen < 64) {
+                seen_ts[n_seen] = taskset_ea; seen_tk[n_seen] = taskId; n_seen++;
+                extern uint8_t* vm_base;
+                const uint32_t b = taskset_ea + CSTS_SIGNALLED;
+                const uint32_t w0 = ((uint32_t)vm_base[b] << 24) | ((uint32_t)vm_base[b + 1] << 16) |
+                                   ((uint32_t)vm_base[b + 2] << 8) | vm_base[b + 3];
+                const uint32_t w1 = ((uint32_t)vm_base[b + 4] << 24) | ((uint32_t)vm_base[b + 5] << 16) |
+                                   ((uint32_t)vm_base[b + 6] << 8) | vm_base[b + 7];
+                const uint32_t w2 = ((uint32_t)vm_base[b + 8] << 24) | ((uint32_t)vm_base[b + 9] << 16) |
+                                   ((uint32_t)vm_base[b + 10] << 8) | vm_base[b + 11];
+                const uint32_t w3 = ((uint32_t)vm_base[b + 12] << 24) | ((uint32_t)vm_base[b + 13] << 16) |
+                                   ((uint32_t)vm_base[b + 14] << 8) | vm_base[b + 15];
+                fprintf(stderr, "[ws-probe] park taskset=0x%08X task=%u bit=%u word=%u signalled=%08X %08X %08X %08X caller=%p\n",
+                        taskset_ea, taskId, 31u - (taskId % 32u), taskId / 32u, w0, w1, w2, w3,
+                        __builtin_return_address(0));
+                fflush(stderr);
+            }
+        }
+    }
     /* LBP_SYNC_ACK: taskset sync-lane bookkeeping. On real SPURS the taskset
      * POLICY MODULE advances the per-SPU progress lanes (sync+0x40+16*row:
      * ticket u16 @+0, consumer lanes @+2..) as tasks are processed; our HLE
@@ -1623,6 +1670,10 @@ int spu_taskset_wait_signal(uint32_t taskset_ea, uint32_t taskId)
      * path (complete its loop / set completion flags) instead of hanging. 0/unset
      * keeps the block-forever behaviour. Reversible, opt-in. */
     unsigned drain = 0; { const char* e = getenv("LBP_WS_DRAIN"); if (e) { drain = (unsigned)atoi(e); if (!drain) drain = 1; } }
+    /* Opt-in, for the taskset the music producer and the level loading wait on: a signal lost there leaves the music
+     * silent and the menu loading forever, so the task is resumed after 2 s instead of never. GOWA_WS_DRAIN_AUDIO=1;
+     * off by default, so the base behaviour is unchanged. */
+    if (!drain && taskset_ea == 0x70037280u && getenv("GOWA_WS_DRAIN_AUDIO")) drain = 2;
     int drained = 0;
     /* Release the global SPU-serial lock while parked so another SPU task can
      * run (and possibly signal us); re-acquired before returning to resume. */
@@ -1676,7 +1727,8 @@ int spu_workload_dispatch_async(const uint8_t* image, uint32_t image_size,
 {
     if (!image || image_size == 0) return 0;
 
-    uint64_t fp = spu_workload_fingerprint_cached(image, image_size);
+    const unsigned long long st_disp0 = st_disp_t0();
+    uint64_t fp = st_fingerprint(image, image_size);
     spu_lifted_entry_fn fn = NULL;
     int image_id = 0;
     for (unsigned i = 0; i < s_registry_count; i++)
@@ -1767,6 +1819,8 @@ int spu_workload_dispatch_async(const uint8_t* image, uint32_t image_size,
                 }
                 fprintf(stderr, "\n");
             } } }
+
+    if (st_pool_dispatch(j)) { st_disp_note(st_disp0); return 1; }
 
 #ifdef _WIN32
     /* 256MB RESERVE (not commit): the Bink SPU decoder's per-macroblock brsl

@@ -1,0 +1,4 @@
+Microsoft Visual C++ Runtime (msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll, concrt140.dll)
+Copyright (c) Microsoft Corporation. Distributed under the Microsoft Visual Studio
+redistributable terms; see https://learn.microsoft.com/visualstudio/releases/2022/redistribution
+These files are unmodified Microsoft redistributables.

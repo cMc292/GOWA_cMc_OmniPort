@@ -50,15 +50,42 @@ int rsx_fsr3_prepare(void* cmd_list, const rsx_fsr3_frame* frame);
 /* Every presented frame, before the command list closes. */
 void rsx_fsr3_fg_frame(void* cmd_list, const rsx_fsr3_frame* frame, float frame_ms);
 
-/* The upscaler, from render_w x render_h to the display's size. sharpness 0 to 1, below 0 none. */
+/* The upscaler, from render_w x render_h to the display's size. sharpness 0 to 1, below 0 none.
+ * ml picks the ML upscaler (FSR Upscaling 4.1.x) over the temporal one (FSR 3.1.x): both ship in
+ * the same DLL, and the FSR API names the one a context uses with an ffxOverrideVersion id.
+ * linear: the colour handed to it, and its output, are linear (the caller converts both ways), so
+ * the API must not apply its own non-linear handling. */
 int rsx_fsr3_up_create(void* device, unsigned display_w, unsigned display_h,
-                       unsigned render_w, unsigned render_h, float sharpness);
+                       unsigned render_w, unsigned render_h, float sharpness, int ml, int linear);
 
 /* Destroys it, for another rsx_fsr3_up_create after a resize. */
 void rsx_fsr3_up_destroy(void);
 
+/* Changes the upscaler's RCAS sharpness live (0..1; the pass stays on). */
+void rsx_fsr3_up_sharpness(float sharpness);
+
+/* FSR 4.1 (the ML upscaler): its DLL loaded directly, beside the exe, no loader.
+ * Same inputs and machinery as FSR 3.1 (jitter, still, motion); only the context differs. */
+int rsx_fsr4_available(void);
+int rsx_fsr4_up_create(void* device, unsigned display_w, unsigned display_h,
+                       unsigned render_w, unsigned render_h, float sharpness);
+void rsx_fsr4_up_destroy(void);
+void rsx_fsr4_up_sharpness(float sharpness);
+void rsx_fsr4_up_jitter(unsigned frame, float* x, float* y);
+void rsx_fsr4_up_frame(void* cmd_list, const rsx_fsr3_frame* frame, void* color, void* output, float frame_ms);
+
 /* The jitter of the frame-th frame, in pixels. */
 void rsx_fsr3_up_jitter(unsigned frame, float* x, float* y);
+
+/* The provider the live upscaler context runs ("4.1.2", "3.1.6", ...), or "" before it exists: the in-game
+ * overlay names it. */
+const char* rsx_fsr3_provider_name(void);
+/* 1 while frame generation really interpolates (its own reading of the rate, the HUD-less picture and the
+ * camera): the overlay says so only then. */
+int rsx_fsr3_fg_active(void);
+
+/* 1 while the camera is still (menus, loading, pause): the caller should not jitter the render. */
+int rsx_fsr3_still(void);
 
 /* After rsx_fsr3_prepare: color, in PIXEL_SHADER_RESOURCE, at the render's size, into output, in
  * UNORDERED_ACCESS, at the display's. */

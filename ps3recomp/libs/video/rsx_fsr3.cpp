@@ -35,6 +35,15 @@ static ffxContext s_swap_ctx;   /* the proxy's */
 static ffxContext s_fg_ctx;     /* frame generation's */
 static ffxContext s_up_ctx;     /* the upscaler's */
 static float s_up_sharp;
+/* The temporal provider's history per frame (ffx fAccumulationAddedPerFrame): one value while the camera moves,
+ * the API's own 0.333 while it is still. See rsx_fsr3_up_create. */
+static int s_up_ml;
+static float s_up_accum = -1.0f, s_accum_moving = 0.2f, s_accum_still = 0.333f, s_accum_logged = -1.0f;
+/* 1 while the generation really interpolates: the overlay reads it, so the tag shows only when it is doing it. */
+static int s_fg_active;
+int rsx_fsr3_fg_active(void) { return s_fg_active; }
+static bool s_up_linear;        /* the colour it reads and writes is linear (the caller converted it) */
+static char s_up_ver_name[32];  /* the provider the context runs, for the overlay */
 static int s_up_phases;
 static void* s_swap;
 static int s_generate;
@@ -69,11 +78,42 @@ static fsr3_camera s_prev;
 static bool s_prev_ok;              /* the last frame was a scene */
 static fsr3_camera s_cam;           /* this frame's, from rsx_fsr3_prepare */
 static bool s_on, s_reset, s_prepared;
+static bool s_still;                /* the camera did not move: menus, loading, pause (no jitter) */
 static bool s_fg_was;               /* generation ran on the last frame */
 static bool s_fg_told;              /* the context has been told once whether to generate */
 static double s_floor, s_rate_ms;   /* see fsr3_rate */
 static int s_rate_n, s_rate_streak;
 static bool s_under;
+
+/* A still camera keeps its jitter and its history (see rsx_fsr3_prepare), so FSR's reconstruction averages the
+ * sub-pixel samples of a picture that does not move. That reads slightly softer than a moving camera's frames --
+ * RCAS' amount follows the local contrast, and an accumulated picture has less of it -- and the fine detail of
+ * walls, stone and grass was seen to go. A small raise of the sharpening on those frames alone brings it back
+ * without the jump the camera used to make: it is only a fraction of what is still missing, so the two states
+ * land within a hair of each other. GOWA_FSR_STILL_SHARP=<0..1> sets the fraction (default 0.25; 0 leaves the
+ * sharpening exactly as the setting says). */
+static float still_sharp_frac(void)
+{
+    static float v = -1.0f;
+    if (v < 0.0f) {
+        const char* e = getenv("GOWA_FSR_STILL_SHARP");
+        v = e && *e ? (float)atof(e) : 0.25f;
+        if (v < 0.0f) v = 0.0f;
+        if (v > 1.0f) v = 1.0f;
+        printf("[fsr3] a still camera: the upscaler's sharpening raised by %.0f%% of what is left%c",
+               (double)v * 100.0, 10);
+    }
+    return v;
+}
+
+/* The upscaler's sharpness for this frame: the setting's, or a little more while the camera is still. Negative
+ * (graphics.sharpening = off) is passed through untouched. */
+static float sharp_for_frame(float sharp, int still)
+{
+    if (!still || sharp < 0.0f) return sharp;
+    const float f = still_sharp_frac();
+    return sharp + (1.0f - sharp) * f;
+}
 
 int rsx_fsr3_available(void)
 {
@@ -100,8 +140,18 @@ static void fsr3_version(ffxContext* ctx, const char* what)
 {
     ffxQueryGetProviderVersion q{};
     q.header.type = FFX_API_QUERY_DESC_TYPE_GET_PROVIDER_VERSION;
-    if (s_ffx.Query(ctx, &q.header) == FFX_API_RETURN_OK && q.versionName)
-        printf("[fsr3] %s: %s\n", what, q.versionName);
+    if (s_ffx.Query(ctx, &q.header) == FFX_API_RETURN_OK && q.versionName) {
+        /* Solo el contexto del ESCALADOR da nombre al panel: la swapchain (3.1.7) y la generación (3.1.6) se
+         * crean antes y escribían su versión, y por eso el panel mostraba "FSR 3.1.6" un instante antes del
+         * "FSR 4.1.2" del escalador. Cada contexto sigue registrando la suya en el log. */
+        if (!strcmp(what, "upscaler")) snprintf(s_up_ver_name, sizeof s_up_ver_name, "%s", q.versionName);
+        printf("[fsr3] %s: %s (id %llu)\n", what, q.versionName, (unsigned long long)q.versionId);
+    }
+}
+
+const char* rsx_fsr3_provider_name(void)
+{
+    return s_up_ver_name;
 }
 
 /* Left alone, the swapchain's two threads spin: 113% of a logical CPU at the gate.
@@ -390,20 +440,75 @@ static bool fsr3_pose(const float cam[16], float z_scale, float z_offset, fsr3_c
 static int fsr3_targets(ID3D12Device* dev, unsigned render_w, unsigned render_h)
 {
     s_dev = dev;
+    /* The internal resolution can change (a cinematic): targets made for the old size are replaced rather than handed
+     * to XeSS at a size the frame no longer has. */
+    if (s_rw && s_rh && (s_rw != render_w || s_rh != render_h)) {
+        /* El tamaño de render cambió: las texturas de motion/profundidad viejas no valen. Se sueltan aquí (el
+         * llamador recrea el escalador en este punto) y se crean del tamaño nuevo. Sin esto, XeSS y la generación
+         * reciben entradas de un tamaño distinto al declarado (-14) y con el contenido de la escena anterior
+         * (los artefactos que se iban al pausar). */
+        fprintf(stderr, "[fsr3] render size %ux%u -> %ux%u: motion and depth targets replaced%c",
+                s_rw, s_rh, render_w, render_h, 10);
+        if (s_depth) { s_depth->Release(); s_depth = nullptr; }
+        if (s_motion) { s_motion->Release(); s_motion = nullptr; }
+    }
     s_rw = render_w; s_rh = render_h;
     if (!s_depth) s_depth = fsr3_target(dev, DXGI_FORMAT_R32_FLOAT, render_w, render_h);
     if (!s_motion) s_motion = fsr3_target(dev, DXGI_FORMAT_R16G16_FLOAT, render_w, render_h);
     return s_depth && s_motion && fsr3_inputs_init(dev);
 }
 
+/* The upscaler versions the DLL beside the exe offers, and which of them is the ML one and which the
+ * temporal one: the FSR SDK's upscaler DLL carries both (FSR 3.1.x temporal and FSR Upscaling 4.1.x
+ * ML), and ffxQueryDescGetVersions names them. A context then pins one with ffxOverrideVersion.
+ * Version names seen: "AMD FidelityFX Super Resolution Upscaler 3.1.6" and "AMD FSR Upscaling 4.1.2". */
+static uint64_t s_ver_ml, s_ver_temporal;
+static int s_ver_done;
+
+static void fsr3_upscale_versions(void* device)
+{
+    if (s_ver_done) return;
+    s_ver_done = 1;
+    if (!s_ffx.Query) return;
+    ffxQueryDescGetVersions q{};
+    q.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
+    q.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
+    q.device = device;
+    uint64_t n = 0;
+    q.outputCount = &n;
+    if (s_ffx.Query(nullptr, &q.header) != FFX_API_RETURN_OK || n == 0 || n > 16) return;
+    uint64_t ids[16];
+    const char* names[16];
+    memset(names, 0, sizeof names);
+    q.outputCount = &n;
+    q.versionIds = ids;
+    q.versionNames = names;
+    if (s_ffx.Query(nullptr, &q.header) != FFX_API_RETURN_OK) return;
+    for (uint64_t i = 0; i < n; i++) {
+        const char* const nm = names[i] ? names[i] : "";
+        printf("[fsr3] upscaler version %u: %s (id %llu)%c", (unsigned)i, nm, (unsigned long long)ids[i], 10);
+        if (!s_ver_ml && (strstr(nm, "4.1") || strstr(nm, "Upscaling 4") || strstr(nm, "ML")))
+            s_ver_ml = ids[i];
+        else if (!s_ver_temporal && (strstr(nm, "3.1") || strstr(nm, "Super Resolution 3")))
+            s_ver_temporal = ids[i];
+    }
+}
+
 int rsx_fsr3_up_create(void* device, unsigned display_w, unsigned display_h,
-                       unsigned render_w, unsigned render_h, float sharpness)
+                       unsigned render_w, unsigned render_h, float sharpness, int ml, int linear)
 {
     ID3D12Device* dev = (ID3D12Device*)device;
     if (!fsr3_targets(dev, render_w, render_h)) return 0;
+    fsr3_upscale_versions(dev);
+    /* Pinned when named: the ML one for fsr4, the temporal one for fsr3. Without them the API picks. */
+    const uint64_t want = ml ? s_ver_ml : s_ver_temporal;
+    ffxOverrideVersion ov{};
+    ov.header.type = FFX_API_DESC_TYPE_OVERRIDE_VERSION;
+    ov.versionId = want;
     ffxCreateContextDescUpscaleVersion ver{};
     ver.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE_VERSION;
     ver.version = FFX_UPSCALER_VERSION;
+    ver.header.pNext = want ? &ov.header : nullptr;
     ffxCreateBackendDX12Desc be{};
     be.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12;
     be.header.pNext = &ver.header;
@@ -411,8 +516,11 @@ int rsx_fsr3_up_create(void* device, unsigned display_w, unsigned display_h,
     ffxCreateContextDescUpscale d{};
     d.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
     d.header.pNext = &be.header;
-    /* The title's picture is finished: display-encoded, tone mapped, 8 bits. */
-    d.flags = FFX_UPSCALE_ENABLE_AUTO_EXPOSURE | FFX_UPSCALE_ENABLE_NON_LINEAR_COLORSPACE;
+    /* The title's picture is finished: display-encoded, tone mapped, 8 bits. With linear the caller hands
+     * the colour already turned into linear (and turns the result back), so the API must not do it too. */
+    d.flags = FFX_UPSCALE_ENABLE_AUTO_EXPOSURE;
+    if (!linear) d.flags |= FFX_UPSCALE_ENABLE_NON_LINEAR_COLORSPACE;
+    s_up_linear = linear != 0;
     if (getenv("D3D12_FG_CHECK")) d.flags |= FFX_UPSCALE_ENABLE_DEBUG_CHECKING;
     d.maxRenderSize.width = render_w;
     d.maxRenderSize.height = render_h;
@@ -426,6 +534,55 @@ int rsx_fsr3_up_create(void* device, unsigned display_w, unsigned display_h,
         return 0;
     }
     fsr3_version(&s_up_ctx, "upscaler");
+    /* The temporal provider (FSR 3.1.x) adds a third of a frame of history per frame at the pixels the depth says
+     * were uncovered, and without a reactive mask (this port makes none) that is the outline left behind what
+     * moves: FSR 4.1's ML model does not need the hint. Too little, on the other hand, makes thin features (grass,
+     * chains, wires) flicker, which on a still picture reads as a lost sharpness. So it follows the camera: less
+     * history while it moves, the API's own 0.333 while it is still (nothing moves, nothing is left behind).
+     * GOWA_FSR3_ACCUM=<0..1> sets the moving value (default 0.2) and GOWA_FSR3_ACCUM_STILL the still one
+     * (default 0.333, what the API starts with). */
+    s_up_ml = ml;
+    s_up_accum = -1.0f;   /* the first frame sets it, by the camera's state */
+    s_accum_logged = -1.0f;
+    if (!ml) {
+        float v = 0.2f, w = 0.333f;
+        const char* e = getenv("GOWA_FSR3_ACCUM");
+        if (e && *e) {
+            v = (float)atof(e);
+            if (v < 0.0f) v = 0.0f;
+            if (v > 1.0f) v = 1.0f;
+        }
+        e = getenv("GOWA_FSR3_ACCUM_STILL");
+        if (e && *e) {
+            w = (float)atof(e);
+            if (w < 0.0f) w = 0.0f;
+            if (w > 1.0f) w = 1.0f;
+        }
+        s_accum_moving = v;
+        s_accum_still = w;
+        printf("[fsr3] temporal upscaler: history per frame %.3f while the camera moves, %.3f while it is still%c",
+               (double)s_accum_moving, (double)s_accum_still, 10);
+        /* The face of a character in its idle animation: its skin moves and its shading changes, but the motion
+         * vectors this port can give are the camera's and the ones the title's own velocity passes leave (the
+         * draws whose vertex program carries a previous position), so a part of it arrives with none. FSR 3.1
+         * drops that history by itself when it reads a shading change between two frames, and fShadingChangeScale
+         * is how much it trusts that reading (1.0 is the API's own). Raised, the moving skin is rebuilt instead of
+         * blended, and the double image of the eyes and mouth goes; too high makes ordinary shading changes
+         * resolve frame by frame (noise in fire and fog), so it is a factor, GOWA_FSR3_SHADING=<0..> (default 2). */
+        float sh = 2.0f;
+        const char* se = getenv("GOWA_FSR3_SHADING");
+        if (se && *se) {
+            sh = (float)atof(se);
+            if (sh < 0.0f) sh = 0.0f;
+        }
+        ffxConfigureDescUpscaleKeyValue sk{};
+        sk.header.type = FFX_API_CONFIGURE_DESC_TYPE_UPSCALE_KEYVALUE;
+        sk.key = FFX_API_CONFIGURE_UPSCALE_KEY_FSHADINGCHANGESCALE;
+        sk.ptr = &sh;
+        const ffxReturnCode_t src = s_ffx.Configure(&s_up_ctx, &sk.header);
+        printf("[fsr3] temporal upscaler: shading change scale %.2f%s%c", (double)sh,
+               src == FFX_API_RETURN_OK ? "" : " (the API refused it, 1.0 stays)", 10);
+    }
     ffxQueryDescUpscaleGetJitterPhaseCount q{};
     q.header.type = FFX_API_QUERY_DESC_TYPE_UPSCALE_GETJITTERPHASECOUNT;
     q.renderWidth = render_w;
@@ -447,6 +604,15 @@ void rsx_fsr3_up_destroy(void)
     s_up_ctx = nullptr;
 }
 
+void rsx_fsr3_up_sharpness(float sharpness)
+{
+    /* Negative asks for no sharpening pass at all (it is set when graphics.sharpening is off); 0..1 is the
+     * API's own scale, 1 the strongest. */
+    if (sharpness > 1.0f) sharpness = 1.0f;
+    if (sharpness < -1.0f) sharpness = -1.0f;
+    s_up_sharp = sharpness;
+}
+
 void rsx_fsr3_up_jitter(unsigned frame, float* x, float* y)
 {
     *x = *y = 0.0f;
@@ -459,6 +625,10 @@ void rsx_fsr3_up_jitter(unsigned frame, float* x, float* y)
     q.pOutY = y;
     s_ffx.Query(&s_up_ctx, &q.header);
 }
+
+/* 1 while the camera has not moved (menus, loading, pause): the caller leaves its render
+ * jitter at 0 too, so the picture FSR reconstructs does not tremble. */
+int rsx_fsr3_still(void) { return s_still; }
 
 int rsx_fsr3_fg_create(void* device, void* swap_chain, unsigned display_w, unsigned display_h,
                        unsigned render_w, unsigned render_h, int generate)
@@ -576,6 +746,19 @@ static bool fsr3_cut(const fsr3_camera& a, const fsr3_camera& b)
     return turn < FSR3_CUT_COS || moved > FSR3_CUT_MOVE * a.znear || fabs(a.fov - b.fov) > FSR3_CUT_FOV * a.fov;
 }
 
+/* A camera that did not move at all: the menus, the loading logo and a paused game repeat the same
+ * view every frame. Any subpixel jitter then only makes their text, buttons and picture tremble. */
+static bool fsr3_still(const fsr3_camera& a, const fsr3_camera& b)
+{
+    for (int r = 0; r < 4; r++)
+        for (int k = 0; k < 4; k++)
+            if (fabs(a.m[r][k] - b.m[r][k]) > 1e-6 * (fabs(a.m[r][k]) + fabs(b.m[r][k]) + 1.0)) return false;
+    for (int i = 0; i < 3; i++)
+        if (fabs(a.pos[i] - b.pos[i]) > 1e-6 * (fabs(a.pos[i]) + fabs(b.pos[i]) + 1.0)) return false;
+    if (fabs(a.fov - b.fov) > 1e-6 * (fabs(a.fov) + fabs(b.fov) + 1.0)) return false;
+    return fabs(a.znear - b.znear) <= 1e-6 * (fabs(a.znear) + fabs(b.znear) + 1.0);
+}
+
 /* XeSS: the depth and the motion vectors, made by this module's own pass, without going through the FSR upscaler's
  * state (rsx_fsr3_prepare keeps the frame's history for it): the caller hands the camera of this frame and of the
  * last one, and 0 history means the pass starts over. Returns 1 when the pass ran. */
@@ -610,6 +793,11 @@ int rsx_fsr3_prepare(void* cmd_list, const rsx_fsr3_frame* f)
     bool on = f->scene && f->depth && fsr3_pose(f->cam, f->z_scale, f->z_offset, &cam);
     double inv[4][4];
     if (on && !m4_inverse(cam.m, inv)) on = false;
+    const bool still = on && s_prev_ok && fsr3_still(cam, s_prev);
+    /* Not restarted when the camera stops: the jitter and the history carry on (these frames are drawn by the
+     * same upscaler now), so nothing about the reconstruction changes at the moment the player stands still --
+     * a reset there was one more change in what the picture is built from. Only a cut, or a scene's first
+     * frame, clears it. */
     const bool reset = on && (!s_prev_ok || fsr3_cut(cam, s_prev));
     if (on) {
         double rep[4][4];
@@ -636,6 +824,9 @@ int rsx_fsr3_prepare(void* cmd_list, const rsx_fsr3_frame* f)
     s_on = on;
     s_reset = reset;
     s_prev_ok = on;
+    if (s_prev_ok && still != s_still)
+        printf("[fsr3] camera %s: the jitter and the reconstruction carry on%c", still ? "still" : "moving", 10);
+    s_still = still;
     s_prepared = true;
     return on;
 }
@@ -643,6 +834,33 @@ int rsx_fsr3_prepare(void* cmd_list, const rsx_fsr3_frame* f)
 void rsx_fsr3_up_frame(void* cmd_list, const rsx_fsr3_frame* f, void* color, void* output, float frame_ms)
 {
     if (!s_up_ctx || !s_on) return;
+    /* The temporal provider's history per frame follows the camera (see rsx_fsr3_up_create): less of it while it
+     * moves (no outline left behind what moves) and the API's own 0.333 while it is still (thin detail steady,
+     * its flicker read as a lost sharpness). Walked between the two over a handful of frames, because a step
+     * between them is itself a change of sharpness in the frame the camera stops -- the whole reason this follows
+     * the camera. The ML provider (FSR 4.1) is not touched. */
+    if (!s_up_ml) {
+        const float target = s_still ? s_accum_still : s_accum_moving;
+        if (target != s_accum_logged) {
+            s_accum_logged = target;
+            printf("[fsr3] history easing to %.3f (%s)%c", (double)target, s_still ? "still" : "moving", 10);
+        }
+        float want = s_up_accum;
+        if (want < 0.0f) want = target;
+        else if (want != target) {
+            const float gap = target - want;
+            const float step = fabsf(gap) < 0.004f ? gap : fabsf(gap) * 0.25f;
+            want += step;
+        }
+        if (want != s_up_accum) {
+            float v = want;
+            ffxConfigureDescUpscaleKeyValue ck{};
+            ck.header.type = FFX_API_CONFIGURE_DESC_TYPE_UPSCALE_KEYVALUE;
+            ck.key = FFX_API_CONFIGURE_UPSCALE_KEY_FACCUMULATIONADDEDPERFRAME;
+            ck.ptr = &v;
+            if (s_ffx.Configure(&s_up_ctx, &ck.header) == FFX_API_RETURN_OK) s_up_accum = want;
+        }
+    }
     ffxDispatchDescUpscale d{};
     d.header.type = FFX_API_DISPATCH_DESC_TYPE_UPSCALE;
     d.commandList = cmd_list;
@@ -659,7 +877,147 @@ void rsx_fsr3_up_frame(void* cmd_list, const rsx_fsr3_frame* f, void* color, voi
     d.upscaleSize.width = s_dw;
     d.upscaleSize.height = s_dh;
     d.enableSharpening = s_up_sharp >= 0.0f;
-    d.sharpness = s_up_sharp >= 0.0f ? s_up_sharp : 0.0f;
+    d.sharpness = s_up_sharp >= 0.0f ? sharp_for_frame(s_up_sharp, s_still) : 0.0f;
+    d.frameTimeDelta = frame_ms;
+    d.preExposure = 1.0f;
+    d.reset = s_reset;
+    d.cameraNear = (float)s_cam.znear;
+    d.cameraFar = (float)s_cam.zfar;
+    d.cameraFovAngleVertical = (float)s_cam.fov;
+    d.viewSpaceToMetersFactor = 1.0f;
+    /* sRGB only when the API is the one converting: in linear mode the caller's colour already is linear. */
+    d.flags = s_up_linear ? 0u : FFX_UPSCALE_FLAG_NON_LINEAR_COLOR_SRGB;
+    const ffxReturnCode_t rc = s_ffx.Dispatch(&s_up_ctx, &d.header);
+    static int said;
+    if (rc != FFX_API_RETURN_OK && !said++)
+        fprintf(stderr, "[fsr3] upscale failed (%u)\n", (unsigned)rc);
+}
+
+/* ---- FSR 4.1 (the ML upscaler): its DLL loaded directly, no loader ---- */
+static ffxFunctions s_ffx4;    /* FSR 4.1's functions */
+static ffxContext s_up4_ctx;   /* FSR 4.1's upscaler context */
+static float s_up4_sharp;
+static int s_up4_phases;
+
+int rsx_fsr4_available(void)
+{
+    static int tried;
+    if (tried) return s_ffx4.CreateContext != nullptr;
+    tried = 1;
+    wchar_t p[MAX_PATH];
+    DWORD n = GetModuleFileNameW(nullptr, p, MAX_PATH);
+    while (n && p[n - 1] != L'\\' && p[n - 1] != L'/') n--;
+    if (!n || n + 50 >= MAX_PATH) return 0;
+    /* FSR 4.1 (the ML upscaler) is not shipped here: the only "FSR4" DLLs we were pointed
+     * at report provider 3.1.5, not 4.1.x. Use the port's own upscaler DLL (4.1.2, the same
+     * one FSR 3 loads through its loader) as a clean fallback instead of a mislabeled 3.1.5. */
+    wcscpy(p + n, L"amd_fidelityfx_upscaler_dx12.dll");
+    HMODULE m = LoadLibraryW(p);
+    if (!m) return 0;
+    ffxLoadFunctions(&s_ffx4, m);
+    return s_ffx4.CreateContext != nullptr;
+}
+
+int rsx_fsr4_up_create(void* device, unsigned display_w, unsigned display_h,
+                       unsigned render_w, unsigned render_h, float sharpness)
+{
+    ID3D12Device* dev = (ID3D12Device*)device;
+    if (!s_ffx4.CreateContext) return 0;
+    if (!fsr3_targets(dev, render_w, render_h)) return 0;
+    ffxCreateContextDescUpscaleVersion ver{};
+    ver.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE_VERSION;
+    ver.version = FFX_UPSCALER_VERSION;
+    ffxCreateBackendDX12Desc be{};
+    be.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12;
+    be.header.pNext = &ver.header;
+    be.device = dev;
+    ffxCreateContextDescUpscale d{};
+    d.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
+    d.header.pNext = &be.header;
+    /* The title's picture is finished: display-encoded, tone mapped, 8 bits. */
+    d.flags = FFX_UPSCALE_ENABLE_AUTO_EXPOSURE | FFX_UPSCALE_ENABLE_NON_LINEAR_COLORSPACE;
+    if (getenv("D3D12_FG_CHECK")) d.flags |= FFX_UPSCALE_ENABLE_DEBUG_CHECKING;
+    d.maxRenderSize.width = render_w;
+    d.maxRenderSize.height = render_h;
+    d.maxUpscaleSize.width = display_w;
+    d.maxUpscaleSize.height = display_h;
+    d.fpMessage = fsr3_message;
+    const ffxReturnCode_t rc = s_ffx4.CreateContext(&s_up4_ctx, &d.header, nullptr);
+    if (rc != FFX_API_RETURN_OK) {
+        printf("[fsr4] upscaler: no context (%u)\n", (unsigned)rc);
+        s_up4_ctx = nullptr;
+        return 0;
+    }
+    {
+        ffxQueryGetProviderVersion q{};
+        q.header.type = FFX_API_QUERY_DESC_TYPE_GET_PROVIDER_VERSION;
+        if (s_ffx4.Query(&s_up4_ctx, &q.header) == FFX_API_RETURN_OK && q.versionName)
+            printf("[fsr4] upscaler: %s\n", q.versionName);
+    }
+    ffxQueryDescUpscaleGetJitterPhaseCount q{};
+    q.header.type = FFX_API_QUERY_DESC_TYPE_UPSCALE_GETJITTERPHASECOUNT;
+    q.renderWidth = render_w;
+    q.displayWidth = display_w;
+    int32_t n = 0;
+    q.pOutPhaseCount = &n;
+    s_ffx4.Query(&s_up4_ctx, &q.header);
+    s_up4_phases = n;
+    s_dw = display_w; s_dh = display_h;
+    s_up4_sharp = sharpness;
+    s_prev_ok = false;   /* FSR 4 starts with no temporal history, as FSR 3 does */
+    return 1;
+}
+
+void rsx_fsr4_up_destroy(void)
+{
+    if (!s_up4_ctx) return;
+    s_ffx4.DestroyContext(&s_up4_ctx, nullptr);
+    s_up4_ctx = nullptr;
+}
+
+void rsx_fsr4_up_sharpness(float sharpness)
+{
+    if (sharpness < 0.0f) sharpness = 0.0f;
+    if (sharpness > 1.0f) sharpness = 1.0f;
+    s_up4_sharp = sharpness;
+}
+
+void rsx_fsr4_up_jitter(unsigned frame, float* x, float* y)
+{
+    *x = *y = 0.0f;
+    if (!s_up4_ctx || s_up4_phases <= 0) return;
+    ffxQueryDescUpscaleGetJitterOffset q{};
+    q.header.type = FFX_API_QUERY_DESC_TYPE_UPSCALE_GETJITTEROFFSET;
+    q.index = (int32_t)(frame % (unsigned)s_up4_phases);
+    q.phaseCount = s_up4_phases;
+    q.pOutX = x;
+    q.pOutY = y;
+    s_ffx4.Query(&s_up4_ctx, &q.header);
+}
+
+void rsx_fsr4_up_frame(void* cmd_list, const rsx_fsr3_frame* f, void* color, void* output, float frame_ms)
+{
+    if (!s_up4_ctx || !s_on) return;
+    ffxDispatchDescUpscale d{};
+    d.header.type = FFX_API_DISPATCH_DESC_TYPE_UPSCALE;
+    d.commandList = cmd_list;
+    d.color = ffxApiGetResourceDX12((ID3D12Resource*)color, FFX_API_RESOURCE_STATE_PIXEL_READ);
+    d.depth = ffxApiGetResourceDX12(s_depth, FFX_API_RESOURCE_STATE_PIXEL_COMPUTE_READ);
+    d.motionVectors = ffxApiGetResourceDX12(s_motion, FFX_API_RESOURCE_STATE_PIXEL_COMPUTE_READ);
+    d.output = ffxApiGetResourceDX12((ID3D12Resource*)output, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
+    d.jitterOffset.x = f->jitter_x;
+    d.jitterOffset.y = f->jitter_y;
+    d.motionVectorScale.x = (float)s_rw;
+    d.motionVectorScale.y = (float)s_rh;
+    d.renderSize.width = s_rw;
+    d.renderSize.height = s_rh;
+    d.upscaleSize.width = s_dw;
+    d.upscaleSize.height = s_dh;
+    /* The upscaler's own RCAS, as FSR 3.1's: both providers sharpen the picture they rebuilt, and it
+     * is what the port has always shown. (An earlier build turned it off for the ML provider and moved
+     * sharpening to a fixed post pass; the ML picture then read as soft and flat whenever it moved.) */
+    d.enableSharpening = s_up4_sharp >= 0.0f;
+    d.sharpness = s_up4_sharp >= 0.0f ? sharp_for_frame(s_up4_sharp, s_still) : 0.0f;
     d.frameTimeDelta = frame_ms;
     d.preExposure = 1.0f;
     d.reset = s_reset;
@@ -668,10 +1026,10 @@ void rsx_fsr3_up_frame(void* cmd_list, const rsx_fsr3_frame* f, void* color, voi
     d.cameraFovAngleVertical = (float)s_cam.fov;
     d.viewSpaceToMetersFactor = 1.0f;
     d.flags = FFX_UPSCALE_FLAG_NON_LINEAR_COLOR_SRGB;
-    const ffxReturnCode_t rc = s_ffx.Dispatch(&s_up_ctx, &d.header);
+    const ffxReturnCode_t rc = s_ffx4.Dispatch(&s_up4_ctx, &d.header);
     static int said;
     if (rc != FFX_API_RETURN_OK && !said++)
-        fprintf(stderr, "[fsr3] upscale failed (%u)\n", (unsigned)rc);
+        fprintf(stderr, "[fsr4] upscale failed (%u)\n", (unsigned)rc);
 }
 
 void rsx_fsr3_fg_frame(void* cmd_list, const rsx_fsr3_frame* f, float frame_ms)
@@ -681,6 +1039,7 @@ void rsx_fsr3_fg_frame(void* cmd_list, const rsx_fsr3_frame* f, float frame_ms)
     if (s_generate && !s_prepared) rsx_fsr3_prepare(cmd_list, f);
     s_prepared = false;
     const bool on = s_generate && !s_under && s_on && f->hudless;
+    s_fg_active = on ? 1 : 0;   /* what the overlay's frame-generation tag reads */
     const bool reset = on && (s_reset || !s_fg_was);
     /* While it generates, every frame is configured, with its id and its picture without the HUD, as AMD's sample does.
      * While it does not (logos, menus, a rate under the floor), only the frame that turns it off is, and the first:

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+﻿cmake_minimum_required(VERSION 3.20)
 project(GowARecomp
     VERSION 0.1.0
     LANGUAGES C CXX
@@ -574,6 +574,11 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     # DLL that loads later, and it costs a load and a branch at every access.
     if(MSVC)
         target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/Zc:tlsGuards->)
+        # Launcher text carries accents (Español, Português, Français): source and execution charset are UTF-8 so
+        # the literals reach the window as typed, whatever code page the build machine uses.
+        target_compile_options(${PROJECT_NAME} PRIVATE
+            $<$<COMPILE_LANGUAGE:CXX>:/utf-8>
+            $<$<COMPILE_LANGUAGE:C>:/utf-8>)
     endif()
 elseif(MSVC)
     target_compile_options(${PROJECT_NAME} PRIVATE

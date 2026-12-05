@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Ascension-R -- what a session leaves behind when something goes wrong
  *
  * Everyone builds this port on their own PC, with their own GPU and driver, and the problems worth
@@ -163,7 +163,7 @@ static void gpu_lines(std::string& s)
 
 static std::string system_text(void)
 {
-    std::string s = strf("Version: %s\n", AR_VERSION);
+    std::string s = strf("Version: %s (Ascension-R update %s)\n", GOWA_RELEASE_VERSION, AR_VERSION);
 #ifdef __clang__
     const std::string cc = strf("clang %d.%d.%d", __clang_major__, __clang_minor__, __clang_patchlevel__);
 #else

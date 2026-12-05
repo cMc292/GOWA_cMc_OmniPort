@@ -334,9 +334,15 @@ static void spurs_ef_set_locked(uint32_t ea, u16 bits)
         if (pendingRecv & (0x8000u >> s)) {
             uint32_t taskset_ea = (uint32_t)vm_read64(ea + EF_ADDR);
             u32 taskId = vm_read8(ea + EF_WAITING_TASK_ID + s);
-            if (ps3_log_verbose())
-                fprintf(stderr, "[cellSpurs] EventFlagSet 0x%08X satisfies SPU task "
-                        "slot %d (taskset=0x%08X task=%u)\n", ea, s, taskset_ea, taskId);
+            /* Always logged (it used to need ps3_log_verbose): a Set that never happens -- or happens for another flag
+             * -- is exactly what leaves a parked task, the music, and a level load waiting. */
+            {
+                static unsigned n_set;
+                fprintf(stderr, "[cellSpurs] EventFlagSet#%u 0x%08X bits=0x%04X satisfies SPU task slot %d "
+                        "(taskset=0x%08X task=%u) caller=%p\n",
+                        ++n_set, ea, (unsigned)bits, s, taskset_ea, taskId, __builtin_return_address(0));
+                fflush(stderr);
+            }
             spu_taskset_signal_task(taskset_ea, taskId);
         }
     }
@@ -487,7 +493,7 @@ struct SpursPmSlot {
     int lane;       /* SPURS_LANE: which of its workers this is (from 1), 0 for the SPU's own */
 };
 static struct SpursInst {
-    u32 ea, nspus;
+    u32 ea, nspus, nbase;   /* nbase: host workers, capped by the CPU; nspus stays what the guest set */
     u32 nslots;     /* workers: one a SPU, and SPURS_LANE's */
     char prefix[16];
     int kernel_live, stopping, starting;
@@ -708,17 +714,25 @@ static struct SpursInst* spurs_inst_find(u32 ea)
 }
 
 /* Lock a live instance before changing admission. The global table retains
- * its existing ID convention; its allocation lock prevents cross-instance reuse. */
+ * its existing ID convention; its allocation lock prevents cross-instance reuse.
+ *
+ * ST_API_SPIN / st_srw_acquire: adapted from bc160201983/GoW-Ascension-Recomp
+ * v0.2.0 (BilalReloaded, MIT), ps3kit/libs/spurs/cellSpurs.c +
+ * ps3kit/runtime/spu/spu_stask.inc. The lock and the critical section are
+ * unchanged; with ST_API_SPIN=1 (off by default) the acquire tries for up to
+ * ST_SPIN_US with PAUSE before blocking, as that port does for the instance
+ * and workload-registry locks. ST_API_SPIN=0 = the old AcquireSRWLockExclusive. */
+extern void st_srw_acquire(SRWLOCK* l);
 static s32 spurs_api_lock(u32 ea, struct SpursInst** out)
 {
     struct SpursInst* si = spurs_inst_find(ea);
     if (!si) return CELL_SPURS_CORE_ERROR_STAT;
-    AcquireSRWLockExclusive(&si->lock);
+    st_srw_acquire(&si->lock);
     if (si->ea != ea || !si->kernel_live || si->stopping || si->starting) {
         ReleaseSRWLockExclusive(&si->lock);
         return CELL_SPURS_CORE_ERROR_BUSY;
     }
-    AcquireSRWLockExclusive(&s_workload_registry_lock);
+    st_srw_acquire(&s_workload_registry_lock);
     *out = si;
     return CELL_OK;
 }
@@ -731,6 +745,24 @@ static void spurs_api_unlock(struct SpursInst* si)
 
 static DWORD WINAPI spurs_kernel_thread(LPVOID p);
 static int spurs_guest_range_valid(u32 ea, u32 bytes);
+
+/* The number of base SPU worker threads the host keeps: half the logical
+ * processors, at least 3 (the title's EDGE lists want SPUs 0-2) and at most the
+ * 6 the PS3 gives a game. A small CPU runs the same workloads on fewer threads
+ * instead of oversubscribing itself with six spinning workers; the guest's nSpus
+ * is left as the title set it. */
+static u32 spurs_host_spu_cap(void)
+{
+    static u32 cap;
+    if (!cap) {
+        SYSTEM_INFO si;
+        GetSystemInfo(&si);
+        cap = si.dwNumberOfProcessors / 2;
+        if (cap < 3) cap = 3;
+        if (cap > 6) cap = 6;
+    }
+    return cap;
+}
 
 static s32 spurs_initialize_common(u32 spurs_ea, u32 nspus, const char* prefix,
                                    u32 inst_size)
@@ -756,6 +788,7 @@ static s32 spurs_initialize_common(u32 spurs_ea, u32 nspus, const char* prefix,
     ReleaseSRWLockExclusive(&si->lock);
     ReleaseSRWLockExclusive(&s_inst_directory_lock);
     si->nspus = (nspus > 0 && nspus <= CELL_SPURS_MAX_SPU) ? nspus : 1;
+    si->nbase = si->nspus < spurs_host_spu_cap() ? si->nspus : spurs_host_spu_cap();
     memset(si->prefix, 0, sizeof(si->prefix));
     if (prefix) memcpy(si->prefix, prefix, 15);
 
@@ -779,6 +812,8 @@ static s32 spurs_initialize_common(u32 spurs_ea, u32 nspus, const char* prefix,
     if (start_rc) return start_rc;
     printf("[cellSpurs] Initialize%s \"%s\" ea=0x%08X nSpus=%u (real BE instance + kernel poll)\n",
            inst_size == SPURS_INST2_SIZE ? "2" : "", si->prefix, spurs_ea, si->nspus);
+    if (si->nbase < si->nspus)
+        printf("[cellSpurs] %s: %u of %u SPU workers on this CPU%c", si->prefix, si->nbase, si->nspus, 10);
     return CELL_OK;
 }
 
@@ -2467,6 +2502,62 @@ static u32 spurs_maxcont_override(u32 wid, u32 maxcont)
     return (wid < SPURS_MAX_WID && over[wid]) ? over[wid] : maxcont;
 }
 
+/* SPURS_PRIO=<wid>=<p>[,<wid>=<p>...] with SPURS_PRIO_SCHED=1: a host-side
+ * priority table applied only to the selection key (spurs_claim, and therefore
+ * spurs_pick and spurs_kernel_poll). The guest's EA and cellSpursSetPriorities
+ * are untouched; a lane the title left at priority 0 stays off. Default off
+ * (SPURS_PRIO_SCHED=0), so the guest's own priorities are used.
+ *
+ * Adapted from bc160201983/GoW-Ascension-Recomp v0.2.0 (BilalReloaded, MIT),
+ * ps3kit/libs/spurs/cellSpurs.c (wkl_prio / s_prio_over / spurs_prio_env).
+ * That port used SPURS_PRIO=9=7,10=7,11=7,12=7 on its BCES01741 build to put
+ * the RenJobSet lists one step ahead of EDGE; this tree keeps the mechanism
+ * and takes the table from the caller (the P1a data is for BCUS98232). */
+static int s_prio_ready, s_prio_sched;
+static u8 s_prio_tab[SPURS_MAX_WID];
+static SRWLOCK s_prio_lock = SRWLOCK_INIT;
+
+static void spurs_prio_env(void)
+{
+    if (__atomic_load_n(&s_prio_ready, __ATOMIC_ACQUIRE)) return;
+    AcquireSRWLockExclusive(&s_prio_lock);
+    if (!s_prio_ready) {
+        const char* s = getenv("SPURS_PRIO_SCHED");
+        s_prio_sched = s && *s == '1';
+        const char* e = getenv("SPURS_PRIO");
+        while (e && *e) {
+            char* end;
+            const unsigned long w = strtoul(e, &end, 10);
+            if (*end != '=' || w >= SPURS_MAX_WID) break;
+            const unsigned long p = strtoul(end + 1, &end, 10);
+            if (p >= 1 && p <= 15) s_prio_tab[w] = (u8)p;
+            e = (*end == ',') ? end + 1 : NULL;
+        }
+        if (s_prio_sched) {
+            int any = 0;
+            for (u32 w = 0; w < SPURS_MAX_WID; w++) if (s_prio_tab[w]) any = 1;
+            if (any) {
+                fprintf(stderr, "[spurs-prio] SPURS_PRIO_SCHED=1 host table:");
+                for (u32 w = 0; w < SPURS_MAX_WID; w++)
+                    if (s_prio_tab[w]) fprintf(stderr, " %u=%u", w, s_prio_tab[w]);
+                fprintf(stderr, "\n");
+                fflush(stderr);
+            }
+        }
+        __atomic_store_n(&s_prio_ready, 1, __ATOMIC_RELEASE);
+    }
+    ReleaseSRWLockExclusive(&s_prio_lock);
+}
+
+/* The priority a workload uses on this lane: the guest's unless the host table
+ * is enabled and overrides it. A lane the title left at 0 stays off. */
+static u32 spurs_prio_override(u32 wid, u32 p)
+{
+    if (!__atomic_load_n(&s_prio_ready, __ATOMIC_ACQUIRE)) spurs_prio_env();
+    if (!s_prio_sched || !p || wid >= SPURS_MAX_WID) return p;
+    return s_prio_tab[wid] ? s_prio_tab[wid] : p;
+}
+
 /* SPURS_SELECT=rr: the scheduler before 2026-10-31, for comparison -- round
  * robin over the eligible workloads, one taken from the ready count at each
  * pick, and every poll answered with workload 0 (which made every other
@@ -2598,9 +2689,11 @@ static u32 spurs_claim(const struct SpursInst* si, u32 wid, u32 sn, int lane, u3
     u32 prio = vm_read8(ea + wkl_info_off(wid) + 0x18 + sn) & 0x0Fu;
     if (!prio)
         return 0;
+    prio = spurs_prio_override(wid, prio);
     if (sn == s_res_sn && wid != s_res_wid) {
         /* lent (spurs_reserved_away let it through): never as strong as the reserved one */
-        const u32 rp = vm_read8(ea + wkl_info_off(s_res_wid) + 0x18 + sn) & 0x0Fu;
+        const u32 rp = spurs_prio_override(s_res_wid,
+                        vm_read8(ea + wkl_info_off(s_res_wid) + 0x18 + sn) & 0x0Fu);
         if (rp && prio <= rp) prio = rp < 15 ? rp + 1 : 15;
     }
     const u32 maxcont = spurs_maxcont_override(wid, wkl_count_get(ea, SPURS_WKL_MAXCONT, wid, si->is2));
@@ -2906,11 +2999,11 @@ static s32 spurs_scheduler_start(struct SpursInst* si)
     memset(si->active, 0, sizeof(si->active));
     memset(si->idle, 0, sizeof(si->idle));
     spurs_reserve_parse();
-    si->nslots = si->nspus + s_lane_n;
+    si->nslots = si->nbase + s_lane_n;
     for (u32 k = 0; k < si->nslots; k++) {
         struct SpursPmSlot* slot = &si->slots[k];
         memset(slot, 0, sizeof(*slot));
-        slot->lane = k >= si->nspus ? (int)(k - si->nspus) + 1 : 0;
+        slot->lane = k >= si->nbase ? (int)(k - si->nbase) + 1 : 0;
         slot->instance = si; slot->spu_num = slot->lane ? s_lane[slot->lane - 1].sn : k;
         slot->thread = CreateThread(NULL, 1u << 20, spurs_pm_worker, slot, 0, NULL);
         if (!slot->thread) goto failed;

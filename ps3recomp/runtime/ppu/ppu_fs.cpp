@@ -275,6 +275,20 @@ static DIR* fd_dir(int fd)
 }
 
 /* ---- handlers ---- */
+/* The optional patch streams (.PATCH/.TS.PATCH/.DCB.PATCH) are probed on every load and none exist in this VFS: one
+ * line each is enough. 192 hashes of the guest path, FNV-1a; the counter feeds the once-every-100 note. */
+static uint32_t s_patch_seen[192];
+static unsigned s_patch_quieted;
+static int s_patch_probe_quiet(const char* g)
+{
+    const size_t n = strlen(g);
+    if (n < 6 || strcmp(g + n - 6, ".PATCH") != 0) return 0;   /* only the patch probes */
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < n; i++) { h ^= (unsigned char)g[i]; h *= 16777619u; }
+    for (unsigned i = 0; i < 192; i++) if (s_patch_seen[i] == h) return 1;
+    for (unsigned i = 0; i < 192; i++) if (!s_patch_seen[i]) { s_patch_seen[i] = h; return 0; }
+    return 1;   /* the table is full: quiet from here */
+}
 static void cellFsOpen(ppu_context* ctx)
 {
     char gpath[1024], hpath[1100];
@@ -318,7 +332,15 @@ static void cellFsOpen(ppu_context* ctx)
     if (g_ps3_mark_hook) g_ps3_mark_hook("open", gpath);   /* found or not: the title got this far */
     if (g_ps3_open_hook) g_ps3_open_hook(gpath, hfd >= 0);
     if (hfd < 0) {
-        fprintf(stderr, "[fs] open FAIL '%s' -> '%s' (flags=0x%X)\n", gpath, hpath, flags);
+        /* One line each for the optional patch streams that do not exist: the title asks for the .PATCH of every
+         * stream it opens, on every load, and the log filled with them. The first occurrence of each path is kept
+         * whole; the rest are counted and said once every 100. A failure of any other file is untouched. */
+        if (s_patch_probe_quiet(gpath)) {
+            if (++s_patch_quieted % 100 == 0)
+                fprintf(stderr, "[fs] open FAIL: %u .PATCH probes quieted so far%c", s_patch_quieted, 10);
+        } else {
+            fprintf(stderr, "[fs] open FAIL '%s' -> '%s' (flags=0x%X)\n", gpath, hpath, flags);
+        }
         if (g_ps3_open_failed_hook) g_ps3_open_failed_hook(gpath, hpath);
         ctx->gpr[3] = (uint64_t)(int64_t)CELL_FS_ENOENT; return;
     }

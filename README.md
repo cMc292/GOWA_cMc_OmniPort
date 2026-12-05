@@ -4,7 +4,7 @@
 
 **God of War: Ascension · BCUS98232 · Windows x64**
 
-![Versión](https://img.shields.io/badge/version-v0.1.6-orange)
+![Versión](https://img.shields.io/badge/version-v0.1.7-orange)
 ![Plataforma](https://img.shields.io/badge/platform-Windows%20x64-lightgrey)
 ![Estado](https://img.shields.io/badge/status-alpha-orange)
 ![Licencia](https://img.shields.io/badge/license-MIT-blue)
@@ -234,18 +234,18 @@ God of War es una marca de Sony Interactive Entertainment LLC / Santa Monica Stu
 
 ## Créditos
 
-- **Ascension-R** — port original y motor:
+- **Ascension-R** — código base heredado (Ryan Bagas, MIT):
   <https://github.com/rigaz29/Ascension-R>
 - **ps3recomp** — toolkit y runtime de PS3:
   <https://github.com/sp00nznet/ps3recomp>
-- **cMc-OmniPort** — adaptación a BCUS98232, launcher y traducciones:
+- **cMc-OmniPort** — port a BCUS98232, launcher, traducciones y correcciones:
   <https://github.com/cMc292/GOWA_cMc_OmniPort>
 - **FFmpeg** (LGPL), **SDL3** (zlib), **DXC** (MIT), **zlib**, **Cinzel**
   (SIL OFL) y runtime de Microsoft.
 - **RecompLauncher** — manifiesto de integración:
   <https://recomplauncher.com>
 
-Lee `CREDITOS.md`, `LICENSE`, `THIRD-PARTY.txt` y
+Lee `CREDITOS.md`, `LICENSE`, `THIRD-PARTY.txt`, `LICENSES/` y
 `THIRD_PARTY_NOTICES.md` antes de redistribuir.
 ## Licencia
 

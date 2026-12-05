@@ -822,7 +822,7 @@ void mods_pack(ModList* l, const std::wstring& usrdir)
     if (!l->use || !any) return;
     std::wstring py, script;
     if (!find_packer(&py, &script)) {
-        l->pack_error = "no Python to pack the mods' archive and text with (the Kit's kit\\python)";
+        l->pack_error = "no packer: kit\\python\\python.exe + kit\\scripts\\modpack.py, or scripts\\modpack.py beside build\\ with python.exe on the PATH";
         return;
     }
     const std::wstring out = l->dir + L"\\.built";

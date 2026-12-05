@@ -67,6 +67,14 @@ Repositorio y versiones:
 - **Parches:** MLAA, profundidad de campo, motion blur, sombras y mesh trimming.
 - **Cheats:** daño, orbes, magia, objetos, furia y dobles saltos.
 - **Controles:** Xbox/XInput y PlayStation mediante SDL3; teclado y ratón.
+- **Panel de ajustes en juego (F1):** el mismo vocabulario visual que el launcher — Cinzel, paleta,
+  radios e insignias — y en sus seis idiomas, con la descripción de cada ajuste.
+- **Aviso de Escape:** texto nítido a resolución del panel y los botones del mando conectado
+  (**A/B** con Xbox, **✕/○** con PlayStation) en el pie.
+- **Panel GC (F10):** banda con el título, gráfico de fotogramas en oro y cuatro tamaños —
+  **mínimo** (solo lecturas y gráfico), compacto, normal y grande — con ocultar en el mismo ciclo.
+- **Avisos del overlay traducidos:** cambio ventana/borderless (F11), texturas (F9), capturas y
+  panel, con la estética del launcher.
 - **Mods:** carpeta `mods` funcional; mods por carpeta o `.zip`.
 - **Guardados:** copias de seguridad antes de sobrescribir.
 - **Informes:** `GOWA-cMc.exe --report` genera un ZIP con los logs y tus rutas
@@ -142,7 +150,7 @@ mods\skip-intro\archive\INTRO\BOOT_BCUS98232.TXT
 
 | Tecla | Acción |
 |---|---|
-| `F10` | Mostrar u ocultar el panel GC |
+| `F10` | Panel GC: mínimo → compacto → normal → grande → oculto |
 | `F11` | Ventana / borderless |
 | `F12` | Captura de pantalla |
 | `F9` | Releer texturas |

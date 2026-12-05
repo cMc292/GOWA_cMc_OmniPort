@@ -76,7 +76,9 @@ static int position_line(char* out, int max)
         return snprintf(out, (size_t)max, "X %.1f   Y %.1f   Z %.1f", read_float(p + CREATURE_POSITION),
                         read_float(p + CREATURE_POSITION + 4), read_float(p + CREATURE_POSITION + 8));
     }
-    return snprintf(out, (size_t)max, "X -   Y -   Z -");
+    /* No player creature (between levels, a menu, a movie): no line at all. The panel then drops the row instead
+     * of showing "X -   Y -   Z -" as a marker of nothing. */
+    return 0;
 }
 
 extern "C" void gowa_cheats_apply(void)

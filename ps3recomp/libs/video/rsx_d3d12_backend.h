@@ -85,6 +85,8 @@ int rsx_d3d12_backend_fsr3_upscaling(void);
 /* FSR 3 took the swap chain at the boot: no live format change. */
 int rsx_d3d12_backend_swap_wrapped(void);
 int rsx_d3d12_backend_window_alive(void);
+/* The game's window (an HWND), NULL before it is made: the boot screen hands it the foreground. */
+void* rsx_d3d12_backend_window(void);
 
 /* Where the game's window opens: on the monitor with this point on it (a launcher's window, say), given before the window is
  * made; centred in its work area, or covering it borderless. Without one, Windows places the window. */

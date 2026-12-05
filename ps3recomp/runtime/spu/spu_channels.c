@@ -496,6 +496,9 @@ typedef struct spu_mfc_slot {
     struct spu_mfc_slot* next;
 } spu_mfc_slot;
 
+/* Zero-size transfers the MFC engine saw and did not move (spu_dma.h): counted for [pm-end], which says how a lane
+ * ended. */
+volatile uint32_t g_mfc_size0_count;
 static spu_mfc_slot* s_mfc_slots;
 static SRWLOCK s_mfc_claim_lock = SRWLOCK_INIT;
 

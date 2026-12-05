@@ -14,6 +14,7 @@
 
 #include "ps3emu/ps3_settings.h"
 #include "rsx_d3d12_backend.h"
+#include "i18n.h"
 
 #pragma comment(lib, "msimg32.lib")   /* AlphaBlend */
 #pragma comment(lib, "winmm.lib")
@@ -21,14 +22,31 @@
 namespace {
 
 const COLORREF C_BG = RGB(13, 15, 18);
-const COLORREF C_PANEL = RGB(15, 21, 25);
+const COLORREF C_PANEL = RGB(0x1A, 0x1E, 0x24);   /* los mismos tokens que el launcher (ui_new.inc) */
 const COLORREF C_RED = RGB(0x9E, 0x1B, 0x1E);
 const COLORREF C_RED_DARK = RGB(0x6E, 0x12, 0x16);
-const COLORREF C_GOLD = RGB(0xD9, 0x9A, 0x2B);
-const COLORREF C_GOLD_HI = RGB(0xF2, 0xC1, 0x5A);
-const COLORREF C_TEXT = RGB(0xE6, 0xE9, 0xEA);
-const COLORREF C_DIM = RGB(0x8C, 0x8F, 0x92);
-const COLORREF C_LINE = RGB(0x33, 0x3D, 0x46);
+const COLORREF C_GOLD = RGB(0xD9, 0x77, 0x24);
+const COLORREF C_GOLD_HI = RGB(0xF2, 0xA9, 0x3B);
+const COLORREF C_TEXT = RGB(0xEA, 0xE6, 0xDF);
+const COLORREF C_DIM = RGB(0x8C, 0x92, 0x9A);
+const COLORREF C_LINE = RGB(0x2A, 0x30, 0x38);
+
+/* La Cinzel del launcher (recurso 103), cargada en memoria: el panel es parte de la misma identidad. */
+const wchar_t* face_display(void)
+{
+    static const wchar_t* face;
+    if (face) return face;
+    face = L"Georgia";   /* si el recurso faltara */
+    HRSRC r = FindResourceW(NULL, MAKEINTRESOURCEW(103), MAKEINTRESOURCEW(10));
+    if (!r) return face;
+    HGLOBAL g = LoadResource(NULL, r);
+    const void* bytes = g ? LockResource(g) : NULL;
+    const DWORD n = SizeofResource(NULL, r);
+    if (!bytes || !n) return face;
+    DWORD count = 0;
+    if (AddFontMemResourceEx((void*)bytes, n, NULL, &count) && count) face = L"Cinzel";
+    return face;
+}
 
 struct Row {
     const char* section;
@@ -41,15 +59,18 @@ struct Row {
 };
 
 const char* const V_RSCALE[] = { "1", "1.5", "2", "3", "native" };
-const char* const V_SHADOW[] = { "1", "2", "4" };
+const char* const V_SHADOW[] = { "0.5", "1", "2", "4" };
 const char* const V_ONOFF[] = { "off", "on" };
-const char* const V_SCALE[] = { "bilinear", "sharp", "fsr1", "fsr3", "xess" };
-const char* const V_XQ[] = { "auto", "native", "ultra_quality", "quality", "balanced", "performance",
-                             "ultra_performance" };
+const char* const V_SCALE[] = { "bilinear", "sharp", "fsr1", "fsr3", "fsr4" };   /* v0.1.7: sin XeSS */
+/* The launcher's list, value for value and in the same order (launcher.cpp, k_xq): this panel reads the setting
+ * as the launcher writes it, so a value missing here (ultra_quality_plus was) came up as the first entry, "auto",
+ * and the two panels then disagreed about what the .ini said. */
+const char* const V_XQ[] = { "auto", "native", "ultra_quality_plus", "ultra_quality", "quality", "balanced",
+                             "performance", "ultra_performance" };
 const char* const V_SHARP[] = { "off", "low", "medium", "high", "max" };
 const char* const V_ANISO[] = { "game", "2", "4", "8", "16" };
 const char* const V_CAP[] = { "off", "20", "30", "120", "144", "unlocked" };
-const char* const V_FPS[] = { "off", "title", "overlay" };
+const char* const V_FPS[] = { "off", "overlay" };
 const char* const V_GRADE[] = { "off", "low", "medium", "high", "max" };
 const char* const V_AO[] = { "off", "on", "high" };
 const char* const V_SHF[] = { "game", "smooth" };
@@ -57,14 +78,13 @@ const char* const V_FOV[] = { "0.8", "0.9", "1", "1.1", "1.2" };   /* as Ascensi
 
 const Row k_rows[] = {
     { "graphics", "render_scale", L"Resoluci\u00F3n interna", V_RSCALE, 5, 1,
-      L"La resoluci\u00F3n a la que se dibuja: m\u00E1s alta, m\u00E1s n\u00EDtida y m\u00E1s lenta." },
-    { "graphics", "shadow_resolution", L"Sombras din\u00E1micas", V_SHADOW, 3, 0,
-      L"El doble o el cu\u00E1druple de la resoluci\u00F3n con que la sombra se dibuja. Se aplica al momento." },
+      L"La resoluci\u00F3n a la que se dibuja: m\u00E1s alta, m\u00E1s n\u00EDtida y m\u00E1s lenta. Con XeSS la fija "
+      L"el preset de calidad (p. ej. Ultra Quality + = 1970x1108 para 2560x1440) y este valor no se usa." },
+    { "graphics", "shadow_resolution", L"Sombras din\u00E1micas", V_SHADOW, 4, 0,
+      L"La mitad, el doble o el cu\u00E1druple de la resoluci\u00F3n con que la sombra se dibuja: menos o m\u00E1s detalle. Se aplica al momento." },
     { "display", "hdr", L"HDR", V_ONOFF, 2, 0, L"HDR10 a la pantalla: el color por encima del blanco. Se aplica al momento." },
-    { "graphics", "xess_quality", L"Calidad XeSS", V_XQ, 7, 0,
-      L"Solo con XeSS. Auto toma la que coincide con la resolución interna; otra distinta se avisa y no se usa." },
     { "graphics", "scaling", L"Escalado", V_SCALE, 5, 0,
-      L"C\u00F3mo se lleva la imagen a la ventana: bilineal, sharp, AMD FSR 1 o FSR 3.1." },
+      L"Cómo se lleva la imagen a la ventana: bilineal, sharp, AMD FSR 1, FSR 3.1 o FSR 4.1." },
     { "graphics", "sharpening", L"Nitidez FSR", V_SHARP, 5, 0,
       L"El paso de nitidez del escalado. En exceso puede verse granular. Se aplica al momento." },
     { "graphics", "anisotropy", L"Filtro anisotr\u00F3pico", V_ANISO, 5, 0,
@@ -75,8 +95,8 @@ const Row k_rows[] = {
       L"V\u00EDnculo con el refresco del monitor: quita el desgarro, a\u00F1ade latencia." },
     { "display", "low_latency", L"Baja latencia", V_ONOFF, 2, 0,
       L"Un fotograma en vuelo en vez de la cola del swap chain: el mando responde antes. Se aplica al momento." },
-    { "display", "show_fps", L"Contador de FPS", V_FPS, 3, 0,
-      L"El medidor de fotogramas, en la barra del t\u00EDtulo o sobre la imagen." },
+    { "display", "show_fps", L"Contador de FPS", V_FPS, 2, 0,
+      L"El medidor de fotogramas sobre la imagen (FPS, tiempo de fotograma y carga de CPU, GPU, PPU, SPU y RSX)." },
     { "graphics", "contrast", L"Contraste", V_GRADE, 5, 0,
       L"Una curva en S sobre la imagen final: m\u00E1s profundidad. Se aplica al momento (breve tir\u00F3n)." },
     { "graphics", "vibrance", L"Intensidad del color", V_GRADE, 5, 0,
@@ -94,7 +114,8 @@ const Row k_rows[] = {
 };
 
 struct Cat { const wchar_t* name; int first, n; };
-const Cat k_cats[] = { { L"Pantalla", 0, 3 }, { L"Escalado", 3, 4 }, { L"Fotogramas", 7, 4 }, { L"Imagen", 11, 7 } };
+/* 17 filas sin la de XeSS: Escalado 3..5, Fotogramas 6..9, Imagen 10..16 (el rango de 18 leia k_rows[17] fuera del array) */
+  const Cat k_cats[] = { { L"Pantalla", 0, 3 }, { L"Escalado", 3, 3 }, { L"Fotogramas", 6, 4 }, { L"Imagen", 10, 7 } };
 enum { NCAT = 4, NROW = (int)(sizeof k_rows / sizeof k_rows[0]) };
 
 /* The panel's own units. */
@@ -136,6 +157,14 @@ RECT monitor_work(void)
     MONITORINFO mi;
     mi.cbSize = sizeof mi;
     if (GetMonitorInfoW(mon, &mi)) return mi.rcWork;
+    /* Fallback: the primary display's physical size (GetSystemMetrics is DPI-scaled). */
+    DEVMODEW dm;
+    memset(&dm, 0, sizeof dm);
+    dm.dmSize = sizeof dm;
+    if (EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &dm)) {
+        RECT r = { 0, 0, (LONG)dm.dmPelsWidth, (LONG)dm.dmPelsHeight };
+        return r;
+    }
     RECT r = { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
     return r;
 }
@@ -311,20 +340,70 @@ void text(HDC dc, const wchar_t* s, RECT r, COLORREF c, int px, int bold, UINT a
     SelectObject(dc, old);
 }
 
+/* Igual, pero envolviendo: la descripcion de la fila ocupa dos o tres lineas. */
+void text_wrap(HDC dc, const wchar_t* s, RECT r, COLORREF c, int px, int bold, UINT align, const wchar_t* face)
+{
+    HFONT f = font_at(px, bold, face);
+    HGDIOBJ old = SelectObject(dc, f);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, c);
+    DrawTextW(dc, s, -1, &r, align | DT_WORDBREAK);
+    SelectObject(dc, old);
+}
+
+const wchar_t* row_desc(const Row& r);   /* definida mas abajo, antes de paint_into */
+
 int scaling_state(int row);
 
 /* The line under the rows: with FSR 3 chosen, the two rows that then need a start say so here. */
 const wchar_t* desc_for(int row)
 {
     if (!strcmp(k_rows[row].key, "scaling") &&
-        ps3_settings_ieq(ps3_settings_str("graphics", "scaling", NULL, "bilinear"), "fsr3"))
-        return L"FSR 3 usa su propia cadena: con \u00E9l, HDR y Resoluci\u00F3n interna se aplican al reiniciar. "
-               L"Los dem\u00E1s ajustes siguen en vivo.";
+        (ps3_settings_ieq(ps3_settings_str("graphics", "scaling", NULL, "bilinear"), "fsr3") ||
+         ps3_settings_ieq(ps3_settings_str("graphics", "scaling", NULL, "bilinear"), "fsr4")))
+        return i18n_tr(L"panel.note.fsr3chain",
+                       L"FSR 3 o 4 usa su propia cadena: con \u00E9l, HDR y Resoluci\u00F3n interna se aplican al reiniciar. "
+                       L"Los dem\u00E1s ajustes siguen en vivo.");
     if ((!strcmp(k_rows[row].key, "hdr") || !strcmp(k_rows[row].key, "render_scale")) &&
         (rsx_d3d12_backend_fsr3_upscaling() || rsx_d3d12_backend_swap_wrapped()))
-        return L"Con escalado FSR 3 esto se aplica al reiniciar: su cadena de swap es la del juego. "
-               L"Con FSR 1 o bilinear se aplica al momento.";
-    return k_rows[row].desc;
+        return i18n_tr(L"panel.note.fsr3swap",
+                       L"Con escalado FSR 3 esto se aplica al reiniciar: su cadena de swap es la del juego. "
+                       L"Con FSR 1 o bilinear se aplica al momento.");
+    return row_desc(k_rows[row]);
+}
+
+/* Los textos del panel salen de los .lang: los mismos opt.<seccion>.<clave> del launcher para las filas, y las
+ * claves panel.* para lo que solo existe aqui. Se consultan al dibujar: i18n_tr devuelve punteros al mapa, que
+ * i18n_init vacia al cambiar de idioma (cachearlos los dejaba colgando). */
+const wchar_t* row_label(const Row& r)
+{
+    wchar_t k[160];
+    swprintf(k, 160, L"opt.%hs.%hs.label", r.section, r.key);
+    return i18n_tr(k, r.label);
+}
+
+const wchar_t* row_desc(const Row& r)
+{
+    wchar_t k[160];
+    swprintf(k, 160, L"opt.%hs.%hs.desc", r.section, r.key);
+    return i18n_tr(k, r.desc);
+}
+
+/* El valor como lo escribe el .ini; si tiene nombre propio en el idioma (on, off, fsr3...), ese. */
+const wchar_t* value_name(const char* v, wchar_t* out, size_t n)
+{
+    if (MultiByteToWideChar(CP_UTF8, 0, v, -1, out, (int)n) <= 0) return out;
+    wchar_t k[96];
+    swprintf(k, 96, L"panel.val.%ls", out);
+    return i18n_tr(k, out);
+}
+
+const wchar_t* cat_name(int i)
+{
+    static const wchar_t* const keys[4] = { L"panel.cat.screen", L"panel.cat.scaling", L"panel.cat.frames",
+                                            L"panel.cat.image" };
+    return i18n_tr(keys[i < 0 || i > 3 ? 0 : i],
+                   i == 0 ? L"Pantalla" : i == 1 ? L"Escalado" : i == 2 ? L"Fotogramas" : L"Imagen");
 }
 
 void paint_into(HDC dc)
@@ -351,12 +430,15 @@ void paint_into(HDC dc)
     SelectClipRgn(dc, NULL);
     DeleteObject(clip);
     fill(dc, (RECT){ 0, S(HEAD_H) - 1, W, S(HEAD_H) }, C_GOLD, 255);
-    text(dc, L"AJUSTES", (RECT){ S(26), S(6), S(360), S(HEAD_H - 8) }, C_GOLD_HI, S(36), 1, DT_LEFT, L"Georgia");
+    text(dc, i18n_tr(L"panel.title", L"AJUSTES"), (RECT){ S(26), S(6), S(360), S(HEAD_H - 8) }, C_GOLD_HI, S(36), 1,
+         DT_LEFT, face_display());
     RECT p = { W - S(236), S(20), W - S(24), S(20) + S(30) };
     pill(dc, p, C_RED, C_RED, S(15), 1);
-    text(dc, L"\u25CF  JUEGO EN MARCHA", (RECT){ p.left + S(8), p.top, p.right - S(4), p.bottom }, C_TEXT, S(12), 1,
+    text(dc, i18n_tr(L"panel.running", L"\u25CF  JUEGO EN MARCHA"),
+         (RECT){ p.left + S(8), p.top, p.right - S(4), p.bottom }, C_TEXT, S(12), 1,
          DT_CENTER, NULL);
-    text(dc, L"Se guarda al instante", (RECT){ W - S(236), S(52), W - S(24), S(52) + S(22) }, C_DIM, S(11), 0,
+    text(dc, i18n_tr(L"panel.instant", L"Se guarda al instante"),
+         (RECT){ W - S(236), S(52), W - S(24), S(52) + S(22) }, C_DIM, S(11), 0,
          DT_RIGHT, NULL);
 
     /* The groups. */
@@ -367,14 +449,14 @@ void paint_into(HDC dc)
             pill(dc, r, C_RED, C_RED, S(8), 1);
             fill(dc, (RECT){ r.left, r.top + S(8), r.left + S(4), r.bottom - S(8) }, C_GOLD_HI, 255);
         }
-        text(dc, k_cats[i].name, (RECT){ r.left + S(18), r.top, r.right - S(10), r.bottom },
+        text(dc, cat_name(i), (RECT){ r.left + S(18), r.top, r.right - S(10), r.bottom },
              i == s_cat ? C_TEXT : C_DIM, S(16), i == s_cat, DT_LEFT, NULL);
     }
 
     /* The group's rows. */
     const Cat& cat = k_cats[s_cat];
-    text(dc, cat.name, (RECT){ S(CONTENT_X), S(HEAD_H + 20), W - S(24), S(HEAD_H + 56) }, C_GOLD_HI, S(22), 1,
-         DT_LEFT, L"Georgia");
+    text(dc, cat_name(s_cat), (RECT){ S(CONTENT_X), S(HEAD_H + 20), W - S(24), S(HEAD_H + 56) }, C_GOLD_HI, S(22), 1,
+         DT_LEFT, face_display());
     fill(dc, (RECT){ S(CONTENT_X), S(HEAD_H + 60), W - S(24), S(HEAD_H + 61) }, C_LINE, 255);
     const int row_w = W - S(24) - S(CONTENT_X);
     for (int i = cat.first; i < cat.first + cat.n; i++) {
@@ -388,18 +470,21 @@ void paint_into(HDC dc)
         } else {
             fill(dc, r, C_PANEL, 90);
         }
-        text(dc, k_rows[i].label, (RECT){ r.left + S(22), r.top, r.left + S(300), r.bottom },
+        text(dc, row_label(k_rows[i]), (RECT){ r.left + S(22), r.top, r.left + S(300), r.bottom },
              C_TEXT, S(16), i == s_row, DT_LEFT, NULL);
         /* The value, its arrows, the badge. */
         const int vx0 = r.left + S(320), vx1 = r.right - S(BADGE_W + 30);
-        wchar_t val[64];
-        MultiByteToWideChar(CP_UTF8, 0, k_rows[i].values[row_value(k_rows[i])], -1, val, 64);
+        wchar_t raw[64];
+        const wchar_t* val = value_name(k_rows[i].values[row_value(k_rows[i])], raw, 64);
         text(dc, L"\u2039", (RECT){ vx0, r.top, vx0 + S(26), r.bottom }, C_GOLD_HI, S(20), 1, DT_CENTER, NULL);
         text(dc, val, (RECT){ vx0 + S(26), r.top, vx1 - S(26), r.bottom }, C_TEXT, S(16), 0, DT_CENTER, NULL);
         text(dc, L"\u203A", (RECT){ vx1 - S(26), r.top, vx1, r.bottom }, C_GOLD_HI, S(20), 1, DT_CENTER, NULL);
         RECT br = { r.right - S(BADGE_W + 16), r.top + S(14), r.right - S(16), r.top + S(14) + S(BADGE_H) };
         const int st = scaling_state(i);
-        const wchar_t* badge = st == 1 ? L"SIN EFECTO" : st == 2 ? L"UI TEMBLA" : (st == 3 || k_rows[i].restart) ? L"AL REINICIAR" : L"EN VIVO";
+        const wchar_t* badge = st == 1 ? i18n_tr(L"panel.badge.off", L"SIN EFECTO")
+                               : st == 2 ? i18n_tr(L"panel.badge.tremble", L"UI TEMBLA")
+                               : (st == 3 || k_rows[i].restart) ? i18n_tr(L"panel.badge.restart", L"AL REINICIAR")
+                                                                : i18n_tr(L"panel.badge.live", L"EN VIVO");
         const COLORREF bc = st == 1 ? C_DIM : st == 2 ? C_GOLD_HI : (st == 3 || k_rows[i].restart) ? C_GOLD : C_RED;
         pill(dc, br, C_PANEL, bc, S(12), 1);
         text(dc, badge, br, bc, S(10), 1, DT_CENTER, NULL);
@@ -407,12 +492,12 @@ void paint_into(HDC dc)
 
     /* What the selected row does. */
     fill(dc, (RECT){ S(CONTENT_X), S(DH - 96), S(CONTENT_X) + S(3), S(DH - 64) }, C_GOLD, 255);
-    text(dc, desc_for(s_row), (RECT){ S(CONTENT_X) + S(14), S(DH - 100), W - S(24), S(DH - 56) }, C_GOLD_HI,
-         S(13), 0, DT_LEFT, NULL);
+    text_wrap(dc, desc_for(s_row), (RECT){ S(CONTENT_X) + S(14), S(DH - 112), W - S(24), S(DH - 54) }, C_GOLD_HI,
+              S(13), 0, DT_LEFT, NULL);
 
     /* The keys. */
     fill(dc, (RECT){ S(16), S(DH - 40), W - S(16), S(DH - 39) }, C_LINE, 255);
-    text(dc, L"\u2191\u2193 mover     \u2190\u2192 ajustar     Tab grupo     F1 cerrar     Esc cerrar",
+    text(dc, i18n_tr(L"panel.help", L"\u2191\u2193 move     \u2190\u2192 adjust     Tab group     F1 close     Esc close"),
          (RECT){ S(16), S(DH - 38), W - S(16), S(DH - 10) }, C_DIM, S(11), 0, DT_CENTER, NULL);
 }
 
@@ -431,6 +516,9 @@ void show_panel(int on)
     s_open = on;
     if (!s_win) return;
     if (on) {
+        /* El idioma elegido en el launcher, leido al abrir: el panel tambien sirve con --no-launcher, donde nadie
+         * lo inicializo, y sigue un cambio de idioma sin reiniciar el juego. */
+        i18n_init(ps3_settings_str("launcher", "language", "GOWA_LAUNCHER_LANGUAGE", NULL));
         RECT fr = game_frame();
         const int fw = fr.right - fr.left, fh = fr.bottom - fr.top;
         float k = fw / (float)DW;
@@ -475,7 +563,7 @@ int scaling_state(int row)
         return 3;   /* FSR 3 owns the swap chain: a start applies it */
     if (strcmp(k_rows[row].key, "scaling")) return 0;
     const char* sc = ps3_settings_str("graphics", "scaling", NULL, "bilinear");
-    if (!ps3_settings_ieq(sc, "fsr3")) return 0;   /* bilinear, sharp and FSR 1 apply at once */
+    if (!ps3_settings_ieq(sc, "fsr3") && !ps3_settings_ieq(sc, "fsr4")) return 0;   /* bilinear, sharp and FSR 1 apply at once */
     if (!rsx_d3d12_backend_fsr3_upscaling()) return 3;   /* FSR 3's chain needs a start */
     const char* rs = ps3_settings_str("graphics", "render_scale", NULL, "native");
     return ps3_settings_ieq(rs, "native") ? 1 : 2;
@@ -784,3 +872,61 @@ extern "C" void gowa_ingsettings_start(void)
     g_pad_report_hook = pad_report;
     CreateThread(NULL, 0, thread_main, NULL, 0, NULL);
 }
+
+/* --panel-preview <fichero.bmp>: el panel a 1000x640 sin el juego, para revisar la estetica y los idiomas (como
+ * --loading-preview). GOWA_LAUNCHER_LANGUAGE elige el idioma. */
+extern "C" int gowa_ingsettings_preview(const char* path)
+{
+    i18n_init(NULL);
+    s_k = 1.0f;
+    s_w = DW;
+    s_h = DH;
+    s_back = NULL;
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = DW;
+    bi.bmiHeader.biHeight = -DH;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = NULL;
+    HBITMAP bm = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    if (!bm) return 0;
+    HDC dc = CreateCompatibleDC(NULL);
+    HGDIOBJ old = SelectObject(dc, bm);
+    paint_into(dc);
+    SelectObject(dc, old);
+    int ok = 0;
+    FILE* f = fopen(path, "wb");
+    if (f) {
+        const int row = DW * 3, size = 54 + row * DH;
+        unsigned char hd[54] = { 'B', 'M' };
+        memcpy(hd + 2, &size, 4);
+        const int off = 54, dib = 40, planes = 1, bpp = 24;
+        memcpy(hd + 10, &off, 4);
+        memcpy(hd + 14, &dib, 4);
+        memcpy(hd + 18, &DW, 4);
+        memcpy(hd + 22, &DH, 4);
+        memcpy(hd + 26, &planes, 2);
+        memcpy(hd + 28, &bpp, 2);
+        fwrite(hd, 1, 54, f);
+        const unsigned char* px = (const unsigned char*)bits;
+        unsigned char* line = (unsigned char*)malloc((size_t)row);
+        for (int y = line ? DH - 1 : -1; y >= 0; y--) {
+            for (int x = 0; x < DW; x++) {
+                const size_t o = ((size_t)y * DW + x) * 4;
+                line[(size_t)x * 3] = px[o];
+                line[(size_t)x * 3 + 1] = px[o + 1];
+                line[(size_t)x * 3 + 2] = px[o + 2];
+            }
+            fwrite(line, 1, (size_t)row, f);
+        }
+        free(line);
+        fclose(f);
+        ok = 1;
+    }
+    DeleteDC(dc);
+    DeleteObject(bm);
+    return ok;
+}
+

@@ -1,0 +1,17 @@
+Written offer of source (GNU LGPL, FFmpeg)
+==========================================
+
+GOWA_cMc_OmniPort ships FFmpeg shared libraries (avcodec-62, avutil-60, swresample-6,
+avformat-62, avfilter-11, swscale-9, avdevice-62) under the GNU LGPL 2.1 or later.
+
+The binaries are unmodified official FFmpeg release builds. You may replace them with
+your own compatible builds: they sit next to GOWA-cMc.exe (and in _src\ffmpeg\bin) and
+are loaded at run time by name.
+
+Source code for these libraries: https://ffmpeg.org/download.html
+License text: LICENSES\FFmpeg-LGPL-2.1.txt
+
+Written offer: the author of this package will provide the corresponding source code
+of the FFmpeg binaries shipped here on request, for at least three years from the date
+of distribution, at no charge beyond the cost of physical media and delivery.
+Contact: https://github.com/cMc292/GOWA_cMc_OmniPort/issues

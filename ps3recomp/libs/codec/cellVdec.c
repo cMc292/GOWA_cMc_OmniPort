@@ -271,6 +271,13 @@ s32 cellVdecQueryAttr(const CellVdecType* type, void* attr)
  * `handle` came from r7 instead of r6: the handle was written somewhere
  * random and the title's own handle stayed 0 (Resistance: Fall of Man opened
  * handle 1, then called StartSeq(0)); four Opens later every call was BUSY. */
+
+
+/* A video decoder open, and when it last handed a picture: the renderer tells a video really playing (an FMV) from a
+ * decoder the title left open behind it, and the generation stands aside for the former. */
+volatile int g_gowa_vdec_active;
+volatile unsigned long long g_gowa_vdec_last_ms;
+
 s32 cellVdecOpen(const CellVdecType* type, const CellVdecResource* res,
                   const CellVdecCb* cb, CellVdecHandle* handle)
 {
@@ -299,6 +306,7 @@ s32 cellVdecOpen(const CellVdecType* type, const CellVdecResource* res,
                 printf("[cellVdec] decoding with libavcodec\n");
                 vdec_idle_thread_start();
             }
+            g_gowa_vdec_active = 1;
             return CELL_OK;
         }
     }
@@ -324,6 +332,7 @@ s32 cellVdecOpenEx(const CellVdecType* type, const CellVdecResource* res,
 s32 cellVdecClose(CellVdecHandle handle)
 {
     printf("[cellVdec] Close(handle=%u)\n", handle);
+    g_gowa_vdec_active = 0;
     handle = VDEC_SLOT_OF(handle);
 
     if (handle >= MAX_VDEC || !s_vdec[handle].in_use)
@@ -608,6 +617,7 @@ static s32 vdec_take_picture(VdecSlot* v, u32 dst, u32 type, u32 matrix, u8 alph
 
 s32 cellVdecGetPicture(CellVdecHandle handle, const void* format, void* outBuff)
 {
+    g_gowa_vdec_last_ms = vdec_now_ms();
     handle = VDEC_SLOT_OF(handle);
     u32 fmt_ea = (u32)(uintptr_t)format, dst = (u32)(uintptr_t)outBuff;
     if (handle >= MAX_VDEC || !s_vdec[handle].in_use || !fmt_ea)

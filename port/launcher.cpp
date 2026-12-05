@@ -58,6 +58,14 @@
 #ifdef _WIN32
 #include <commctrl.h>   /* TASKDIALOGCONFIG: the offers after a session that did not end well */
 #include <shellapi.h>   /* ShellExecuteA: Open save folder */
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
+#include <vector>
+#pragma comment(lib, "mfplat.lib")
+#pragma comment(lib, "mfreadwrite.lib")
+#pragma comment(lib, "mfuuid.lib")
+#pragma comment(lib, "ole32.lib")
 #include <objbase.h>
 #include <shobjidl.h>   /* IFileOpenDialog: Browse */
 #include <d2d1_1.h>
@@ -111,9 +119,9 @@ static const char* const k_mode_s[] = { "Windowed", "Borderless" };
 static const char* const k_size[] = { "", "1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160" };
 static const char* const k_size_n[] = { "Default (720p x Windows scale)", "1280 x 720", "1600 x 900", "1920 x 1080",
                                         "2560 x 1440", "3840 x 2160" };
-static const char* const k_fps[] = { "off", "title", "overlay" };
-static const char* const k_fps_n[] = { "Off", "In the title bar", "On screen, with CPU/GPU load" };
-static const char* const k_fps_s[] = { "Off", "Title bar", "On screen" };
+static const char* const k_fps[] = { "off", "overlay" };
+static const char* const k_fps_n[] = { "Off", "On screen, with CPU/GPU load" };
+static const char* const k_fps_s[] = { "Off", "On screen" };
 /* display.hdr_peak and display.hdr_paper_white (ps3recomp's hdr_start), in nits. */
 static const char* const k_hdrpk[] = { "auto", "400", "600", "800", "1000", "1500", "2000" };
 static const char* const k_hdrpk_n[] = { "What the display reports", "400 nits", "600 nits", "800 nits", "1000 nits",
@@ -121,9 +129,9 @@ static const char* const k_hdrpk_n[] = { "What the display reports", "400 nits",
 static const char* const k_hdrpk_s[] = { "Auto", "400", "600", "800", "1000", "1500", "2000" };
 static const char* const k_hdrpw[] = { "100", "150", "200", "250", "300" };
 static const char* const k_hdrpw_n[] = { "100 nits", "150 nits", "200 nits", "250 nits", "300 nits" };
-static const char* const k_shres[] = { "1", "2", "4" };
-static const char* const k_shres_n[] = { "As the game draws them", "2x", "4x" };
-static const char* const k_shres_s[] = { "Game's", "2x", "4x" };
+static const char* const k_shres[] = { "0.5", "1", "2", "4" };
+static const char* const k_shres_n[] = { "Half the game's", "As the game draws them", "2x", "4x" };
+static const char* const k_shres_s[] = { "Half", "Game's", "2x", "4x" };
 static const char* const k_fxres[] = { "game", "internal" };
 static const char* const k_fxres_n[] = { "As the game draws them", "The internal resolution" };
 static const char* const k_fxres_s[] = { "Game's", "Internal" };
@@ -147,15 +155,23 @@ static const char* const k_cap[] = { "off", "20", "30", "120", "144", "unlocked"
 static const char* const k_cap_n[] = { "Off: the game's own 60", "20 fps, even pace", "30 fps, even pace",
                                        "120 fps (experimental)", "144 fps (experimental)", "Unlocked (experimental)" };
 static const char* const k_cap_s[] = { "Off", "20 fps", "30 fps", "120 fps", "144 fps", "Unlocked" };
-static const char* const k_scale[] = { "bilinear", "sharp", "fsr1", "fsr3", "xess" };
-static const char* const k_scale_n[] = { "Bilinear", "Sharp bilinear", "AMD FSR 1", "AMD FSR 3.1", "Intel XeSS" };
-static const char* const k_xq[] = { "auto", "native", "ultra_quality", "quality", "balanced", "performance",
-                                   "ultra_performance" };
-static const char* const k_xq_n[] = { "Auto", "Native AA", "Ultra Quality", "Quality", "Balanced", "Performance",
-                                     "Ultra Performance" };
-static const char* const k_xq_s[] = { "auto", "AA", "UQ", "Q", "B", "P", "UP" };
-static const char* const k_scale_s[] = { "Bilinear", "Sharp", "FSR 1", "FSR 3.1" };
+static const char* const k_scale[] = { "bilinear", "sharp", "fsr1", "fsr3", "fsr4" };   /* v0.1.7: sin XeSS */
+static const char* const k_scale_n[] = { "Bilinear", "Sharp bilinear", "AMD FSR 1", "AMD FSR 3.1", "AMD FSR 4.1" };
+static const char* const k_xq[] = { "auto", "native", "ultra_quality_plus", "ultra_quality", "quality", "balanced",
+                                    "performance", "ultra_performance" };
+static const char* const k_xq_n[] = { "Auto", "Native AA", "Ultra Quality +", "Ultra Quality", "Quality", "Balanced",
+                                      "Performance", "Ultra Performance" };
+static const char* const k_xq_s[] = { "auto", "AA", "UQ+", "UQ", "Q", "B", "P", "UP" };
+static const char* const k_scale_s[] = { "Bilinear", "Sharp", "FSR 1", "FSR 3.1", "FSR 4.1" };
 static const char* const k_gpu[] = { "discrete", "integrated" };
+/* graphics.output_resolution: what the scalers draw to and the swap chain carries. auto is the window's own
+ * size; any WxH typed in the .ini is taken too (the list only offers the common ones). */
+static const char* const k_outres[] = { "auto", "1280x720", "1600x900", "1920x1080", "2560x1440", "3200x1800",
+                                        "3840x2160" };
+static const char* const k_outres_n[] = { "Auto (the window)", "1280x720 (720p)", "1600x900 (900p)",
+                                          "1920x1080 (1080p)", "2560x1440 (1440p)", "3200x1800 (1800p)",
+                                          "3840x2160 (4K)" };
+static const char* const k_outres_s[] = { "Auto", "720p", "900p", "1080p", "1440p", "1800p", "4K" };
 static const char* const k_gpu_n[] = { "Discrete", "Integrated" };
 static const char* const k_rscale[] = { "1", "1.5", "2", "3", "native" };
 static const char* const k_rscale_n[] = { "720p, as the game draws it", "1080p", "1440p", "2160p", "The window's size" };
@@ -181,6 +197,9 @@ static const char* const k_dev_s[] = { "Auto", "Controller", "Keyboard" };
 static const char* const k_api[] = { "auto", "xinput", "sdl3" };
 static const char* const k_api_n[] = { "XInput, else SDL3", "XInput only", "SDL3 for every controller" };
 static const char* const k_api_s[] = { "Auto", "XInput", "SDL3" };
+static const char* const k_btnicons[] = { "auto", "xbox", "playstation" };
+static const char* const k_btnicons_n[] = { "Xbox with an XInput controller, else PlayStation", "Xbox", "PlayStation" };
+static const char* const k_btnicons_s[] = { "Auto", "Xbox", "PS" };
 static const char* const k_dz[] = { "0.10", "0.15", "0.20", "0.24", "0.30", "0.35", "0.40" };
 static const char* const k_dz_n[] = { "10%", "15%", "20%", "24% (XInput's)", "30%", "35%", "40%" };
 static const char* const k_enter[] = { "cross", "circle" };
@@ -215,7 +234,7 @@ static Opt s_opt[] = {
       "Wait for the display's refresh: no tearing." },
     { T_DISPLAY, "display", "frame_cap", "off", "Frame rate cap", 0, LIST(k_cap, k_cap_n), k_cap_s,
       "An even pace instead of the highest rate the PC reaches. With frame generation, off follows the monitor." },
-    { T_DISPLAY, "display", "show_fps", "title", "Frame rate display", 0, LIST(k_fps, k_fps_n), k_fps_s,
+    { T_DISPLAY, "display", "show_fps", "overlay", "Frame rate display", 0, LIST(k_fps, k_fps_n), k_fps_s,
       "On screen shows FPS, frame time and the CPU, GPU, PPU, SPU and RSX load." },
     { T_DISPLAY, "display", "hdr", "off", "HDR", 1, SW,
       "HDR10 on a display Windows has HDR on for (Settings, System, Display, Use HDR): the game's picture with its "
@@ -243,16 +262,24 @@ static Opt s_opt[] = {
     { T_GRAPHICS, "graphics", "render_scale", "1", "Internal resolution", 0, LIST(k_rscale, k_rscale_n), k_rscale_s,
       "What the scene is drawn at. Bloom, blur and shadow maps stay at the game's size. "
       "FSR 3.1 and frame generation go no higher than the window." },
+    { T_GRAPHICS, "graphics", "output_resolution", "auto", "Scaler output resolution", 0, LIST(k_outres, k_outres_n),
+      k_outres_s,
+      "What the scalers (FSR 4.1, FSR 3.1, FSR 1, XeSS, bilinear) draw to before the window shows it. Auto is the "
+      "window's own size; 720p to 4K let a full screen (borderless) window carry a smaller picture, which the "
+      "system stretches cleanly to the screen. Any WxH written in the .ini is taken as it is." },
     { T_GRAPHICS, "graphics", "fov", "1", "Field of view", 0, LIST(k_fov, k_fov_n), k_fov_s,
       "How wide the view is in play, against the game's: wider shows more around Kratos, narrower "
       "brings the view in. The in-engine cinematics keep the game's own." },
     { T_GRAPHICS, "graphics", "scaling", "bilinear", "Scaling", 0, LIST(k_scale, k_scale_n), k_scale_s,
-      "How the picture is scaled to the window. FSR 3.1 builds the detail from past frames, "
+      "How the picture is scaled to the window. FSR 3.1 and 4.1 build the detail from past frames, "
       "in place of SMAA, and FSR 1 takes over where there is no scene." },
-    { T_GRAPHICS, "graphics", "xess_quality", "auto", "XeSS quality", 0, LIST(k_xq, k_xq_n), k_xq_s,
-      "Only with XeSS: Auto takes the preset that fits the internal resolution." },
     { T_GRAPHICS, "graphics", "sharpening", "high", "FSR sharpening", 0, LIST(k_sharp, k_sharp_n), k_sharp_s,
       "The sharpening pass of FSR (RCAS). Only with FSR scaling." },
+    { T_GRAPHICS, "graphics", "fsr_linear", "on", "FSR 4 linear colour", 1, SW,
+      "Feeds the ML upscaler (FSR 4.1) the linear colour AMD documents for it, and turns its result back to "
+      "display-encoded sRGB before the grade, so vibrance, contrast and sharpening keep their look. Costs one "
+      "extra full-screen pass on each upscaled frame. Only with FSR 4 scaling; off is the API's own non-linear "
+      "handling. Takes effect at the next start." },
     { T_GRAPHICS, "graphics", "frame_generation", "off", "Frame generation", 1, SW,
       "FSR 3.1: twice the frames on screen, with VSync on. The game is held at half the monitor's refresh rate, "
       "30 at 60 Hz and 60 at 120 Hz. A frame is made between each two, which holds the picture back by about a "
@@ -263,7 +290,7 @@ static Opt s_opt[] = {
     { T_GRAPHICS, "graphics", "anisotropy", "game", "Anisotropic filtering", 0, LIST(k_aniso, k_aniso_n), k_aniso_s,
       "Sharper textures seen at an angle. The game itself asks for none." },
     { T_GRAPHICS, "graphics", "shadow_resolution", "1", "Shadow resolution", 0, LIST(k_shres, k_shres_n), k_shres_s,
-      "Shadow maps drawn larger than the game's, at any internal resolution: more detail in the shadows, at a cost." },
+      "Shadow maps at half, the game's, double or quadruple their size: less or more shadow detail, and GPU and video memory." },
     { T_GRAPHICS, "graphics", "effects_resolution", "game", "Effects resolution", 0, LIST(k_fxres, k_fxres_n), k_fxres_s,
       "The bloom, blur and depth of field at the internal resolution instead of the game's own." },
     { T_GRAPHICS, "graphics", "ambient_occlusion", "off", "Ambient occlusion", 0, LIST(k_ao, k_ao_n), k_ao_s,
@@ -296,6 +323,8 @@ static Opt s_opt[] = {
     { T_CONTROLS, "input", "enter_button", "cross", "Confirm button", 0, LIST(k_enter, k_enter_n), k_enter_n,
       "The button that confirms in the menus." },
     { T_CONTROLS, "input", "vibration", "on", "Vibration", 1, SW, "Controller rumble." },
+    { T_CONTROLS, "input", "button_icons", "auto", "Button icons", 0, LIST(k_btnicons, k_btnicons_n), k_btnicons_s,
+      "The face buttons shown in the HUD and menus: the Xbox glyphs, the game's PlayStation ones, or by the controller." },
     { T_CHEATS, "cheats", "damage_taken", "1", "Damage to Kratos", 0, LIST(k_taken, k_taken_n), k_taken_n,
       "How much of a hit he takes. None: hits take no health from him." },
     { T_CHEATS, "cheats", "damage_dealt", "1", "Kratos's damage", 0, LIST(k_dealt, k_dealt_n), k_dealt_n,
@@ -332,7 +361,9 @@ static Opt s_opt[] = {
       "Music on the screen that builds the shaders at a version's first start, made by the program." },
     { T_SYSTEM, "launcher", "show", "on", "Show this window at start", 1, SW,
       "When off, hold Shift while the game starts to bring it back." },
-    { T_SYSTEM, "launcher", "update_check", "on", "Check for updates", 1, SW,
+    { T_SYSTEM, "launcher", "music", "on", "Launcher music", 1, SW,
+      "The launcher's theme while this window is open, from the executable itself. It stops when the game starts." },
+  { T_SYSTEM, "launcher", "update_check", "on", "Check for updates", 1, SW,
       "At most every six hours, asks GitHub whether a newer release is out, and says so here with a link to it." },
 };
 #undef SW
@@ -453,6 +484,25 @@ static void opt_set(Opt& o, const char* v)
         if (Opt* e = opt_find("launcher", "effects"))
             snprintf(e->cur, sizeof e->cur, "%s", !strcmp(o.cur, "retro") ? "on" : "off");
     }
+    /* display.frame_cap 120/144/unlocked means the experimental unlock: switch the title patch on
+     * so main.cpp's `unlocked` takes it. off/20/30 leave the patch as it is. */
+    if (!strcmp(o.section, "display") && !strcmp(o.key, "frame_cap") &&
+        (ps3_settings_ieq(o.cur, "120") || ps3_settings_ieq(o.cur, "144") || ps3_settings_ieq(o.cur, "unlocked"))) {
+        for (int i = 0; i < s_npopt; i++)
+            if (!strcmp(s_popt[i].key, "unlock_fps")) { snprintf(s_popt[i].cur, sizeof s_popt[i].cur, "on"); break; }
+    }
+    /* The two generations are mutually exclusive, by scaler: choosing a scaler turns its own on and the other off, so
+     * neither the .ini nor the menu can hold both. The chosen one's own switch stays free to be turned off by hand. */
+    if (!strcmp(o.section, "graphics") && !strcmp(o.key, "scaling")) {
+        const int xess = ps3_settings_ieq(o.cur, "xess");
+        for (int i = 0; i < N_OPT; i++) {
+            if (strcmp(s_opt[i].section, "graphics")) continue;
+            if (!strcmp(s_opt[i].key, "frame_generation"))
+                snprintf(s_opt[i].cur, sizeof s_opt[i].cur, "%s", xess ? "off" : "on");
+            else if (!strcmp(s_opt[i].key, "xess_frame_generation"))
+                snprintf(s_opt[i].cur, sizeof s_opt[i].cur, "%s", xess ? "on" : "off");
+        }
+    }
 }
 
 static Opt* opt_find(const char* section, const char* key)
@@ -486,8 +536,10 @@ static int   s_dpi = 96;      /* the monitor's */
 static float s_ui = 96.0f;   /* what the launcher is drawn at: s_dpi, less if it would not fit */
 static int   s_done;          /* 1 play, 2 quit */
 static HWND  s_main;
+#if GOWA_CLASSIC_UI
 static int   s_kb_open;       /* the keyboard keys are over the window */
 static char  s_kb[N_KB][64];  /* their bindings while they are */
+#endif   /* GOWA_CLASSIC_UI: kb statics */
 static int   s_capture = -1;  /* the binding waiting for a key or a mouse button, or -1 */
 
 static int S(int v) { return MulDiv(v, s_dpi, 96); }
@@ -506,6 +558,7 @@ static void dark_caption(HWND h)
 }
 
 /* The sheet opens with the bindings the settings have. */
+#if GOWA_CLASSIC_UI
 static void kb_open(void)
 {
     for (int i = 0; i < N_KB; i++)
@@ -513,8 +566,10 @@ static void kb_open(void)
     s_capture = -1;
     s_kb_open = 1;
 }
+#endif   /* GOWA_CLASSIC_UI: kb_open */
 
 /* OK: the bindings into the settings (written with Save or Play). Cancel: as they were. */
+#if GOWA_CLASSIC_UI
 static void kb_close(int ok)
 {
     if (ok)
@@ -522,16 +577,20 @@ static void kb_close(int ok)
     s_capture = -1;
     s_kb_open = 0;
 }
+#endif   /* GOWA_CLASSIC_UI: kb_close */
 
+#if GOWA_CLASSIC_UI
 static void kb_set(int i, const char* name)
 {
     snprintf(s_kb[i], sizeof s_kb[i], "%s", name ? name : "");
     s_capture = -1;
     redraw();
 }
+#endif   /* GOWA_CLASSIC_UI: kb_set */
 
 /* A key pressed while a binding waits for one. Esc gives up, Backspace and
  * Delete clear it, Alt is the window's own. */
+#if GOWA_CLASSIC_UI
 static void kb_key(WPARAM vk, LPARAM lp)
 {
     const int i = s_capture;
@@ -544,13 +603,16 @@ static void kb_key(WPARAM vk, LPARAM lp)
     if (name) kb_set(i, name);
     else MessageBeep(MB_OK);
 }
+#endif   /* GOWA_CLASSIC_UI: kb_key */
 
 /* A mouse button pressed on the binding that waits: that button is its key. */
+#if GOWA_CLASSIC_UI
 static void kb_mouse(UINT m, WPARAM w)
 {
     kb_set(s_capture, m == WM_LBUTTONDOWN ? "MouseLeft" : m == WM_RBUTTONDOWN ? "MouseRight"
                     : m == WM_MBUTTONDOWN ? "MouseMiddle" : HIWORD(w) == XBUTTON1 ? "Mouse4" : "Mouse5");
 }
+#endif   /* GOWA_CLASSIC_UI: kb_mouse */
 
 /* The folder the game keeps its saves in -- /dev_hdd0/home/00000001/savedata
  * under [paths] hdd0. */
@@ -983,6 +1045,65 @@ static const char* gpu_chosen(void)
     return s_gpus.n == 2 && ps3_settings_ieq(opt_find("graphics", "gpu")->cur, "integrated") ? s_gpus.name[1] : s_gpus.name[0];
 }
 
+/* ---------------------------------------------------------------------------
+ * First run: a balanced default for any PC
+ * -----------------------------------------------------------------------
+ * Called only when there was no settings file, so a player's saved values are
+ * never overwritten. The balanced default is a 1920x1080 window with FSR 3.1
+ * upscaling from 720p and no adaptive sharpening; only a clear high-end machine
+ * (an AMD or NVIDIA adapter with 8 GB or more of dedicated memory, on at least
+ * 8 cores) draws 1080p natively instead. Nothing here assumes such a GPU. */
+extern "C" void gowa_first_run_defaults(void)
+{
+    unsigned cores = 0, vendor = 0;
+    unsigned long long vram = 0;
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    cores = si.dwNumberOfProcessors;
+    IDXGIFactory6* f = NULL;
+    if (SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&f))) && f) {
+        DXGI_ADAPTER_DESC1 d;
+        if (gpu_first(f, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, &d)) {
+            vram = (unsigned long long)d.DedicatedVideoMemory;
+            vendor = d.VendorId;
+        }
+        f->Release();
+    }
+    const int high = (vendor == 0x1002 || vendor == 0x10DE || vendor == 0x8086) && vram >= (8ull << 30) && cores >= 8;
+    /* FSR 4.1 (ML) runs on AMD RX 6000 and up, which also is where the 16 GB cards begin; anything else keeps the
+     * temporal FSR 3.1, which runs everywhere D3D12 does. A first-run default only: a saved config is never touched. */
+    const int amd16 = vendor == 0x1002 && vram >= (16ull << 30);
+    const char* rscale = high ? "1.5" : "1";
+        /* v0.1.7: FSR 4.1 primero (AMD); FSR 1 donde no. FSR 3.1 ya no es el de partida. */
+        const char* scaling = vendor == 0x1002 ? "fsr4" : "fsr1";
+    const char* vendor_name = vendor == 0x1002 ? "AMD" : vendor == 0x10DE ? "NVIDIA" : vendor == 0x8086 ? "Intel" : "other";
+
+    ps3_settings_set("display", "mode", "borderless");
+    ps3_settings_set("display", "window_size", "1920x1080");
+    ps3_settings_set("display", "vsync", "on");
+    ps3_settings_set("display", "frame_cap", "off");
+    ps3_settings_set("graphics", "scaling", scaling);
+    ps3_settings_set("graphics", "fsr_linear", amd16 ? "on" : "off");
+    ps3_settings_set("graphics", "render_scale", rscale);
+    ps3_settings_set("graphics", "cas", "off");
+    ps3_settings_set("graphics", "sharpening", "medium");
+    ps3_settings_set("graphics", "antialiasing", "smaa");
+    ps3_settings_set("graphics", "anisotropy", "16");
+    ps3_settings_set("graphics", "deband", "on");
+    ps3_settings_set("graphics", "ambient_occlusion", "on");
+    ps3_settings_set("graphics", "shadow_resolution", high ? "2" : "1");
+    ps3_settings_set("graphics", "effects_resolution", "game");
+    ps3_settings_set("graphics", "frame_generation", ps3_settings_ieq(scaling, "xess") ? "off" : "on");
+    /* The generation of the scaler that was picked: FSR's for the FSR scalers, XeSS-FG's for XeSS. Never both. */
+    ps3_settings_set("graphics", "xess_frame_generation", "off");   /* v0.1.7: XeSS fuera */
+    ps3_settings_set("patches", "disable_mlaa", "on");
+    ps3_settings_set("patches", "disable_motion_blur", "on");
+    ps3_settings_set("patches", "unlock_fps", "off");
+    ps3_settings_save(NULL);
+    printf("[settings] first run: balanced default (%s, 1920x1080 from %s; %u cores, %.1f GB VRAM, %s 0x%04X)\n",
+           scaling, high ? "1080p" : "720p", cores, vram / 1073741824.0, vendor_name, vendor);
+}
+
 static void ready_check(void)
 {
     game_refresh();
@@ -1006,24 +1127,24 @@ static void ready_check(void)
  * -----------------------------------------------------------------------*/
 struct Preset { const char* name; const char* desc; const char* on[6]; const char* set[12][3]; };
 static const Preset k_presets[] = {
-    { "Smooth", "The default and the fastest: 720p sharpened by AMD FSR 1, SMAA; no dynamic shadows or motion blur.",
+    { "Smooth", "The fastest: 720p sharpened by AMD FSR 1, SMAA; no dynamic shadows or motion blur.",
       { "disable_mlaa", "disable_motion_blur", "disable_shadows", NULL },
       { { "graphics", "render_scale", "1" }, { "graphics", "scaling", "fsr1" }, { "graphics", "sharpening", "high" },
         { "graphics", "frame_generation", "off" }, { "graphics", "antialiasing", "smaa" },
         { "graphics", "anisotropy", "16" }, { "graphics", "deband", "off" }, { "graphics", "cas", "off" },
-        { NULL } } },
-    { "Balanced", "1080p by AMD FSR 1, dynamic shadows, full-size bloom and debanding; no motion blur.",
+        { "graphics", "ambient_occlusion", "off" }, { "graphics", "shadow_resolution", "1" }, { NULL } } },
+    { "Balanced", "1080p upscaled by AMD FSR 3.1, dynamic shadows and debanding; no motion blur.",
       { "disable_mlaa", "disable_motion_blur", NULL },
-      { { "graphics", "render_scale", "1.5" }, { "graphics", "scaling", "fsr1" }, { "graphics", "sharpening", "medium" },
+      { { "graphics", "render_scale", "1.5" }, { "graphics", "scaling", "fsr4" }, { "graphics", "sharpening", "medium" },
         { "graphics", "frame_generation", "off" }, { "graphics", "antialiasing", "smaa" },
         { "graphics", "anisotropy", "16" }, { "graphics", "deband", "on" }, { "graphics", "cas", "off" },
-        { NULL } } },
+        { "graphics", "ambient_occlusion", "on" }, { "graphics", "shadow_resolution", "2" }, { NULL } } },
     { "Ultra", "Every effect at its most: window resolution, SMAA, ambient occlusion, debanding. The slowest.",
       { "disable_mlaa", "disable_mesh_trimming", NULL },
       { { "graphics", "render_scale", "native" }, { "graphics", "scaling", "bilinear" }, { "graphics", "sharpening", "high" },
         { "graphics", "frame_generation", "off" }, { "graphics", "antialiasing", "smaa" },
         { "graphics", "anisotropy", "16" }, { "graphics", "deband", "on" }, { "graphics", "cas", "off" },
-        { NULL } } },
+        { "graphics", "ambient_occlusion", "high" }, { "graphics", "shadow_resolution", "4" }, { NULL } } },
 };
 enum { N_PRESET = sizeof k_presets / sizeof k_presets[0] };
 
@@ -1083,7 +1204,7 @@ static IDWriteFactory5* s_dw5;                      /* Windows 10 1709 on: the f
 static IDWriteInMemoryFontFileLoader* s_font_mem;
 static IDWriteFontCollection1* s_fonts;             /* Silkscreen; NULL: none */
 static IDWriteTextFormat *s_tf_ui, *s_tf_ui_b, *s_tf_small, *s_tf_cap, *s_tf_head, *s_tf_btn, *s_tf_title, *s_tf_play;
-static IDWriteTextFormat *s_tf_display, *s_tf_display_xl, *s_tf_display_md;   /* Cinzel: page titles and the wordmark */
+static IDWriteTextFormat *s_tf_display, *s_tf_display_xl, *s_tf_display_md, *s_tf_nav;   /* Cinzel: wordmark, titles, chrome */
 static IDWriteTextFormat* s_tf_desc;   /* s_tf_small from the top of its box: the lines under labels */
 static IDWriteTextFormat* s_tf_path;   /* s_tf_small on one line, cut before its last two folders */
 
@@ -1202,8 +1323,9 @@ static int ui_init(void)
     s_tf_display_xl = tf(s_f_display, 64.0f, DWRITE_FONT_WEIGHT_BOLD);
     s_tf_display = tf(s_f_display, 40.0f, DWRITE_FONT_WEIGHT_BOLD);
     s_tf_display_md = tf(s_f_display, 24.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    s_tf_nav = tf(s_f_display, 14.0f, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     if (!s_tf_ui || !s_tf_ui_b || !s_tf_small || !s_tf_cap || !s_tf_head || !s_tf_btn || !s_tf_title || !s_tf_play ||
-        !s_tf_desc || !s_tf_path || !s_tf_display || !s_tf_display_xl || !s_tf_display_md)
+        !s_tf_desc || !s_tf_path || !s_tf_display || !s_tf_display_xl || !s_tf_display_md || !s_tf_nav)
         return 0;
     s_tf_desc->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
     {
@@ -1211,7 +1333,7 @@ static int ui_init(void)
         IDWriteInlineObject* dots = NULL;
         s_dw->CreateEllipsisTrimmingSign(s_tf_ui, &dots);
         IDWriteTextFormat* one_line[] = { s_tf_ui, s_tf_ui_b, s_tf_small, s_tf_cap, s_tf_head, s_tf_btn, s_tf_title, s_tf_play,
-                                            s_tf_display, s_tf_display_xl, s_tf_display_md };
+                                            s_tf_display, s_tf_display_xl, s_tf_display_md, s_tf_nav };
         for (size_t i = 0; i < sizeof one_line / sizeof one_line[0]; i++) {
             one_line[i]->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
             if (dots) one_line[i]->SetTrimming(&trim, dots);
@@ -1416,6 +1538,35 @@ static void frame(D2D1_RECT_F r, unsigned rgb, float a = 1.0f, float w = 2.0f)
     s_d->FillRectangle(D2D1::RectF(r.left, r.top + t, r.left + t, r.bottom - t), s_br);
     s_d->FillRectangle(D2D1::RectF(r.right - t, r.top + t, r.right, r.bottom - t), s_br);
 }
+/* A block with rounded corners (radius in DIPs), filled or framed, and circles. The reference launcher's chrome is
+ * built on the same three shapes: radius 10 for a chip, 4 for a button or a card, 3 for a field. */
+static void round_fill(D2D1_RECT_F r, unsigned rgb, float a, float rad)
+{
+    r = SR(r);
+    const float rr = thick(rad);
+    s_br->SetColor(col(rgb, a));
+    s_d->FillRoundedRectangle(D2D1::RoundedRect(r, rr, rr), s_br);
+}
+static void round_frame(D2D1_RECT_F r, unsigned rgb, float a, float w, float rad)
+{
+    r = SR(r);
+    const float t = thick(w), rr = thick(rad);
+    const D2D1_RECT_F o = D2D1::RectF(r.left + t * 0.5f, r.top + t * 0.5f, r.right - t * 0.5f, r.bottom - t * 0.5f);
+    s_br->SetColor(col(rgb, a));
+    s_d->DrawRoundedRectangle(D2D1::RoundedRect(o, rr, rr), s_br, t);
+}
+/* A circle: filled (disc) or its outline (ring), in the launcher's DIPs (the target applies the DPI itself). */
+static void disc(float cx, float cy, float rad, unsigned rgb, float a)
+{
+    s_br->SetColor(col(rgb, a));
+    s_d->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), rad, rad), s_br);
+}
+static void ring(float cx, float cy, float rad, unsigned rgb, float a, float w)
+{
+    s_br->SetColor(col(rgb, a));
+    s_d->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), rad, rad), s_br, thick(w));
+}
+
 /* A block with an 8-bit bevel: lit along the top and left, dark along the bottom and right; pressed, the other way. */
 static void bevel(D2D1_RECT_F r, unsigned face, unsigned hi, unsigned lo, float w, float a_hi, float a_lo, int pressed)
 {
@@ -1634,9 +1785,11 @@ static int s_nhit;
 static int s_tab = T_PLAY;
 static int s_hover = -1, s_press = -1;
 static float s_mx = -1, s_my = -1;
+#if GOWA_CLASSIC_UI
 static int s_dd = -1;            /* the option whose list is open, or -1 */
 static D2D1_RECT_F s_dd_at;      /* the box it opened from */
 static int s_dd_top;             /* the first entry shown */
+#endif   /* GOWA_CLASSIC_UI: dd statics */
 static char s_toast[64];
 static int s_toast_bad;          /* not good news: red, with a cross */
 static ULONGLONG s_toast_until;
@@ -1750,6 +1903,7 @@ static void glow_draw(void)
 static const float SEG_H = 34.0f, SW_W = 52.0f, SW_H = 26.0f;
 
 /* One of a row of buttons: chosen, gold; else dark, lighter under the mouse; pressed, sunk. */
+#if GOWA_CLASSIC_UI
 static void w_choice(D2D1_RECT_F r, int chosen, int id, const wchar_t* label)
 {
     const int down = s_press == id && hovered(id);
@@ -1796,6 +1950,7 @@ static void w_switch(int on, float x, float y, int id)
 }
 
 /* A box showing the value, sunk; it opens the list. */
+#if GOWA_CLASSIC_UI
 static void w_dropdown(Opt& o, int oi, float x, float y, float w)
 {
     const int id = H_DD + oi, open = s_dd == oi;
@@ -1806,6 +1961,7 @@ static void w_dropdown(Opt& o, int oi, float x, float y, float w)
     icon(k_ic_down, x + w - 28, y + (SEG_H - 16.0f) * 0.5f, open ? C_GOLD : C_MUTED);
     hit(box, id);
 }
+#endif   /* GOWA_CLASSIC_UI: w_dropdown */
 
 /* A button in a card; Play; Defaults, Save and Quit in the bar; a gold one in the bar's letters (OK). */
 enum { B_PLAIN, B_PLAY, B_BAR, B_GOLD };
@@ -1895,6 +2051,7 @@ static float w_row(Opt& o, int oi, float x, float y, float w, int sw_id)
     else w_dropdown(o, oi, cx, cy, cw);
     return rh;
 }
+#endif   /* GOWA_CLASSIC_UI: capa de widgets clasica */
 
 /* --- the parts of the window ---------------------------------------------- */
 static const wchar_t* const k_tab_name[T_N] = { L"Play", L"Graphics", L"Display", L"Controls", L"Game patches", L"Cheats", L"System" };
@@ -1941,6 +2098,13 @@ static void update_open(void)
         ShellExecuteW(s_main, L"open", W(s_rel.rel.url), NULL, NULL, SW_SHOWNORMAL);
 }
 
+/* El launcher clasico quedo fuera en v0.1.7: su codigo se compila solo con GOWA_CLASSIC_UI=1.
+ * Por defecto 0: no entra en el ejecutable. */
+#ifndef GOWA_CLASSIC_UI
+#define GOWA_CLASSIC_UI 0
+#endif
+
+#if GOWA_CLASSIC_UI
 static void draw_sidebar(void)
 {
     fill(R(0, 0, SIDE_W, WIN_H), C_SIDE);
@@ -1996,6 +2160,7 @@ static void draw_sidebar(void)
     side_link(k_ic_trash, L"Clear shaders", by + 36, H_SHADERS);
     side_link(k_ic_folder, L"Open save folder", by + 72, H_SAVES);
 }
+#endif   /* GOWA_CLASSIC_UI: draw_sidebar */
 
 static D2D1_RECT_F hero_rect(void) { return R(SIDE_W, 0, WIN_W - SIDE_W, s_tab == T_PLAY ? HERO_PLAY : HERO_TAB); }
 
@@ -2072,6 +2237,60 @@ static void check_line(float x, float y, float w, int state, const wchar_t* s)
     text(s, s_tf_ui, R(x + 26, y, w - 26, 26), state < 0 ? C_BAD : state == 0 ? C_WARN_T : C_TEXT);
 }
 
+/* The HOME status: the scaler in use, the resolution it renders at and the one it upscales to. */
+static void scaler_line(wchar_t* out, size_t n)
+{
+    const Opt* ws = opt_find("display", "window_size");
+    unsigned w = 0, h = 0;
+    if (ws) sscanf(ws->cur, "%ux%u", &w, &h);
+    /* Borderless: the picture goes out at the monitor's physical pixels, not the window's
+     * (EnumDisplaySettingsW gives physical pixels; GetSystemMetrics is DPI-scaled). */
+    const Opt* mo = opt_find("display", "mode");
+    if (mo && ps3_settings_ieq(mo->cur, "borderless")) {
+        DEVMODEW dm;
+        memset(&dm, 0, sizeof dm);
+        dm.dmSize = sizeof dm;
+        if (EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &dm)) {
+            w = (unsigned)dm.dmPelsWidth;
+            h = (unsigned)dm.dmPelsHeight;
+        }
+    }
+    /* graphics.output_resolution: the scaler's own output over the window's (out_size_for, backend). */
+    {
+        const Opt* oo = opt_find("graphics", "output_resolution");
+        if (oo && oo->cur && !ps3_settings_ieq(oo->cur, "auto") && !ps3_settings_ieq(oo->cur, "native")) {
+            char* e = nullptr;
+            const unsigned ow = (unsigned)strtoul(oo->cur, &e, 10);
+            if (e && (*e == 'x' || *e == 'X')) {
+                const unsigned oh = (unsigned)strtoul(e + 1, nullptr, 10);
+                if (ow >= 320 && oh >= 200 && ow <= w && oh <= h) { w = ow; h = oh; }
+            }
+        }
+    }
+    /* render_scale multiplies the game's 720p base, as rs_dims does (pw = 1280 * scale):
+     * "1" = 1280x720, "1.5" = 1920x1080, "2" = 2560x1440, "native" = the output size. */
+    const Opt* rs = opt_find("graphics", "render_scale");
+    const char* rsv = rs ? rs->cur : "1";
+    unsigned rw = 0, rh = 0;
+    if (ps3_settings_ieq(rsv, "native")) {
+        rw = w; rh = h;
+    } else {
+        double scale = atof(rsv);
+        if (scale < 0.1) scale = 1.0;
+        rw = (unsigned)(1280.0 * scale + 0.5);
+        rh = (unsigned)(720.0 * scale + 0.5);
+    }
+    const char* sc = opt_find("graphics", "scaling")->cur;
+    const wchar_t* label = ps3_settings_ieq(sc, "fsr4") ? L"AMD FSR 4.1" :
+                           ps3_settings_ieq(sc, "fsr3") ? L"AMD FSR 3.1" :
+                           ps3_settings_ieq(sc, "xess") ? L"Intel XeSS" :
+                           ps3_settings_ieq(sc, "fsr1") ? L"AMD FSR1" : L"Desactivado";
+    if (w && h && rw == w && rh == h) label = L"Nativo";
+    if (!w || !h) swprintf(out, n, L"Upscaling: %ls \x00B7 resolution unknown", label);
+    else swprintf(out, n, L"Upscaling: %ls \x00B7 %ux%u -> %ux%u", label, rw, rh, w, h);
+}
+
+#if GOWA_CLASSIC_UI
 static void draw_play(void)
 {
     draw_hero(0);
@@ -2190,6 +2409,12 @@ static void draw_play(void)
     }
     y += 32;
     {
+        wchar_t b[240];
+        scaler_line(b, 240);
+        check_line(lx, y, lw, 2, b);
+    }
+    y += 32;
+    {
         int n = 0;
         for (int i = 0; i < s_npopt; i++) n += opt_on(s_popt[i]);
         wchar_t b[200];
@@ -2257,6 +2482,7 @@ static void draw_play(void)
         w_switch(ps3_settings_ieq(fps->cur, "overlay"), rx + rw - SW_W, ry, H_SW + (int)(fps - s_opt));
     }
 }
+#endif   /* GOWA_CLASSIC_UI: draw_play */
 
 /* The game's folder: the first row of the System tab. */
 static const float GAME_ROW_H = 106.0f, GAME_ROW_ASK_H = 46.0f;
@@ -2269,6 +2495,7 @@ static float game_row_h(void) { return GAME_ROW_H + (prep_asks() ? GAME_ROW_ASK_
 static float game_row_h(void) { return GAME_ROW_H + (prep_asks() ? GAME_ROW_ASK_H : s_prep.thread ? 36.0f : 0.0f); }
 #endif
 
+#if GOWA_CLASSIC_UI
 static void draw_game_row(float x, float y, float w)
 {
     const float bw = 116.0f;
@@ -2316,7 +2543,9 @@ static void draw_game_row(float x, float y, float w)
         }
     }
 }
+#endif   /* GOWA_CLASSIC_UI: draw_game_row */
 
+#if GOWA_CLASSIC_UI
 static void draw_settings(int tab)
 {
     const float x0 = SIDE_W + 16, hh = HERO_TAB;
@@ -2412,6 +2641,7 @@ static void draw_settings(int tab)
         fill(R(bx + 3, cy + 3 + (view - 6 - thumb) * off / s_scroll_max[tab], 4, thumb), C_DIM);
     }
 }
+#endif   /* GOWA_CLASSIC_UI: draw_settings */
 
 static void summary(wchar_t* out, size_t n)
 {
@@ -2425,6 +2655,7 @@ static void summary(wchar_t* out, size_t n)
              c && !ps3_settings_ieq(c->cur, "off") ? W(opt_short(c)) : L"no cap");
 }
 
+#if GOWA_CLASSIC_UI
 static void draw_footer(void)
 {
     const float y = WIN_H - FOOT_H;
@@ -2464,8 +2695,10 @@ static void draw_footer(void)
         text(sum, s_tf_small, R(SIDE_W + 20, y + 40, tw, 20), C_MUTED);
     }
 }
+#endif   /* GOWA_CLASSIC_UI: draw_footer */
 
 /* The open list, over everything: as many entries as fit, the wheel scrolls. */
+#if GOWA_CLASSIC_UI
 static void draw_dropdown(void)
 {
     if (s_dd < 0) return;
@@ -2499,9 +2732,11 @@ static void draw_dropdown(void)
         fill(R(box.right - 8, ty, 4, th), C_DIM);
     }
 }
+#endif   /* GOWA_CLASSIC_UI: draw_dropdown */
 
 /* The keyboard keys, over the window: what each PS3 button is on the keyboard and the mouse, in two columns. A
  * binding clicked waits, gold, for a key or a mouse button. */
+#if GOWA_CLASSIC_UI
 static void kb_draw(void)
 {
     const float pw = 720.0f, ph = 600.0f, px = snap((WIN_W - pw) * 0.5f), py = snap((WIN_H - ph) * 0.5f);
@@ -2538,6 +2773,7 @@ static void kb_draw(void)
     w_button(L"OK", R(px + pw - 24 - 96, by, 96, 40), H_KB_OK, B_GOLD);
     w_button(L"CANCEL", R(px + pw - 24 - 96 - 10 - cw, by, cw, 40), H_KB_CANCEL, B_BAR);
 }
+#endif   /* GOWA_CLASSIC_UI: kb_draw */
 
 /* All but the scene, on s_d. */
 /* --- save backups (cellSaveData's <save root>_backup\<dir>\<timestamp>) ------------------- */
@@ -2707,9 +2943,52 @@ static std::wstring game_asset(const wchar_t* name)
     return GetFileAttributesW(p.c_str()) == INVALID_FILE_ATTRIBUTES ? std::wstring() : p;
 }
 
+
+/* Portada del launcher incrustada (RCDATA 302, JPG): se decodifica con WIC a un bitmap de D2D, igual en
+ * cualquier equipo y en el paquete. Si el recurso faltara, cada interfaz cae a su arte de siempre. */
+static ID2D1Bitmap* d2d_bitmap_from_res(int id)
+{
+    HRSRC r = FindResourceW(NULL, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));   /* RT_RCDATA */
+    if (!r) return NULL;
+    HGLOBAL g = LoadResource(NULL, r);
+    const void* bytes = g ? LockResource(g) : NULL;
+    const DWORD n = SizeofResource(NULL, r);
+    if (!bytes || !n) return NULL;
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, n);
+    if (!mem) return NULL;
+    void* dst = GlobalLock(mem);
+    if (!dst) { GlobalFree(mem); return NULL; }
+    memcpy(dst, bytes, n);
+    GlobalUnlock(mem);
+    IStream* st = NULL;
+    ID2D1Bitmap* bmp = NULL;
+    if (SUCCEEDED(CreateStreamOnHGlobal(mem, TRUE, &st)) && st) {
+        IWICBitmapDecoder* dec = NULL;
+        IWICBitmapFrameDecode* fr = NULL;
+        IWICFormatConverter* cv = NULL;
+        if (SUCCEEDED(s_wic->CreateDecoderFromStream(st, NULL, WICDecodeMetadataCacheOnDemand, &dec)) &&
+            SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(s_wic->CreateFormatConverter(&cv)) &&
+            SUCCEEDED(cv->Initialize(fr, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, NULL, 0.0,
+                                     WICBitmapPaletteTypeMedianCut)))
+            s_rt->CreateBitmapFromWicBitmap(cv, NULL, &bmp);
+        if (cv) cv->Release();
+        if (fr) fr->Release();
+        if (dec) dec->Release();
+        st->Release();
+    }
+    return bmp;
+}
+
 static void bg_art_load(void)
 {
     if (s_bg_art || s_bg_art_tried) return;
+    /* La del ejecutable primero: la portada fija, la misma en el paquete. */
+    s_bg_art = d2d_bitmap_from_res(302);
+    if (s_bg_art) {
+        s_bg_art_tried = 1;
+        printf("[art] launcher's background: the exe's own cover\n");
+        return;
+    }
     if (!s_wic || !s_rt) return;              /* the window is not up yet: next frame */
     const std::wstring p = game_asset(L"PIC1.PNG");
     if (p.empty()) return;                    /* the game is not found yet: next frame */
@@ -2729,6 +3008,101 @@ static void bg_art_load(void)
     else fprintf(stderr, "[art] the disc's cover could not be read: %ls\n", p.c_str());
 }
 
+
+/* ---------------------------------------------------------------------------------------------
+ * La musica del launcher: va incrustada en el ejecutable (RCDATA 301, AAC 112 kbps) y se reproduce
+ * en bucle mientras esta ventana esta abierta. Se decodifica a PCM con Media Foundation una sola vez
+ * y PlaySound la toma de memoria; se apaga al empezar a jugar o si la opcion launcher.music esta off.
+ * ------------------------------------------------------------------------------------------- */
+static std::vector<unsigned char> s_music_pcm;   /* el WAV en memoria, vivo mientras suena */
+static int s_mf_started;
+
+static bool music_embedded_wav(std::vector<unsigned char>& wav)
+{
+    HRSRC res = FindResourceW(NULL, MAKEINTRESOURCEW(301), MAKEINTRESOURCEW(10));   /* RT_RCDATA */
+    if (!res) return false;
+    const DWORD size = SizeofResource(NULL, res);
+    HGLOBAL h = LoadResource(NULL, res);
+    const void* bytes = h ? LockResource(h) : NULL;
+    if (!size || !bytes) return false;
+    if (!s_mf_started) {
+        if (FAILED(MFStartup(MF_VERSION, MFSTARTUP_LITE))) return false;
+        s_mf_started = 1;
+    }
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, size);
+    if (!mem) return false;
+    void* dst = GlobalLock(mem);
+    if (!dst) { GlobalFree(mem); return false; }
+    memcpy(dst, bytes, size);
+    GlobalUnlock(mem);
+    IStream* st = NULL;
+    if (FAILED(CreateStreamOnHGlobal(mem, TRUE, &st)) || !st) { GlobalFree(mem); return false; }
+    IMFByteStream* bs = NULL;
+    IMFSourceReader* rd = NULL;
+    IMFMediaType* type = NULL;
+    IMFMediaType* cur = NULL;
+    bool ok = false;
+    if (SUCCEEDED(MFCreateMFByteStreamOnStream(st, &bs)) &&
+        SUCCEEDED(MFCreateSourceReaderFromByteStream(bs, NULL, &rd)) &&
+        SUCCEEDED(MFCreateMediaType(&type)) &&
+        SUCCEEDED(type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio)) &&
+        SUCCEEDED(type->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM)) &&
+        SUCCEEDED(rd->SetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, NULL, type)) &&
+        SUCCEEDED(rd->GetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM, &cur))) {
+        UINT32 ch = 2, rate = 48000, bits = 16;
+        cur->GetUINT32(MF_MT_AUDIO_NUM_CHANNELS, &ch);
+        cur->GetUINT32(MF_MT_AUDIO_SAMPLES_PER_SECOND, &rate);
+        cur->GetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, &bits);
+        std::vector<unsigned char> pcm;
+        for (;;) {
+            DWORD flags = 0;
+            IMFSample* sample = NULL;
+            if (FAILED(rd->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0, NULL, &flags, NULL, &sample))) break;
+            if (flags & MF_SOURCE_READERF_ENDOFSTREAM) { if (sample) sample->Release(); break; }
+            if (sample) {
+                IMFMediaBuffer* buf = NULL;
+                if (SUCCEEDED(sample->ConvertToContiguousBuffer(&buf)) && buf) {
+                    BYTE* p = NULL;
+                    DWORD len = 0;
+                    if (SUCCEEDED(buf->Lock(&p, NULL, &len)) && p && len) pcm.insert(pcm.end(), p, p + len);
+                    buf->Unlock();
+                    buf->Release();
+                }
+                sample->Release();
+            }
+        }
+        if (!pcm.empty()) {
+            const int block = (int)ch * (int)bits / 8;
+            unsigned char hdr[44] = { 0 };
+            const UINT32 data_size = (UINT32)pcm.size();
+            const UINT32 riff = 36 + data_size;
+            const UINT32 fmt = 16, byte_rate = rate * (UINT32)block;
+            const UINT16 tag = 1, nch = (UINT16)ch, blk = (UINT16)block, bps = (UINT16)bits;
+            memcpy(hdr + 0, "RIFF", 4);
+            memcpy(hdr + 4, &riff, 4);
+            memcpy(hdr + 8, "WAVEfmt ", 8);
+            memcpy(hdr + 16, &fmt, 4);
+            memcpy(hdr + 20, &tag, 2);
+            memcpy(hdr + 22, &nch, 2);
+            memcpy(hdr + 24, &rate, 4);
+            memcpy(hdr + 28, &byte_rate, 4);
+            memcpy(hdr + 32, &blk, 2);
+            memcpy(hdr + 34, &bps, 2);
+            memcpy(hdr + 36, "data", 4);
+            memcpy(hdr + 40, &data_size, 4);
+            wav.assign(hdr, hdr + 44);
+            wav.insert(wav.end(), pcm.begin(), pcm.end());
+            ok = true;
+        }
+    }
+    if (cur) cur->Release();
+    if (type) type->Release();
+    if (rd) rd->Release();
+    if (bs) bs->Release();
+    st->Release();
+    return ok;
+}
+
 static int s_music_tried, s_music_open;
 static void music_stop(void)
 {
@@ -2738,8 +3112,28 @@ static void music_stop(void)
 }
 static void music_start(void)
 {
+    /* Conmutador: apagada en el launcher, se para; encendida otra vez, vuelve. */
+    if (!ps3_settings_ieq(ps3_settings_str("launcher", "music", NULL, "on"), "on")) {
+        music_stop();
+        s_music_tried = 0;
+        return;
+    }
+    if (s_music_open) return;
     if (s_music_tried) return;
-    if (!s_game.vfs[0]) return;   /* the game is not found yet: try again next frame */
+    s_music_tried = 1;
+    /* La del ejecutable, incrustada: no necesita el juego ni ningun archivo al lado. */
+    if (s_music_pcm.empty() && music_embedded_wav(s_music_pcm))
+        { printf("[music] launcher theme decoded from the exe: %u KB of PCM\n", (unsigned)(s_music_pcm.size() / 1024)); fflush(stdout); }
+    if (!s_music_pcm.empty()) {
+        if (PlaySoundW((LPCWSTR)s_music_pcm.data(), NULL, SND_MEMORY | SND_ASYNC | SND_LOOP | SND_NODEFAULT)) {
+            s_music_open = 1;
+            { printf("[music] launcher theme playing\n"); fflush(stdout); }
+            return;
+        }
+        s_music_pcm.clear();
+    }
+    /* Respaldo (una copia sin el recurso): el tema del disco, extraido con ffmpeg, como antes. */
+    if (!s_game.vfs[0]) { s_music_tried = 0; return; }   /* the game is not found yet: try again next frame */
     const std::wstring snd = game_asset(L"SND0.AT3");
     if (snd.empty()) { s_music_tried = 1; return; }
     s_music_tried = 1;
@@ -2780,7 +3174,44 @@ static void music_start(void)
     }
 }
 
+/* --- el mando en vivo, para la tarjeta de CONTROLES ---------------------------
+ * XInput y nada mas, y solo para DIBUJAR: la entrada del juego no pasa por aqui. No se usa cellPadGetData porque
+ * entrega cada informe una sola vez y se lo quitaria al juego. Un mando que solo ve SDL no se resalta. */
+static unsigned s_pad_live;   /* XINPUT_GAMEPAD's button mask (mas los gatillos por umbral), 0 si nada */
+
+static void pad_live_poll(void)
+{
+    typedef DWORD(WINAPI * GetState)(DWORD, void*);
+    static HMODULE dll;
+    static GetState get;
+    static int tried;
+    if (!tried) {
+        tried = 1;
+        static const wchar_t* const names[] = { L"XInput1_4.dll", L"XInput1_3.dll", L"XInput9_1_0.dll" };
+        for (size_t i = 0; i < sizeof names / sizeof names[0] && !get; i++)
+            if ((dll = LoadLibraryExW(names[i], NULL, LOAD_LIBRARY_SEARCH_SYSTEM32)) != NULL)
+                get = (GetState)(void*)GetProcAddress(dll, "XInputGetState");
+    }
+    unsigned bits = 0;
+    if (get) {
+        struct {
+            unsigned packet; unsigned short buttons; unsigned char lt, rt;
+            short lx, ly, rx, ry;
+        } st = { 0, 0, 0, 0, 0, 0, 0, 0 };
+        if (get(0, &st) == 0) {   /* ERROR_SUCCESS */
+            bits = st.buttons;
+            if (st.lt > 30) bits |= 0x0400u;   /* gatillo izquierdo, por umbral */
+            if (st.rt > 30) bits |= 0x0800u;
+        }
+    }
+    if (const char* dbg = getenv("GOWA_PAD_DEBUG_BITS")) bits = (unsigned)strtoul(dbg, NULL, 0);   /* solo capturas */
+    s_pad_live = bits;
+}
+
 #include "ui_new.inc"
+
+/* ps3recomp (C) pregunta que familia de mando hay para los glifos del aviso de Escape: 1 Xbox, 0 PlayStation. */
+extern "C" int gowa_ui_xbox_icons(void) { return gowa_textures_xbox_icons(); }
 
 static void ui_draw(void)
 {
@@ -2790,6 +3221,8 @@ static void ui_draw(void)
     s_d->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
     /* F0 of the new shell: see ui_new.inc; the shipping UI is untouched. */
     if (new_ui_on()) { draw_new_shell(); return; }
+    /* El clasico no se compila (GOWA_CLASSIC_UI=0): la moderna es la unica. */
+#if GOWA_CLASSIC_UI
     if (s_tab == T_PLAY) draw_play();
     else draw_settings(s_tab);
     draw_sidebar();
@@ -2807,6 +3240,7 @@ static void ui_draw(void)
         fill(R(0, 0, WIN_W, WIN_H), 0x000000, 0.6f);
         kb_draw();
     }
+#endif   /* GOWA_CLASSIC_UI: dibujo clasico */
 }
 
 /* The layer, drawn again, and what glows. */
@@ -3664,8 +4098,22 @@ static void act(int id)
             for (int i = 0; i < n; i++) if (ps3_settings_ieq(cur, k_launcher_lang[i])) { at = i; break; }
             at = (at + 1) % n;
             ps3_settings_set("launcher", "language", k_launcher_lang[at]);
+            /* La fila de ajustes es la que GUARDAR (save_all) vuelve a escribir: se sincroniza aqui o el
+             * cambio del chip se pierde al guardar. */
+            if (Opt* o = opt_find("launcher", "language")) snprintf(o->cur, sizeof o->cur, "%s", k_launcher_lang[at]);
             ps3_settings_save(NULL);
             apply_launcher_language();
+            s_new_dirty = 1;
+            return;
+        }
+        if (id == H_NEW_MUSIC) {   /* the header chip: the launcher's music on or off */
+            const int on = ps3_settings_ieq(ps3_settings_str("launcher", "music", NULL, "on"), "on");
+            const char* v = on ? "off" : "on";
+            ps3_settings_set("launcher", "music", v);
+            /* La fila de ajustes es la que GUARDAR vuelve a escribir: se sincroniza (como el chip de idioma). */
+            if (Opt* o = opt_find("launcher", "music")) snprintf(o->cur, sizeof o->cur, "%s", v);
+            ps3_settings_save(NULL);
+            if (!on) music_start(); else music_stop();   /* al encender, suena ya; al apagar, se corta */
             s_new_dirty = 1;
             return;
         }
@@ -3728,8 +4176,13 @@ static void act(int id)
             } else if (t == 2) {
                 if (s_trop_dir[0]) new_open(s_trop_dir);
             } else {
+                /* The folder of the log the page shows (logs\sessions when there is a session log). */
                 wchar_t dir[GAME_PATH_MAX], p[GAME_PATH_MAX];
-                if (GetModuleFileNameW(NULL, dir, GAME_PATH_MAX)) {
+                if (s_log_file[0]) {
+                    swprintf(p, GAME_PATH_MAX, L"%ls", s_log_file);
+                    if (wchar_t* e = wcsrchr(p, L'\\')) *e = 0;
+                    new_open(p);
+                } else if (GetModuleFileNameW(NULL, dir, GAME_PATH_MAX)) {
                     if (wchar_t* e = wcsrchr(dir, L'\\')) *e = 0;
                     swprintf(p, GAME_PATH_MAX, L"%ls\\logs", dir);
                     new_open(p);
@@ -3764,15 +4217,8 @@ static void act(int id)
             else act(H_QUIT);
             return;
         }
-        if (id >= H_NEW_TOOL && id < H_NEW_TOOL + 5) {
-            wchar_t root[GAME_PATH_MAX], p[GAME_PATH_MAX];
-            new_pkg_root(root, GAME_PATH_MAX);
-            const int t = id - H_NEW_TOOL;
-            if (t == 0) { swprintf(p, GAME_PATH_MAX, L"%ls\\Update-BCUS.exe", root); new_open(p); }
-            else if (t == 1) { swprintf(p, GAME_PATH_MAX, L"%ls\\Promote-BCUS.exe", root); new_open(p); }
-            else if (t == 2) { swprintf(p, GAME_PATH_MAX, L"%ls\\Rollback-BCUS.exe", root); new_open(p); }
-            else if (t == 3) { swprintf(p, GAME_PATH_MAX, L"%ls\\_src\\GOWA-cMc\\build\\logs", root); new_open(p); }
-            else new_open(root);
+        if (id >= H_NEW_LINK && id < H_NEW_LINK + 8) {   /* un enlace de ACERCA DE */
+            new_link_open(id - H_NEW_LINK);
             return;
         }
         if (id >= H_NEW_DDO) {   /* an entry of an open list */
@@ -3812,6 +4258,7 @@ static void act(int id)
             return;
         }
     }
+#if GOWA_CLASSIC_UI
     if (id >= H_DDITEM) {
         if (s_dd >= 0 && id - H_DDITEM < s_opt[s_dd].n) opt_set(s_opt[s_dd], s_opt[s_dd].values[id - H_DDITEM]);
         s_dd = -1;
@@ -3821,6 +4268,7 @@ static void act(int id)
         s_capture = id - H_KBIND;
         return;
     }
+#endif   /* GOWA_CLASSIC_UI: act dditem/kbind */
     if (id >= H_PLAY) {
         switch (id) {
         case H_PLAY:
@@ -3846,6 +4294,7 @@ static void act(int id)
             break;
 case H_SAVE: if (save_all()) { apply_launcher_language(); toast(U8(i18n_tr(L"common.saved", L"Guardado"))); s_new_dirty = 0; } break;
         case H_QUIT: s_done = 2; break;
+#if GOWA_CLASSIC_UI
         case H_KEYS: s_dd = -1; kb_open(); break;
         case H_KB_OK: kb_close(1); break;
         case H_KB_CANCEL: kb_close(0); break;
@@ -3853,6 +4302,7 @@ case H_SAVE: if (save_all()) { apply_launcher_language(); toast(U8(i18n_tr(L"com
             for (int i = 0; i < N_KB; i++) snprintf(s_kb[i], sizeof s_kb[i], "%s", k_kb[i][2]);
             s_capture = -1;
             break;
+#endif   /* GOWA_CLASSIC_UI: casos de teclado */
         case H_SAVES: open_saves(); break;
         case H_UPDATE_OPEN: update_open(); break;
         case H_UPDATE_CLOSE: release_check_dismiss(&s_rel); break;
@@ -3913,6 +4363,7 @@ case H_SAVE: if (save_all()) { apply_launcher_language(); toast(U8(i18n_tr(L"com
     }
     if (id >= H_PRESET) { preset_apply(id - H_PRESET); if (new_ui_on()) s_new_dirty = 1; return; }
     if (id >= H_PSW) { Opt& o = s_popt[id - H_PSW]; opt_set(o, opt_on(o) ? "off" : "on"); return; }
+#if GOWA_CLASSIC_UI
     if (id >= H_DD) {
         s_dd = id - H_DD;
         for (int i = 0; i < s_nhit; i++) if (s_hit[i].id == id) s_dd_at = s_hit[i].r;
@@ -3920,9 +4371,10 @@ case H_SAVE: if (save_all()) { apply_launcher_language(); toast(U8(i18n_tr(L"com
         s_dd_top = sel > 3 ? sel - 3 : 0;
         return;
     }
+#endif   /* GOWA_CLASSIC_UI: act dd */
     if (id >= H_SW) {
         Opt& o = s_opt[id - H_SW];
-        if (!strcmp(o.key, "show_fps")) opt_set(o, ps3_settings_ieq(o.cur, "overlay") ? "title" : "overlay");
+        if (!strcmp(o.key, "show_fps")) opt_set(o, ps3_settings_ieq(o.cur, "off") ? "overlay" : "off");
         else opt_set(o, o.values[opt_on(o) ? 0 : 1]);
         return;
     }
@@ -4052,23 +4504,27 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         s_mx = (float)(short)LOWORD(l) * 96.0f / s_ui;
         s_my = (float)(short)HIWORD(l) * 96.0f / s_ui;
         s_press = hit_at(s_mx, s_my);
+#if GOWA_CLASSIC_UI
         if (s_capture >= 0 && s_press == H_KBIND + s_capture) {   /* on the binding that waits: the left button */
             kb_mouse(m, w);
             s_press = -1;
             return 0;
         }
         if (s_dd >= 0 && s_press < 0) s_dd = -1;   /* a click outside closes the list */
+#endif   /* GOWA_CLASSIC_UI: raton izquierdo */
         redraw();   /* a button pressed is drawn sunk */
         SetCapture(h);
         return 0;
     case WM_RBUTTONDOWN:
     case WM_MBUTTONDOWN:
     case WM_XBUTTONDOWN:   /* the other buttons count only on the binding that waits */
+#if GOWA_CLASSIC_UI
         if (s_capture >= 0 && hit_at((float)(short)LOWORD(l) * 96.0f / s_ui, (float)(short)HIWORD(l) * 96.0f / s_ui) ==
                                   H_KBIND + s_capture) {
             kb_mouse(m, w);
             return m == WM_XBUTTONDOWN ? TRUE : 0;
         }
+#endif   /* GOWA_CLASSIC_UI: otros botones */
         break;
     case WM_LBUTTONUP: {
         ReleaseCapture();
@@ -4093,6 +4549,7 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
               redraw();
               return 0;
           }
+#if GOWA_CLASSIC_UI
           if (s_kb_open) return 0;
         if (s_dd >= 0) {
             s_dd_top += GET_WHEEL_DELTA_WPARAM(w) > 0 ? -2 : 2;
@@ -4101,6 +4558,7 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             s_scroll[s_tab] -= (float)GET_WHEEL_DELTA_WPARAM(w) / WHEEL_DELTA * 60.0f;   /* clamped as it is drawn */
             redraw();
         }
+#endif   /* GOWA_CLASSIC_UI: rueda clasica */
         return 0;
       case WM_KEYDOWN:
           if (new_ui_on() && s_new_dd >= 0 && (w == VK_ESCAPE || w == VK_RETURN)) {
@@ -4108,6 +4566,7 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
               redraw();
               return 0;
           }
+#if GOWA_CLASSIC_UI
           if (s_kb_open) {   /* over the keyboard keys: Esc is Cancel, Enter OK, the rest waits for them */
             if (w == VK_ESCAPE || w == VK_RETURN) {
                 kb_close(w == VK_RETURN);
@@ -4116,12 +4575,12 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             return 0;
         }
         if (w == VK_ESCAPE && s_dd >= 0) { s_dd = -1; redraw(); return 0; }
-        if (w == VK_RETURN && s_dd < 0) { act(H_PLAY); return 0; }
+#endif   /* GOWA_CLASSIC_UI: teclado clasico */
+        if (w == VK_RETURN) { act(H_PLAY); return 0; }
         if (w == 'S' && (GetKeyState(VK_CONTROL) & 0x8000)) { act(H_SAVE); redraw(); return 0; }
         if (w == VK_TAB || w == VK_NEXT || w == VK_PRIOR) {   /* tabs by keyboard */
             const int back = w == VK_PRIOR || (w == VK_TAB && (GetKeyState(VK_SHIFT) & 0x8000));
             s_tab = (s_tab + (back ? T_N - 1 : 1)) % T_N;
-            s_dd = -1;
             redraw();
             return 0;
         }
@@ -4155,6 +4614,12 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             return 0;
         }
         if (w == 2) { redraw(); return 0; }
+        if (w == 4) {   /* el mando, para la tarjeta de CONTROLES: solo se repinta si cambio */
+            const unsigned was = s_pad_live;
+            pad_live_poll();
+            if (s_pad_live != was) redraw();
+            return 0;
+        }
         if (s_toast[0] && GetTickCount64() >= s_toast_until) { s_toast[0] = 0; redraw(); }   /* the toast goes */
         if (s_find.thread) redraw();   /* the folder it is in */
 #ifdef PORT_GAME_MODULE
@@ -4173,11 +4638,13 @@ static LRESULT CALLBACK main_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
     }
     case WM_CLOSE:
+#if GOWA_CLASSIC_UI
         if (s_kb_open) {   /* the keyboard keys go first, as their own window's close did */
             kb_close(0);
             redraw();
             return 0;
         }
+#endif   /* GOWA_CLASSIC_UI: cierre clasico */
         s_done = 2;
         return 0;
     }
@@ -4241,11 +4708,13 @@ static void shot_state(int what, int on)
             s_rel = was;
         }
     }
+#if GOWA_CLASSIC_UI
     if (what == S_KEYS || what == S_KEYS_WAIT) {   /* the keyboard keys, and one waiting for a key; never kept */
         if (on) kb_open();
         else kb_close(0);
         if (on && what == S_KEYS_WAIT) s_capture = 9;
     }
+#endif   /* GOWA_CLASSIC_UI: shot teclado */
 #ifdef PORT_GAME_MODULE
     if (what == S_KIT_RUN || what == S_KIT_ROW) {
         s_kit.running = on;
@@ -4285,9 +4754,12 @@ static void shots(const char* dir)
         const int what = k_shots[t][1];
         s_tab = k_shots[t][0];
         s_scroll[s_tab] = what == S_END ? 1e9f : 0.0f;   /* to its end */
+#if GOWA_CLASSIC_UI
         s_dd = -1;
+#endif
         s_hover = -1;
         shot_state(what, 1);
+#if GOWA_CLASSIC_UI
         if (what == S_LIST) {   /* the window size list, open */
             s_layer_old = 1;
             frame_draw();
@@ -4297,6 +4769,7 @@ static void shots(const char* dir)
                     s_dd_at = s_hit[i].r;
                 }
         }
+#endif   /* GOWA_CLASSIC_UI: shot lista */
         s_layer_old = 1;
         frame_draw();
         char path[1200];
@@ -4391,7 +4864,10 @@ extern "C" int gowa_launcher(void)
     wc.lpszClassName = "gowa_launcher";
     RegisterClassExA(&wc);
 
-    s_main = CreateWindowExA(0, "gowa_launcher", "GOW Ascension [BCUS98232] - cMc-OmniPort",
+    /* El titulo lleva la version del port: es donde primero se mira. */
+    char wtitle[160];
+    snprintf(wtitle, sizeof wtitle, "GOW Ascension [BCUS98232] - cMc-OmniPort v%s", GOWA_RELEASE_VERSION);
+    s_main = CreateWindowExA(0, "gowa_launcher", wtitle,
                              WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, CW_USEDEFAULT, CW_USEDEFAULT,
                              S((int)WIN_W), S((int)WIN_H), NULL, NULL, GetModuleHandleA(NULL), NULL);
     if (!s_main) {
@@ -4416,6 +4892,7 @@ extern "C" int gowa_launcher(void)
     ShowWindow(s_main, SW_SHOW);
     SetForegroundWindow(s_main);
     SetTimer(s_main, 1, 500, NULL);
+    SetTimer(s_main, 4, 80, NULL);   /* el mando en vivo, para la tarjeta de CONTROLES */
     anim(1);
     if (!s_rc.elf_ok) find_start(NULL);   /* no game yet: look for it */
     if (const Opt* u = opt_find("launcher", "update_check"))
@@ -4430,6 +4907,7 @@ extern "C" int gowa_launcher(void)
     while (!s_done && GetMessageA(&msg, NULL, 0U, 0U) > 0) {
         /* While a binding waits for a key, every key goes to it: Tab, the
          * arrows, Enter and Space would otherwise move the focus or click. */
+#if GOWA_CLASSIC_UI
         if (s_capture >= 0 && (msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN)) {
             kb_key(msg.wParam, msg.lParam);
             continue;
@@ -4437,6 +4915,7 @@ extern "C" int gowa_launcher(void)
         if (s_capture >= 0 && (msg.message == WM_CHAR || msg.message == WM_SYSCHAR ||
                                msg.message == WM_KEYUP || msg.message == WM_SYSKEYUP))
             continue;
+#endif   /* GOWA_CLASSIC_UI: captura de teclas */
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }
@@ -4462,4 +4941,6 @@ extern "C" int gowa_launcher(void)
 #else
 extern "C" int gowa_launcher(void) { return 1; }   /* no window here: just play */
 #endif
+
+
 

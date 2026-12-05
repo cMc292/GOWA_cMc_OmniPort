@@ -562,11 +562,16 @@ static void fp_shadow_helper(Out* p, u32 unit, u32 cube_mask,
     const char* cmp[] = { "0.0", "depth < reference", "depth == reference",
         "depth <= reference", "depth > reference", "depth != reference",
         "depth >= reference", "1.0" };
+    /* Shadow acne: the surface's own depth is stored and compared against itself, so a raw
+     * comparison self-shadows in a grid on curved surfaces. Bias the reference toward the light:
+     * near-depth maps (lit = depth >= reference) shift it down, far-depth (depth <= reference) up. */
+    const char* ref_bias = (d->func == 4 || d->func == 6) ? " - 0.0005" :
+                           (d->func == 1 || d->func == 3) ? " + 0.0005" : "";
     snprintf(text, sizeof text,
         "float _rsx_shadow_cmp%u(float reference, float depth) { return (float)(%s); }\n"
         "float4 _rsx_shadow%u(float3 coordinate) {\n"
-        "    float reference = saturate(coordinate.z);\n",
-        unit, cmp[d->func], unit);
+        "    float reference = saturate(coordinate.z)%s;\n",
+        unit, cmp[d->func], unit, ref_bias);
     out_puts(p, text);
     if (d->linear || d->unnormalized) {
         snprintf(text, sizeof text, "    uint width, height; %s.GetDimensions(width, height);\n"
@@ -758,6 +763,7 @@ static void fp_dyn_tex_helpers(Out* p, u32 tex, u32 txp, u32 txb, u32 txl, u32 s
     if (cmp)
         out_puts(p,
             "float _rsx_shadow_cmpd(uint f, float reference, float depth) {\n"
+            "    reference += (f == 4u || f == 6u) ? -0.0005 : (f == 1u || f == 3u) ? 0.0005 : 0.0;\n"
             "    return f == 1u ? (float)(depth < reference) : f == 2u ? (float)(depth == reference) :\n"
             "           f == 3u ? (float)(depth <= reference) : f == 4u ? (float)(depth > reference) :\n"
             "           f == 5u ? (float)(depth != reference) : f == 6u ? (float)(depth >= reference) :\n"

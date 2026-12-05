@@ -51,6 +51,11 @@
 #include <algorithm>
 #include "ps3emu/ps3_settings.h"
 #include "version.h"
+#include "i18n.h"   /* la ventana de compilacion habla el idioma del launcher */
+#include <wincodec.h>
+#include <objbase.h>
+#pragma comment(lib, "windowscodecs.lib")
+#pragma comment(lib, "ole32.lib")
 #include "loading_screen.h"
 #include "precompile_music.h"
 extern "C" int rsx_d3d12_backend_open_monitor(int monitor[4], int work[4]);   /* rsx_d3d12_backend.h */
@@ -137,6 +142,13 @@ static int text_w(const char* s, int scale)
 }
 
 /* Text at (x, y), its cells `scale` pixels a dot, with a shadow one dot down and right. */
+
+/* La ventana usa snprintf con textos traducidos: la clave se resuelve con i18n_tr y se pasa a estrecho. */
+static void trfmt(char* dst, size_t n, const wchar_t* key, const wchar_t* fallback)
+{
+    snprintf(dst, n, "%ls", i18n_tr(key, fallback));
+}
+
 static void text(int x, int y, int scale, uint32_t color, uint32_t shadow, const char* s)
 {
     for (int pass = shadow ? 0 : 1; pass < 2; pass++) {
@@ -744,43 +756,67 @@ static void compose(ULONGLONG t, const Progress& p)
     char title[64], pct[16] = "", left[96] = "", right[48] = "", foot[96];
     double frac = 0.0;
     uint32_t title_c = gold;
-    snprintf(foot, sizeof foot, p.pixel ? "Enter or Start: play now, the rest next time."
-                                        : "Once for each version. The game starts by itself.");
+    trfmt(foot, sizeof foot, p.pixel ? L"load.foot_pixel" : L"load.foot_once",
+          p.pixel ? L"Enter or Start: play now, the rest next time."
+                  : L"Once for each version. The game starts by itself.");
     switch (p.phase) {
     case PH_START:
-        snprintf(title, sizeof title, p.pixel ? "Pixel shaders" : "Getting ready");
+        trfmt(title, sizeof title, p.pixel ? L"load.pixel_shaders" : L"load.getting_ready", p.pixel ? L"Pixel shaders" : L"Getting ready");
         break;
     case PH_READ:
-        snprintf(title, sizeof title, "Reading the game's files");
+        trfmt(title, sizeof title, L"load.reading", L"Reading the game's files");
         frac = p.n ? (double)(p.a ? p.a - 1 : 0) / p.n : 0.0;
-        snprintf(left, sizeof left, "Archive %u of %u: %.40s", p.a, p.n, p.name);
+        {
+              char f[160];
+              trfmt(f, sizeof f, L"load.archive", L"Archive %u of %u: %.40s");
+              snprintf(left, sizeof left, f, p.a, p.n, p.name);
+          }
         break;
     case PH_BUILD: {
-        snprintf(title, sizeof title, p.pixel ? "Building pixel shaders" : "Building shaders");
+        trfmt(title, sizeof title, p.pixel ? L"load.building_pixel" : L"load.building", p.pixel ? L"Building pixel shaders" : L"Building shaders");
         frac = p.total ? (double)p.done / p.total : 0.0;
-        if (p.total) snprintf(left, sizeof left, "%u of %u %s", p.done, p.total, p.pixel ? "programs" : "shaders");
-        else snprintf(left, sizeof left, "%u %s programs found", p.found, p.pixel ? "fragment" : "vertex");
+        if (p.total) {
+              char f[96], noun[32];
+              trfmt(noun, sizeof noun, p.pixel ? L"load.noun_programs" : L"load.noun_shaders", p.pixel ? L"programs" : L"shaders");
+              trfmt(f, sizeof f, L"load.progress", L"%u of %u %s");
+              snprintf(left, sizeof left, f, p.done, p.total, noun);
+          }
+        else {
+              char f[96], noun[32];
+              trfmt(noun, sizeof noun, p.pixel ? L"load.noun_fragment" : L"load.noun_vertex", p.pixel ? L"fragment" : L"vertex");
+              trfmt(f, sizeof f, L"load.found", L"%u %s programs found");
+              snprintf(left, sizeof left, f, p.found, noun);
+          }
         const double ms = (double)(GetTickCount64() - p.t_build);
         if (p.done >= 50 && p.done < p.total && ms > 3000.0) {
             const double left_s = ms / p.done * (p.total - p.done) / 1000.0;
-            if (left_s < 60.0) snprintf(right, sizeof right, "Less than a minute left");
-            else snprintf(right, sizeof right, "About %d min left", (int)(left_s / 60.0 + 0.999));
+            if (left_s < 60.0) trfmt(right, sizeof right, L"load.less_minute", L"Less than a minute left");
+            else {
+                  char f[64];
+                  trfmt(f, sizeof f, L"load.about_min", L"About %d min left");
+                  snprintf(right, sizeof right, f, (int)(left_s / 60.0 + 0.999));
+              }
         }
         break;
     }
     case PH_DONE:
-        snprintf(title, sizeof title, p.skipped ? "Pixel shaders: the rest later" : "Shaders ready");
+        trfmt(title, sizeof title, p.skipped ? L"load.pixel_later" : L"load.ready", p.skipped ? L"Pixel shaders: the rest later" : L"Shaders ready");
         frac = p.skipped && p.total ? (double)p.done / p.total : 1.0;
-        snprintf(left, sizeof left, "Starting the game%s", blink ? "..." : "");
-        if (p.skipped) snprintf(foot, sizeof foot, "The next start goes on, or Build in the launcher.");
-        else if (p.pixel) snprintf(foot, sizeof foot, "Once for each version. The game starts by itself.");
+        {
+              char f[96];
+              trfmt(f, sizeof f, L"load.starting", L"Starting the game%s");
+              snprintf(left, sizeof left, f, blink ? "..." : "");
+          }
+        if (p.skipped) trfmt(foot, sizeof foot, L"load.foot_skip", L"The next start goes on, or Build in the launcher.");
+        else if (p.pixel) trfmt(foot, sizeof foot, L"load.foot_once", L"Once for each version. The game starts by itself.");
         break;
     case PH_ERROR:
-        snprintf(title, sizeof title, p.pixel ? "Pixel shaders not built" : "Shaders not built");
+        trfmt(title, sizeof title, p.pixel ? L"load.error_pixel" : L"load.error", p.pixel ? L"Pixel shaders not built" : L"Shaders not built");
         title_c = 0xFF6A4A;
         frac = p.total ? (double)p.done / p.total : 0.0;
-        snprintf(left, sizeof left, "%.90s", p.why[0] ? p.why : "The build stopped");
-        snprintf(foot, sizeof foot, "The game starts all the same. The next start tries again.");
+        if (p.why[0]) snprintf(left, sizeof left, "%.90s", p.why);
+              else trfmt(left, sizeof left, L"load.stopped", L"The build stopped");
+        trfmt(foot, sizeof foot, L"load.error_foot", L"The game starts all the same. The next start tries again.");
         break;
     }
     if (p.phase == PH_READ || p.phase == PH_BUILD || p.phase == PH_DONE)
@@ -802,6 +838,115 @@ static void compose(ULONGLONG t, const Progress& p)
 /* ---------------------------------------------------------------------------
  * The window
  * -----------------------------------------------------------------------*/
+
+/* La foto de fondo de la ventana de shaders: la misma portada del launcher, incrustada en el ejecutable
+ * (recurso 302). Se decodifica con WIC a un DIB de 32 bits la primera vez y se dibuja "cover"; encima va un
+ * velo oscuro para que la tarjeta y los textos se lean. Si el recurso faltara, el fondo negro de siempre. */
+static HBITMAP s_ls_bg;
+static void* s_ls_bg_bits;
+static int s_ls_bg_w, s_ls_bg_h, s_ls_bg_tried;
+
+static void ls_bg_load(void)
+{
+    if (s_ls_bg || s_ls_bg_tried) return;
+    s_ls_bg_tried = 1;
+    HRSRC r = FindResourceW(NULL, MAKEINTRESOURCEW(302), MAKEINTRESOURCEW(10));   /* RT_RCDATA */
+    if (!r) return;
+    HGLOBAL g = LoadResource(NULL, r);
+    const void* bytes = g ? LockResource(g) : NULL;
+    const DWORD n = SizeofResource(NULL, r);
+    if (!bytes || !n) return;
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, n);
+    if (!mem) return;
+    void* dst0 = GlobalLock(mem);
+    if (!dst0) { GlobalFree(mem); return; }
+    memcpy(dst0, bytes, n);
+    GlobalUnlock(mem);
+    HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    const bool com = SUCCEEDED(hr);
+    IWICImagingFactory* fac = NULL;
+    IStream* st = NULL;
+    IWICBitmapDecoder* dec = NULL;
+    IWICBitmapFrameDecode* fr = NULL;
+    IWICFormatConverter* cv = NULL;
+    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fac))) &&
+        SUCCEEDED(CreateStreamOnHGlobal(mem, TRUE, &st)) &&
+        SUCCEEDED(fac->CreateDecoderFromStream(st, NULL, WICDecodeMetadataCacheOnDemand, &dec)) &&
+        SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(fac->CreateFormatConverter(&cv)) &&
+        SUCCEEDED(cv->Initialize(fr, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, NULL, 0.0,
+                                 WICBitmapPaletteTypeMedianCut))) {
+        UINT w = 0, h = 0;
+        if (SUCCEEDED(cv->GetSize(&w, &h)) && w && h) {
+            BITMAPINFO bi;
+            memset(&bi, 0, sizeof bi);
+            bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+            bi.bmiHeader.biWidth = (LONG)w;
+            bi.bmiHeader.biHeight = -(LONG)h;
+            bi.bmiHeader.biPlanes = 1;
+            bi.bmiHeader.biBitCount = 32;
+            bi.bmiHeader.biCompression = BI_RGB;
+            void* bits = NULL;
+            HBITMAP bmp = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+            if (bmp && bits && SUCCEEDED(cv->CopyPixels(NULL, w * 4, w * 4 * h, (BYTE*)bits))) {
+                s_ls_bg = bmp;
+                s_ls_bg_bits = bits;
+                s_ls_bg_w = (int)w;
+                s_ls_bg_h = (int)h;
+            } else if (bmp) {
+                DeleteObject(bmp);
+            }
+        }
+    }
+    if (cv) cv->Release();
+    if (fr) fr->Release();
+    if (dec) dec->Release();
+    if (st) st->Release();
+    if (fac) fac->Release();
+    if (com) CoUninitialize();
+    if (!s_ls_bg) GlobalFree(mem);
+}
+
+static void ls_bg_draw(HDC dc, int w, int h)
+{
+    ls_bg_load();
+    if (!s_ls_bg || w <= 0 || h <= 0 || !s_ls_bg_w || !s_ls_bg_h) {
+        RECT all;
+        SetRect(&all, 0, 0, w, h);
+        FillRect(dc, &all, (HBRUSH)GetStockObject(BLACK_BRUSH));
+        return;
+    }
+    const double sx = (double)w / s_ls_bg_w, sy = (double)h / s_ls_bg_h;
+    const double k = sx > sy ? sx : sy;
+    const int dw = (int)(s_ls_bg_w * k + 0.5), dh = (int)(s_ls_bg_h * k + 0.5);
+    const int dx = (w - dw) / 2, dy = (h - dh) / 2;
+    SetStretchBltMode(dc, HALFTONE);
+    SetBrushOrgEx(dc, 0, 0, NULL);
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof bi);
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = s_ls_bg_w;
+    bi.bmiHeader.biHeight = -s_ls_bg_h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    StretchDIBits(dc, dx, dy, dw, dh, 0, 0, s_ls_bg_w, s_ls_bg_h, s_ls_bg_bits, &bi, DIB_RGB_COLORS, SRCCOPY);
+    HDC mem = CreateCompatibleDC(dc);
+    if (mem) {
+        HBITMAP b = CreateCompatibleBitmap(dc, 1, 1);
+        if (b) {
+            HGDIOBJ old = SelectObject(mem, b);
+            RECT one;
+            SetRect(&one, 0, 0, 1, 1);
+            FillRect(mem, &one, (HBRUSH)GetStockObject(BLACK_BRUSH));
+            BLENDFUNCTION bf = { AC_SRC_OVER, 0, 120, 0 };   /* ~47 % de negro */
+            AlphaBlend(dc, 0, 0, w, h, mem, 0, 0, 1, 1, bf);
+            SelectObject(mem, old);
+            DeleteObject(b);
+        }
+        DeleteDC(mem);
+    }
+}
+
 #include "loading_screen_modern.inc"
 static HWND s_hwnd;
 static HANDLE s_ui_thread, s_ui_ready;
@@ -986,6 +1131,13 @@ static DWORD WINAPI ui_main(LPVOID)
         if (get_dpi) dpi = get_dpi();
         if (dpi < 96) dpi = 96;
     }
+    /* Idioma de esta ventana: el que haya elegido el usuario en el launcher. La primera vez no hay eleccion
+     * (ni clave ni "auto"): se usa el ingles neutral, no el idioma de Windows del equipo. */
+    {
+        const char* lang = ps3_settings_str("launcher", "language", "GOWA_LAUNCHER_LANGUAGE", NULL);
+        if (!lang || !*lang || !_stricmp(lang, "auto")) lang = "en";   /* "auto" tampoco: la primera vez, ingles */
+        i18n_init(lang);
+    }
     int cw = 1280 * (int)dpi / 96, ch = 720 * (int)dpi / 96;
     const char* ws = ps3_settings_str("display", "window_size", NULL, NULL);
     if (ws && *ws) {
@@ -997,7 +1149,9 @@ static DWORD WINAPI ui_main(LPVOID)
     const char* title = getenv("PS3_TITLE");
     wchar_t wtitle[128];
     swprintf(wtitle, 128, L"%hs", title && *title ? title : "GOWA_cMc_OmniPort");
-    const int borderless = ps3_settings_ieq(ps3_settings_str("display", "mode", NULL, "windowed"), "borderless");
+    /* v0.1.7: esta ventana NUNCA es pantalla completa: aunque el juego vaya en borderless, la compilacion de
+     * shaders se muestra en una ventana normal de 1280x720 (centrada), para poder verla y trabajar mientras compila. */
+    const int borderless = 0;
     /* The monitor the game's window will open on (the launcher's, rsx_d3d12_backend_open_on), else the main display
      * borderless and where Windows puts it in a window, as the game's window does. */
     int mon[4], work[4];
@@ -1227,11 +1381,28 @@ static int run_build(const wchar_t* args)
     return done;
 }
 
+
+/* Un solo proceso a la vez en esta pantalla: si dos instancias entran (una segunda instancia del juego o un
+ * relanzamiento), la segunda espera y, al entrar, ya encuentra los shaders hechos. Evita la doble compilacion
+ * y esa ventana a 0 % que no tiene proceso que la sostenga. */
+struct ShaderGateLock {
+    HANDLE h;
+    ShaderGateLock() { h = CreateMutexW(NULL, FALSE, L"GOWA_cMc_OmniPort_shader_gate"); if (h) WaitForSingleObject(h, INFINITE); }
+    ~ShaderGateLock() { if (h) { ReleaseMutex(h); CloseHandle(h); } }
+};
+
 int gowa_precompile_gate(void)
 {
     if (!ps3_settings_bool("graphics", "precompile_first", "GOWA_PRECOMPILE_FIRST", 1)) return 0;
     const std::string cache = cache_path();
     if (cache.empty()) return 0;
+    /* Aviso al watchdog de arranque (main.cpp): mientras esto dure, no es un cuelgue, por largo que sea. */
+    struct ShaderGateEvent {
+        HANDLE h;
+        ShaderGateEvent() { h = CreateEventW(NULL, TRUE, FALSE, L"Local\\gowa_shader_gate_active"); if (h) SetEvent(h); }
+        ~ShaderGateEvent() { if (h) { ResetEvent(h); CloseHandle(h); } }
+    } gate_event;
+    ShaderGateLock gate_lock;   /* el segundo proceso espera aqui; al entrar, los shaders ya estan hechos */
     const int vs = !marker_current(cache), ps = pixel_needed(cache);
     if (!vs && !ps) return 0;
     InitializeCriticalSection(&s_lock);

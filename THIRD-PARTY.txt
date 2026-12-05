@@ -1,0 +1,30 @@
+THIRD-PARTY NOTICES — GOWA_cMc_OmniPort v0.1.7
+=============================================
+
+IN GOWA-cMc.exe
+---------------
+ps3recomp — toolkit de recompilacion estatica y runtime de PS3.
+  (c) 2026 Ned Heller / sp00nznet. MIT. Texto: LICENSES/ps3recomp.txt
+Ascension-R — codigo de base de la capa de juego (derivado y adaptado).
+  (c) 2026 Ryan Bagas. MIT. Texto: LICENSES/Ascension-R.txt
+SMAA — (c) 2013 Jorge Jimenez et al. MIT. Texto: LICENSES/SMAA.txt
+zlib — (c) 1995-2024 Jean-loup Gailly y Mark Adler. Texto: LICENSES/zlib.txt
+Zstandard — (c) Meta Platforms. BSD. Texto: LICENSES/Zstandard.txt
+Cinzel y Silkscreen — SIL Open Font License 1.1.
+  Textos: LICENSES/Cinzel-OFL.txt, LICENSES/Silkscreen-OFL.txt
+
+BESIDE GOWA-cMc.exe
+-------------------
+FFmpeg (avcodec-62, avutil-60, swresample-6, avformat-62, avfilter-11, swscale-9,
+  avdevice-62) — GNU LGPL 2.1 o posterior. Texto: LICENSES/FFmpeg-LGPL-2.1.txt
+  Oferta de fuente: SOURCE_OFFER.txt. Los DLL son reemplazables.
+AMD FidelityFX (FSR 1/3/4, Frame Generation) — (c) Advanced Micro Devices, Inc.
+  Textos: LICENSES/AMD-FSR1.txt, LICENSES/AMD-FidelityFX-SDK.txt
+SDL3 — zlib. Texto: LICENSES/SDL3.txt
+DXC / dxil.dll — proyecto LLVM (NCSA). Texto: LICENSES/LLVM-DXC.txt
+Microsoft Visual C++ Runtime — (c) Microsoft Corporation.
+  Texto: LICENSES/Microsoft-Visual-C++-Runtime.txt
+Python (kit/python) — PSF License. Texto: LICENSES/Python.txt
+
+No se distribuyen archivos del juego. God of War es marca de Sony Interactive
+Entertainment LLC / Santa Monica Studio; proyecto de aficionados, no afiliado a Sony.

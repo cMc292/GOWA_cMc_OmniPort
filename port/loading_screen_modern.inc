@@ -36,6 +36,30 @@ static HFONT ls_mkfont(int px, int weight, const wchar_t* fam)
                        CLEARTYPE_QUALITY, DEFAULT_PITCH, fam);
 }
 
+/* La fuente del texto corrido: la del launcher (Bahnschrift si esta); si no, Segoe UI. */
+static const wchar_t* ls_body_font(void)
+{
+    static const wchar_t* fam;
+    if (fam) return fam;
+    fam = L"Segoe UI";
+    HDC dc = GetDC(NULL);
+    if (dc) {
+        LOGFONTW lf = { 0 };
+        lf.lfCharSet = DEFAULT_CHARSET;
+        wcscpy(lf.lfFaceName, L"Bahnschrift");
+        HFONT f = CreateFontIndirectW(&lf);
+        if (f) {
+            HGDIOBJ old = SelectObject(dc, f);
+            wchar_t got[LF_FACESIZE] = { 0 };
+            if (GetTextFaceW(dc, LF_FACESIZE, got) > 0 && _wcsicmp(got, L"Bahnschrift") == 0) fam = L"Bahnschrift";
+            SelectObject(dc, old);
+            DeleteObject(f);
+        }
+        ReleaseDC(NULL, dc);
+    }
+    return fam;
+}
+
 static void ls_fonts(float k)
 {
     const int kk = (int)(k * 1000.0f + 0.5f);
@@ -51,9 +75,9 @@ static void ls_fonts(float k)
     s_ls_xl = ls_mkfont((int)(60.0f * k), FW_BOLD, s_ls_fam);
     s_ls_l = ls_mkfont((int)(26.0f * k), FW_BOLD, s_ls_fam);
     s_ls_m = ls_mkfont((int)(20.0f * k), FW_SEMIBOLD, s_ls_fam);
-    s_ls_b = ls_mkfont((int)(15.0f * k), FW_NORMAL, L"Segoe UI");
-    s_ls_sb = ls_mkfont((int)(15.0f * k), FW_SEMIBOLD, L"Segoe UI");
-    s_ls_s = ls_mkfont((int)(12.5f * k), FW_NORMAL, L"Segoe UI");
+    s_ls_b = ls_mkfont((int)(15.0f * k), FW_NORMAL, ls_body_font());
+    s_ls_sb = ls_mkfont((int)(15.0f * k), FW_SEMIBOLD, ls_body_font());
+    s_ls_s = ls_mkfont((int)(12.5f * k), FW_NORMAL, ls_body_font());
 }
 
 /* --- the cover art, if the player put it beside the package ---------------- */
@@ -102,6 +126,72 @@ static void ls_art_load(void)
         }
     factory->Release();
     if (s_ls_art.empty()) s_ls_aw = s_ls_ah = 0;
+}
+
+/* --- el wordmark del launcher (recurso 303), como el de la HOME ------------ */
+static HDC s_ls_logodc;
+static HBITMAP s_ls_logobm;
+static int s_ls_lw, s_ls_lh, s_ls_logo_tried;
+
+static void ls_logo_load(void)
+{
+    if (s_ls_logo_tried) return;
+    s_ls_logo_tried = 1;
+    HRSRC r = FindResourceW(NULL, MAKEINTRESOURCEW(303), MAKEINTRESOURCEW(10));
+    if (!r) return;
+    HGLOBAL g = LoadResource(NULL, r);
+    const void* bytes = g ? LockResource(g) : NULL;
+    const DWORD n = SizeofResource(NULL, r);
+    if (!bytes || !n) return;
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, n);
+    if (!mem) return;
+    void* dst = GlobalLock(mem);
+    if (!dst) { GlobalFree(mem); return; }
+    memcpy(dst, bytes, n);
+    GlobalUnlock(mem);
+    IStream* st = NULL;
+    IWICImagingFactory* factory = NULL;
+    if (SUCCEEDED(CreateStreamOnHGlobal(mem, TRUE, &st)) && st &&
+        SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) && factory) {
+        IWICBitmapDecoder* dec = NULL;
+        IWICBitmapFrameDecode* fr = NULL;
+        IWICFormatConverter* cv = NULL;
+        if (SUCCEEDED(factory->CreateDecoderFromStream(st, NULL, WICDecodeMetadataCacheOnDemand, &dec)) &&
+            SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(factory->CreateFormatConverter(&cv)) &&
+            SUCCEEDED(cv->Initialize(fr, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, NULL, 0.0,
+                                     WICBitmapPaletteTypeMedianCut))) {
+            UINT w = 0, h = 0;
+            if (SUCCEEDED(cv->GetSize(&w, &h)) && w && h && w < 8192 && h < 8192) {
+                std::vector<unsigned char> buf((size_t)w * h * 4);
+                if (SUCCEEDED(cv->CopyPixels(NULL, w * 4, (UINT)buf.size(), buf.data()))) {
+                    BITMAPINFO bi = {};
+                    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+                    bi.bmiHeader.biWidth = (LONG)w;
+                    bi.bmiHeader.biHeight = -(LONG)h;   /* top down */
+                    bi.bmiHeader.biPlanes = 1;
+                    bi.bmiHeader.biBitCount = 32;
+                    bi.bmiHeader.biCompression = BI_RGB;
+                    void* bits = NULL;
+                    HBITMAP bm = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
+                    if (bm && bits) {
+                        memcpy(bits, buf.data(), buf.size());
+                        s_ls_logobm = bm;
+                        s_ls_lw = (int)w;
+                        s_ls_lh = (int)h;
+                        s_ls_logodc = CreateCompatibleDC(NULL);
+                        if (s_ls_logodc) SelectObject(s_ls_logodc, bm);
+                    } else if (bm) {
+                        DeleteObject(bm);
+                    }
+                }
+            }
+        }
+        if (cv) cv->Release();
+        if (fr) fr->Release();
+        if (dec) dec->Release();
+        factory->Release();
+    }
+    if (st) st->Release();
 }
 
 /* --- the background, baked once per window size ---------------------------- */
@@ -177,6 +267,18 @@ static void ls_bg_build(int w, int h)
                 r *= mult * (1 - scrim);
                 g *= mult * (1 - scrim);
                 b *= mult * (1 - scrim);
+                /* el calor del launcher (P5), en el arte que queda a la vista: la tarjeta tapa la franja baja */
+                {
+                    const float gx1 = ((float)x / (float)w - 0.86f) / 0.40f;
+                    const float gy1 = ((float)y / (float)h - 0.40f) / 0.40f;
+                    const float g1 = ls_clamp01(1.0f - (gx1 * gx1 + gy1 * gy1));
+                    const float gx2 = ((float)x / (float)w - 0.95f) / 0.22f;
+                    const float gy2 = ((float)y / (float)h - 0.56f) / 0.22f;
+                    const float g2 = ls_clamp01(1.0f - (gx2 * gx2 + gy2 * gy2));
+                    r += 235.0f * 0.30f * g1 + 242.0f * 0.16f * g2;
+                    g += 83.0f * 0.30f * g1 + 169.0f * 0.16f * g2;
+                    b += 30.0f * 0.30f * g1 + 59.0f * 0.16f * g2;
+                }
             } else {
                 /* charcoal to deep crimson, a soft warm glow low on the right */
                 const float t = u;
@@ -191,11 +293,6 @@ static void ls_bg_build(int w, int h)
                 const float glow = ls_clamp01(1.0f - (dx * dx + dy * dy) * 2.2f);
                 r += 70.0f * glow; g += 34.0f * glow; b += 18.0f * glow;
             }
-            /* vignette */
-            const float vx = ((float)x / w - 0.5f) * 2.0f, vy = ((float)y / h - 0.5f) * 2.0f;
-            const float d = sqrtf(vx * vx + vy * vy) / 1.4142f;
-            const float dark = 1.0f - 0.38f * d * d;
-            r *= dark; g *= dark; b *= dark;
             const size_t o = ((size_t)y * w + x) * 4;
             px[o + 0] = (unsigned char)(b < 0 ? 0 : b > 255 ? 255 : b);
             px[o + 1] = (unsigned char)(g < 0 ? 0 : g > 255 ? 255 : g);
@@ -246,6 +343,16 @@ static void ls_text_r(HDC dc, int rx, int y, HFONT f, unsigned color, const wcha
     ls_text(dc, rx - ls_text_w(dc, f, s), y, f, color, s);
 }
 
+/* The height that text of a font takes: the brand block is centred on the monogram with it. */
+static int ls_text_h(HDC dc, HFONT f, const wchar_t* s)
+{
+    HGDIOBJ old = SelectObject(dc, f);
+    SIZE sz = { 0, 0 };
+    GetTextExtentPoint32W(dc, s, (int)wcslen(s), &sz);
+    SelectObject(dc, old);
+    return sz.cy;
+}
+
 static void ls_rect(HDC dc, int x0, int y0, int x1, int y1, unsigned c)
 {
     RECT r = { x0, y0, x1, y1 };
@@ -260,6 +367,25 @@ static void ls_frame(HDC dc, int x0, int y0, int x1, int y1, unsigned c, int t)
     ls_rect(dc, x0, y1 - t, x1, y1, c);
     ls_rect(dc, x0, y0, x0 + t, y1, c);
     ls_rect(dc, x1 - t, y0, x1, y1, c);
+}
+
+/* Un bloque con esquinas redondeadas: GDI no las dibuja, pero el camino si (StrokeAndFillPath). */
+static void ls_round_block(HDC dc, int x0, int y0, int x1, int y1, int r, unsigned fillc, unsigned linec, int t)
+{
+    const int m = ((x1 - x0) < (y1 - y0) ? (x1 - x0) : (y1 - y0)) / 2;
+    if (r > m) r = m;
+    if (r < 0) r = 0;
+    HBRUSH b = fillc ? CreateSolidBrush((COLORREF)ls_rgb(fillc)) : (HBRUSH)GetStockObject(NULL_BRUSH);
+    HPEN p = linec ? CreatePen(PS_SOLID, t < 1 ? 1 : t, (COLORREF)ls_rgb(linec)) : (HPEN)GetStockObject(NULL_PEN);
+    HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, p);
+    BeginPath(dc);
+    RoundRect(dc, x0, y0, x1, y1, r * 2, r * 2);
+    EndPath(dc);
+    StrokeAndFillPath(dc);
+    SelectObject(dc, ob);
+    SelectObject(dc, op);
+    if (fillc) DeleteObject(b);
+    if (linec) DeleteObject(p);
 }
 
 static void ls_hline(HDC dc, int x0, int x1, int y, unsigned c, int t)
@@ -277,11 +403,11 @@ static void ls_widen(const char* s, wchar_t* out, int n)
 
 void ls_draw_modern(HDC dc, int w, int h, const Progress& p, ULONGLONG t)
 {
+    /* La portada del launcher detras; la tarjeta y los textos van encima. */
+    ls_bg_draw(dc, w, h);
     if (w <= 0 || h <= 0) return;
     ls_fonts((float)w / 1280.0f < (float)h / 720.0f ? (float)w / 1280.0f : (float)h / 720.0f);
-    ls_bg_build(w, h);
-    if (s_ls_bgdc) BitBlt(dc, 0, 0, w, h, s_ls_bgdc, 0, 0, SRCCOPY);
-    else ls_rect(dc, 0, 0, w, h, 0x0D0F12);
+    /* El fondo ya lo pinta ls_bg_draw (la portada del exe, o negro si faltara): aqui no se repinta encima. */
 
     const float k = (float)w / 1280.0f < (float)h / 720.0f ? (float)w / 1280.0f : (float)h / 720.0f;
     const int ox = (w - (int)(1280.0f * k)) / 2, oy = (h - (int)(720.0f * k)) / 2;
@@ -294,18 +420,32 @@ void ls_draw_modern(HDC dc, int w, int h, const Progress& p, ULONGLONG t)
     /* monogram */
     {
         const int bx = ox + (int)(48 * k), by = oy + (int)(40 * k), bs = (int)(58 * k);
-        ls_rect(dc, bx, by, bx + bs, by + bs, 0x141A20);
-        ls_frame(dc, bx, by, bx + bs, by + bs, gold, (int)std::max(1.0f, 2.0f * k));
-        ls_text_c(dc, bx + bs / 2, by + (int)(bs * 0.18f), s_ls_m, gold_hi, L"Gc");
+        ls_round_block(dc, bx, by, bx + bs, by + bs, (int)std::max(3.0f, 4.0f * k), 0x141A20, gold,
+                       (int)std::max(1.0f, 2.0f * k));
+        ls_text_c(dc, bx + bs / 2, by + (bs - ls_text_h(dc, s_ls_m, L"Gc")) / 2, s_ls_m, red, L"Gc");
     }
 
-    /* the wordmark, in Cinzel, beside the monogram */
+    /* the wordmark beside the monogram: the launcher's own image (303), its two lines centred on the box */
     {
-        wchar_t a[8] = L"GOWA", b[8] = L"-cMc";
-        const int x = ox + (int)(120 * k), y = oy + (int)(44 * k);
-        ls_text(dc, x, y, s_ls_l, bone, a);
-        ls_text(dc, x + ls_text_w(dc, s_ls_l, a), y, s_ls_l, red, b);
-        ls_text(dc, x, y + (int)(36 * k), s_ls_s, muted, L"GOD OF WAR: ASCENSION   \x00B7   BCUS98232");
+        const int x = ox + (int)(120 * k);
+        const int hs = ls_text_h(dc, s_ls_s, L"G");
+        const int gap = (int)(6 * k), bs = (int)(58 * k);
+        ls_logo_load();
+        if (s_ls_logodc && s_ls_lw > 0 && s_ls_lh > 0) {
+            const int lh = (int)(32 * k);
+            const int lw = (int)((float)lh * (float)s_ls_lw / (float)s_ls_lh);
+            const int top = oy + (int)(40 * k) + (bs - (lh + gap + hs)) / 2;
+            BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+            AlphaBlend(dc, x, top, lw, lh, s_ls_logodc, 0, 0, s_ls_lw, s_ls_lh, bf);
+            ls_text(dc, x, top + lh + gap, s_ls_s, muted, L"GOD OF WAR: ASCENSION   \x00B7   BCUS98232");
+        } else {
+            wchar_t a[8] = L"GOWA", b[8] = L"-cMc";
+            const int hw = ls_text_h(dc, s_ls_l, L"GOWA");
+            const int top = oy + (int)(40 * k) + (bs - (hw + gap + hs)) / 2;
+            ls_text(dc, x, top, s_ls_l, bone, a);
+            ls_text(dc, x + ls_text_w(dc, s_ls_l, a), top, s_ls_l, red, b);
+            ls_text(dc, x, top + hw + gap, s_ls_s, muted, L"GOD OF WAR: ASCENSION   \x00B7   BCUS98232");
+        }
     }
 
     /* the phase */
@@ -315,61 +455,73 @@ void ls_draw_modern(HDC dc, int w, int h, const Progress& p, ULONGLONG t)
     unsigned title_c = gold_hi;
     wchar_t wname[128];
     ls_widen(p.name, wname, 128);
+    /* Los textos van por i18n (claves load.*), en el idioma del launcher: ingles la primera vez. */
     switch (p.phase) {
     case PH_START:
-        wcscpy(title, L"PREPARANDO");
-        wcscpy(hint, L"El juego arranca solo cuando esto termina.");
+        wcscpy(title, i18n_tr(p.pixel ? L"load.pixel_shaders" : L"load.getting_ready",
+                              p.pixel ? L"Pixel shaders" : L"Getting ready"));
+        wcscpy(hint, i18n_tr(L"load.hint_start", L"The game starts by itself when this finishes."));
         break;
     case PH_READ:
-        wcscpy(title, L"LEYENDO LOS ARCHIVOS DEL JUEGO");
+        wcscpy(title, i18n_tr(L"load.reading", L"Reading the game's files"));
         frac = p.n ? (double)(p.a ? p.a - 1 : 0) / p.n : 0.0;
-        if (wname[0]) swprintf(line, 192, L"Archivo %u de %u   \x00B7   %ls", p.a, p.n, wname);
-        else swprintf(line, 192, L"Archivo %u de %u", p.a, p.n);
-        wcscpy(hint, L"Se lee una vez por versi\x00F3n. El juego arranca solo.");
+        if (wname[0]) swprintf(line, 192, i18n_tr(L"load.archive", L"Archive %u of %u: %.40s"), p.a, p.n, wname);
+        else swprintf(line, 192, i18n_tr(L"load.archive_short", L"%u of %u"), p.a, p.n);
+        wcscpy(hint, i18n_tr(L"load.foot_once", L"Once for each version. The game starts by itself."));
         break;
     case PH_BUILD: {
-        wcscpy(title, L"COMPILANDO SHADERS");
+        wcscpy(title, i18n_tr(p.pixel ? L"load.building_pixel" : L"load.building",
+                              p.pixel ? L"Building pixel shaders" : L"Building shaders"));
         frac = p.total ? (double)p.done / p.total : 0.0;
-        if (p.total) swprintf(line, 192, L"%u de %u shaders", p.done, p.total);
-        else swprintf(line, 192, L"%u programas de v\x00E9rtice encontrados", p.found);
+        {
+            wchar_t noun[32];
+            wcscpy(noun, i18n_tr(p.pixel ? L"load.noun_programs" : L"load.noun_shaders",
+                                 p.pixel ? L"programs" : L"shaders"));
+            if (p.total) swprintf(line, 192, i18n_tr(L"load.progress", L"%u of %u %s"), p.done, p.total, noun);
+            else swprintf(line, 192, i18n_tr(L"load.found", L"%u %s programs found"), p.found,
+                          i18n_tr(p.pixel ? L"load.noun_fragment" : L"load.noun_vertex",
+                                  p.pixel ? L"fragment" : L"vertex"));
+        }
         const double ms = (double)(GetTickCount64() - p.t_build);
         if (p.done >= 50 && p.done < p.total && ms > 3000.0) {
             const double left_s = ms / p.done * (p.total - p.done) / 1000.0;
-            if (left_s < 60.0) wcscpy(right, L"Queda menos de un minuto");
-            else swprintf(right, 96, L"Quedan unos %d min", (int)(left_s / 60.0 + 0.999));
+            if (left_s < 60.0) wcscpy(right, i18n_tr(L"load.less_minute", L"Less than a minute left"));
+            else swprintf(right, 96, i18n_tr(L"load.about_min", L"About %d min left"), (int)(left_s / 60.0 + 0.999));
         }
-        wcscpy(hint, L"Se compila una vez por versi\x00F3n. El juego arranca solo.");
+        wcscpy(hint, i18n_tr(L"load.hint_build", L"Compiled once per version. The game starts by itself."));
         break;
     }
     case PH_DONE:
-        wcscpy(title, L"SHADERS LISTOS");
+        wcscpy(title, i18n_tr(L"load.ready", L"Shaders ready"));
         frac = 1.0;
-        wcscpy(line, blink ? L"Iniciando el juego..." : L"Iniciando el juego");
-        wcscpy(hint, L"Un momento: el juego abre su propia ventana.");
+        wcscpy(line, i18n_tr(L"load.starting", L"Starting the game%s"));
+        if (blink) wcscat(line, L"...");
+        wcscpy(hint, i18n_tr(L"load.hint_done", L"A moment: the game opens its own window."));
         break;
     case PH_ERROR:
-        wcscpy(title, L"NO SE PUDIERON COMPILAR LOS SHADERS");
+        wcscpy(title, i18n_tr(L"load.error", L"Shaders not built"));
         title_c = 0xFF6A4A;
         frac = p.total ? (double)p.done / p.total : 0.0;
         {
             wchar_t w[160];
-            ls_widen(p.why[0] ? p.why : "La compilaci\x00F3n se detuvo", w, 160);
-            swprintf(line, 192, L"%ls", w);
+            ls_widen(p.why[0] ? p.why : "", w, 160);
+            if (w[0]) swprintf(line, 192, L"%ls", w);
+            else wcscpy(line, i18n_tr(L"load.stopped", L"The build stopped"));
         }
-        wcscpy(hint, L"El juego arranca igualmente. El pr\x00F3ximo inicio lo reintenta.");
+        wcscpy(hint, i18n_tr(L"load.error_foot", L"The game starts all the same. The next start tries again."));
         break;
     }
-    if (!wcscmp(title, L"")) wcscpy(title, L"PREPARANDO");
+    if (!wcscmp(title, L"")) wcscpy(title, i18n_tr(L"load.getting_ready", L"Getting ready"));
     if (p.phase == PH_READ || p.phase == PH_BUILD || p.phase == PH_DONE)
         swprintf(pct, 24, L"%d%%", (int)(frac * 100.0 + 1e-9));
 
-    ls_text_c(dc, ox + (int)(640 * k), oy + (int)(740 * k), s_ls_l, title_c, title);
+    /* El titulo grande iba aqui a y=740, fuera del marco de 720: nunca se vio. Va solo dentro de la tarjeta. */
 
     /* the panel: title inside it, then the archive, the bar and the hints */
     const int px0 = ox + (int)(140 * k), px1 = ox + (int)(1140 * k);
     const int py0 = oy + (int)(452 * k), py1 = oy + (int)(656 * k);
-    ls_rect(dc, px0, py0, px1, py1, 0x141A20);
-    ls_frame(dc, px0, py0, px1, py1, gold, (int)std::max(1.0f, 2.0f * k));
+    ls_round_block(dc, px0, py0, px1, py1, (int)std::max(4.0f, 6.0f * k), 0x141A20, gold,
+                   (int)std::max(1.0f, 2.0f * k));
     ls_hline(dc, px0 + 2, px1 - 2, py0 + (int)(58 * k), 0x2A3038, (int)std::max(1.0f, 1.0f * k));
     ls_text(dc, px0 + (int)(20 * k), py0 + (int)(14 * k), s_ls_l, title_c, title);
     if (pct[0]) ls_text_r(dc, px1 - (int)(20 * k), py0 + (int)(16 * k), s_ls_m, gold_hi, pct);
@@ -380,11 +532,14 @@ void ls_draw_modern(HDC dc, int w, int h, const Progress& p, ULONGLONG t)
     {
         const int bx0 = px0 + (int)(20 * k), bx1 = px1 - (int)(20 * k);
         const int by0 = py0 + (int)(100 * k), by1 = py0 + (int)(126 * k);
-        ls_rect(dc, bx0, by0, bx1, by1, 0x0B0F13);
-        ls_frame(dc, bx0, by0, bx1, by1, 0x2E3842, (int)std::max(1.0f, 1.0f * k));
+        const int rad = (int)std::max(2.0f, 4.0f * k);
+        ls_round_block(dc, bx0, by0, bx1, by1, rad, 0x0B0F13, 0x2E3842, (int)std::max(1.0f, 1.0f * k));
         const int fill = (int)((bx1 - bx0 - 4) * frac + 0.5);
         if (fill > 0) {
             const int fy0 = by0 + 2, fy1 = by1 - 2;
+            /* la parte construida, recortada a las esquinas de la barra */
+            HRGN rgn = CreateRoundRectRgn(bx0 + 2, by0 + 2, bx0 + 3 + fill, by1 - 1, rad * 2, rad * 2);
+            if (rgn) SelectClipRgn(dc, rgn);
             /* crimson to amber along the built part */
             for (int x = 0; x < fill; x++) {
                 const float u = fill > 1 ? (float)x / (fill - 1) : 1.0f;
@@ -394,6 +549,7 @@ void ls_draw_modern(HDC dc, int w, int h, const Progress& p, ULONGLONG t)
                 ls_rect(dc, bx0 + 2 + x, fy0, bx0 + 3 + x, fy1, ((unsigned)r << 16) | ((unsigned)g << 8) | (unsigned)bb);
             }
             ls_rect(dc, bx0 + 2, fy0, bx0 + 2 + fill, fy0 + (int)std::max(1.0f, 1.0f * k), 0xB52326);
+            if (rgn) { SelectClipRgn(dc, NULL); DeleteObject(rgn); }
         }
     }
     /* hint and right column */

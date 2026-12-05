@@ -10,6 +10,19 @@ CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "gowa.manifest"
  * from memory by these numbers. */
 101 RCDATA "..\\third_party\\silkscreen\\Silkscreen-Regular.ttf"
 102 RCDATA "..\\third_party\\silkscreen\\Silkscreen-Bold.ttf"
+/* La musica del launcher, en AAC (LAME/AAC encoder del FFmpeg del proyecto, 112 kbps): se reproduce
+ * desde el exe al abrir el launcher y se apaga al empezar a jugar. */
+301 RCDATA "assets\\launcher-music.m4a"
+/* La portada fija del launcher: la misma en build2 y en el paquete; va incrustada, no depende de
+ * archivos sueltos. */
+302 RCDATA "assets\\launcher-bg.jpg"
+/* El wordmark del launcher ("G.O.W.A-cMc"): incrustado, igual en build2 y en el paquete. */
+303 RCDATA "assets\\launcher-logo.png"
+/* Los cuerpos de mando de la pagina CONTROLES, del launcher de la referencia (MIT: ver
+ * THIRD_PARTY_NOTICES.md). El dibujo elige uno u otro con la misma regla que los iconos del juego. */
+311 RCDATA "assets\\pads\\pad-xbox.png"
+312 RCDATA "assets\\pads\\pad-dualshock4.png"
+
 /* Cinzel (SIL Open Font License 1.1): the display serif of the new shell. */
 103 RCDATA "..\\third_party\\cinzel\\Cinzel-Regular.ttf"
 

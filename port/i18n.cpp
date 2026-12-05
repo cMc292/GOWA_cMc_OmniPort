@@ -92,6 +92,7 @@ void i18n_init(const char* selected)
         lang = automatic_language();
     }
     g_language = lang;
+    printf("[i18n] selected=%s -> %ls%c", choice ? choice : "(null)", lang.c_str(), 10);   /* diagnostico: que idioma usa esta ventana */
 
     const std::wstring dir = exe_dir() + L"\\locale\\";
     // English is the fallback for every missing key; the chosen file overrides it.
@@ -118,3 +119,18 @@ const wchar_t* i18n_language(void)
 {
     return g_language.c_str();
 }
+
+/* Para el backend de video (C): el aviso de cerrar con Esc y el pie del panel F1 usan el mismo idioma que el
+ * launcher. Sin i18n_init devuelve el texto ingles de respaldo. */
+extern "C" const wchar_t* gowa_i18n_tr(const wchar_t* key, const wchar_t* fallback)
+{
+    return i18n_tr(key, fallback);
+}
+
+/* Para el backend de video (C): inicializar el idioma cuando se arranca sin el launcher (--no-launcher). */
+extern "C" void gowa_i18n_init(const char* selected)
+{
+    i18n_init(selected);
+}
+
+

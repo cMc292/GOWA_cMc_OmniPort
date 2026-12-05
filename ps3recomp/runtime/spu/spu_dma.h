@@ -414,7 +414,19 @@ static inline int mfc_do_transfer(spu_context* spu, uint32_t lsa, uint64_t ea,
            * nothing useful and buries the real destinations in the histogram.
            * GETs from low EAs stay allowed: they only read garbage, and
            * LBP_SKIP_NULL_DMA already exists to test zeroing them instead. */
-          int malformed = (size == 0) || (size > 0x4000)
+          /* A zero-size transfer is not a malformed descriptor: it is "nothing to move" (the wwsjob sentinel element
+           * is exactly that). Moving nothing and carrying on is the right outcome; it used to fall into the rejection
+           * below, which a path could read as a failed command. Said once per site, counted for [pm-end]. */
+          if (size == 0) {
+              extern volatile uint32_t g_mfc_size0_count;
+              __atomic_add_fetch(&g_mfc_size0_count, 1u, __ATOMIC_RELAXED);
+              static int _z = 0;
+              if (PS3_LOG_FIRST(_z, 8))
+                  fprintf(stderr, "[mfc] size 0 from pc=0x%05X lsa=0x%X cmd=0x%02X img=%u%c",
+                          (uint32_t)spu->pc & SPU_LS_MASK, lsa, cmd, spu->image_id, 10);
+              return 0;
+          }
+          int malformed = (size > 0x4000)
                        || (size >= 16 && (size & 15))
                        || (((lsa ^ (uint32_t)ea) & 15) != 0)
                        || (mfc_is_put(cmd) && (uint32_t)ea < 0x10000u);

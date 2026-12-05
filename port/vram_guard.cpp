@@ -216,6 +216,8 @@ extern "C" { volatile LONG g_gowa_level_loading = 0; }
 
 static struct {
     int on, has_level, files, at_budget, low_frame;
+    uint32_t excess;                 /* passes that went over the limit in force at the time */
+    int limit_mb;                    /* the manager's budget in force: 16 MB, or 28 MB while the pool is under pressure */
     char name[40];
     ULONGLONG t0, last_file;
     PoolState before, low, after;
@@ -237,10 +239,12 @@ static void load_say(void)
     const PoolCounts d = counts_since(s_load.at0);
     counts_say(counts, sizeof counts, d);
     fprintf(stderr, "[vram] load of %s.WAD%s, %.1f s, %llu frames: the pool before it %s; at its lowest (frame %d) %s; "
-                    "after it %s; %s; at most %.1f MB moved in a frame, %d at its %.0f MB budget; textures old after %u "
+                    "after it %s; %s; peak_frame_mb %.1f, %u over the %d MB limit in force, %d at its %.0f MB budget; "
+                    "textures old after %u "
                     "frames; textures %.1f MB of their %.1f MB, the level's own %.1f MB\n", s_load.name, more,
             (GetTickCount64() - s_load.t0) / 1000.0, (unsigned long long)d.frames, part[0], s_load.low_frame, part[1],
-            part[2], counts, s_load.moved_max / 1048576.0, s_load.at_budget, vm_read32(BUDGET) / 1048576.0, s_old_age,
+            part[2], counts, s_load.moved_max / 1048576.0, s_load.excess, s_load.limit_mb, s_load.at_budget,
+            vm_read32(BUDGET) / 1048576.0, s_old_age,
             vm_read32(TEX_IN_USE) / 1048576.0, vm_read32(TEX_BUDGET) / 1048576.0, vm_read32(LEVEL_OWN) / 1048576.0);
     fflush(stderr);
 }
@@ -289,6 +293,17 @@ static void load_frame(void)
         if (s_load.on) {
             if (moved > s_load.moved_max) s_load.moved_max = moved;
             if (budget && moved >= budget) s_load.at_budget++;
+            /* 16 MB a frame normally; under pressure -- under a quarter of the pool free -- 28 MB, which absorbs the
+             * real peak seen in HECA100.WAD without holding up the load. The change of limit is said once. */
+            const uint32_t pool = vm_read32(POOL_SIZE), free_b = vm_read32(POOL_TOP);
+            const uint32_t want = (pool && (uint64_t)free_b * 4u < (uint64_t)pool) ? 28u : 16u;
+            if ((int)want != s_load.limit_mb) {
+                s_load.limit_mb = (int)want;
+                vm_write32(BUDGET, want * 1048576u);
+                fprintf(stderr, "[vram] the manager's budget is %u MB a frame%s\n", want,
+                        want > 16u ? " (the pool under a quarter free)" : " (pressure gone)");
+            }
+            if (moved > (uint32_t)s_load.limit_mb * 1048576u) s_load.excess++;
         }
     }
     stats_frame(GetTickCount64());
@@ -305,6 +320,8 @@ static void load_frame(void)
             s_load.low = s_load.before;
             s_load.low_left = s_load.walked_left = (int32_t)s_load.before.top;
             s_load.at0 = s_tot;
+            s_load.limit_mb = 16;
+            s_load.excess = 0;
         }
         if (level[0] && !s_load.has_level) {
             snprintf(s_load.name, sizeof s_load.name, "%s", level);
