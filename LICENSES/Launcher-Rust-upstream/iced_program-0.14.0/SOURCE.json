@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/iced-rs/iced",
+  "branch": "master",
+  "commit": "1778a675d3183f40c2e7cc2ab3234fe03cdba734",
+  "files": [
+    {
+      "path": "LICENSE",
+      "local": "LICENSE",
+      "url": "https://raw.githubusercontent.com/iced-rs/iced/1778a675d3183f40c2e7cc2ab3234fe03cdba734/LICENSE",
+      "sha256": "fc9086ba4eba4b77e4c603906362742bc3715ffa2c7810c6074fe7780d3a0398",
+      "bytes": 1073
+    }
+  ]
+}

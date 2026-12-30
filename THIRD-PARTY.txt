@@ -1,0 +1,83 @@
+THIRD-PARTY NOTICES — GOWA_cMc_OmniPort
+=============================================
+
+IN GOWA-cMc.exe (code and embedded resources)
+----------------------------------------------
+ps3recomp — toolkit de recompilacion estatica y runtime de PS3.
+  (c) 2026 Ned Heller / sp00nznet. MIT. Texto: LICENSES/ps3recomp.txt
+Ascension-R — codigo de base de la capa de juego (derivado y adaptado; version 0.4.1:
+  HDR, lote A, ambient occlusion, shadow/effects resolution).
+  (c) 2026 Ryan Bagas. MIT. Texto: LICENSES/Ascension-R.txt. Ver THIRD_PARTY_NOTICES.md.
+GoW-Ascension-Recomp — SPURS y ST_POOL/ST_FPC adaptados (cellSpurs.c, spu_workload.c,
+  spu_stask.inc); version 0.2.0.
+  (c) 2026 BilalReloaded. MIT. Texto: LICENSES/GoW-Ascension-Recomp-MIT.txt
+RPCS3 — tablas de claves de port/self_decrypt.cpp y estructura de port/edat.c.
+  GPL-2.0. Textos: LICENSES/RPCS3-GPL-2.0.txt, LICENSES/GPL-2.0.txt.
+SMAA — (c) 2013 Jorge Jimenez et al. MIT. Texto: LICENSES/SMAA.txt
+zlib — (c) 1995-2024 Jean-loup Gailly y Mark Adler. Texto: LICENSES/zlib.txt
+Zstandard — (c) Meta Platforms. BSD. Texto: LICENSES/Zstandard.txt
+Cinzel y Silkscreen — SIL Open Font License 1.1.
+  Textos: LICENSES/Cinzel-OFL.txt, LICENSES/Silkscreen-OFL.txt
+Source Sans 3 y JetBrains Mono — SIL Open Font License 1.1.
+  Textos: LICENSES/SourceSans3-OFL.txt, LICENSES/JetBrainsMono-OFL.txt
+AMD FSR 1 (ffx_a.h, ffx_fsr1.h) — (c) 2021 Advanced Micro Devices, Inc.
+  MIT. Texto: LICENSES/AMD-FSR1.txt
+AMD FidelityFX SDK (FSR 3/4, Frame Generation) — (c) Advanced Micro Devices, Inc.
+  Texto: LICENSES/AMD-FidelityFX-SDK.txt
+bcdec v0.985 — (c) 2022 Sergii "iOrange" Kudlai. MIT o Unlicense, a eleccion.
+  Texto: LICENSES/bcdec.txt
+stb_image v2.30, stb_image_write v1.16, stb_truetype v1.26 — (c) 2017 Sean Barrett.
+  MIT o dominio publico, a eleccion. Texto: LICENSES/stb.txt
+SpartanPort / gamepad-viewer / dualsense-tester — cuerpos de mando de port/assets/pads/:
+  xbox (c) 2021 Dracula Theme, MIT; dualshock4 (c) 2023 Xuezhou Dai, MIT.
+  Texto: LICENSES/MIT-pads.txt
+Input Prompts Pack V7, JulioCacko — iconos de botones derivados. CC0 1.0.
+  Texto: LICENSES/Input-Prompts-CC0.txt
+
+BESIDE GOWA-cMc.exe (distributed binaries)
+-------------------------------------------
+FFmpeg (avcodec-62, avutil-60; FFmpeg 8.1.3, build propio con scripts\gowa.py ffmpeg
+  desde el tarball oficial https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz)
+  — GNU LGPL version 2.1 o posterior. Texto: LICENSES/FFmpeg-LGPL-2.1.txt
+  Oferta de fuente: SOURCE_OFFER.txt. Configuracion y hashes: LICENSES/FFmpeg-build.txt.
+  Los dos DLL son dinamicos y reemplazables. Sin bibliotecas externas --enable-lib*.
+  Independent JPEG Group: "this software is based in part on the work of the Independent JPEG Group"
+  (libavcodec/jfdctfst.c, libavcodec/jfdctint_template.c y libavcodec/jrevdct.c, de libjpeg).
+AMD FidelityFX (FSR 1/3/4, Frame Generation) — (c) Advanced Micro Devices, Inc.
+  Textos: LICENSES/AMD-FSR1.txt, LICENSES/AMD-FidelityFX-SDK.txt
+Intel XeSS SDK (Super Resolution, Frame Generation y XeLL; cabeceras en ps3recomp/third_party/xess,
+libxess.dll, libxess_fg.dll y libxell.dll, sin modificar)
+  — (c) 2025 Intel Corporation. Textos: LICENSES/XeSS-SDK.txt,
+  LICENSES/XeSS-SDK-third-party-programs.txt
+SDL3 — (c) 1997-2026 Sam Lantinga. zlib. Texto: LICENSES/SDL3.txt
+DirectX Shader Compiler 1.8.2502.11 (dxcompiler.dll, dxil.dll) — NCSA (LLVM Release License).
+  Texto: LICENSES/LLVM-DXC.txt. dxil.dll: DXC (NCSA); firmado por Microsoft.
+Microsoft Visual C++ Runtime (msvcp140, vcruntime140, vcruntime140_1, concrt140)
+  — (c) Microsoft Corporation. Texto: LICENSES/Microsoft-Visual-C++-Runtime.txt
+Python (kit/python) — PSF License. Texto: LICENSES/Python.txt
+Python kit: pycryptodomex — su propio aviso, kit/python/CRYPTODOME-LICENSE.txt
+
+LAUNCHER ICED (GOWA-cMc-Launcher.exe)
+-------------------------------------
+GOWA-cMc-Launcher.exe (Rust, launcher-iced) — paquete propio gowa-launcher 0.0.0, MIT.
+  187 crates Rust de terceros en el grafo normal x86_64-pc-windows-msvc.
+  Lista completa (nombre, version, SPDX, licencia elegida, autores y textos verbatim):
+  LICENSES/Launcher-Rust-crates.txt (generado por scripts/gen_launcher_licenses.py).
+  186 de 187 con texto: 163 del registro local y 23 del repositorio upstream fijado a un commit
+  (LICENSES/Launcher-Rust-upstream/). SIN TEXTO: hexf-parse 0.2.1 (declara CC0-1.0; el upstream
+  solo ofrece un LICENSE ISC y la etiqueta 0.2.1 no trae archivo; no se sustituye por otro texto).
+  Criterio OR: MIT si existe, si no Apache-2.0. self_cell 1.3.0: Apache-2.0; r-efi 7.2.0: MIT.
+  No hay GPL/LGPL/MPL obligatorio. Textos genericos: LICENSES/BSD-2-Clause.txt,
+  BSD-3-Clause.txt, ISC.txt, Unicode-3.0.txt, BSL-1.0.txt, 0BSD.txt,
+  Apache-2.0-LLVM-exception.txt. Ver LICENSES/README.md y THIRD_PARTY_NOTICES.md.
+
+CONDICIONAL (no forma parte del exe ni se distribuye hoy)
+---------------------------------------------------------
+ATRAC decoder (ps3recomp/third_party/at3_standalone; FFmpeg) — GNU LGPL 2.1 o posterior.
+  Texto: LICENSES/FFmpeg-LGPL-2.1.txt y ps3recomp/third_party/at3_standalone/COPYING.LGPLv2.1.
+  Solo se avisa y se ofrece su fuente si se distribuye; el juego no importa cellAtrac.
+GPL-3.0.txt — texto oficial de la GPL v3 (referencia general; sin componente GPL v3 distribuido).
+GPL-2.0.txt — texto oficial de la GPL v2; acompana al aviso de RPCS3.
+
+No se distribuyen archivos del juego. God of War es marca de Sony Interactive
+Entertainment LLC / Santa Monica Studio; proyecto de aficionados, no afiliado a Sony.

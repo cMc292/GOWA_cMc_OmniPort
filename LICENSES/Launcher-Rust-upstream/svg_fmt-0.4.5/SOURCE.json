@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/nical/rust_debug",
+  "branch": "master",
+  "commit": "6878f274872334f5c5f644e08619ce52d24f85cd",
+  "files": [
+    {
+      "path": "LICENSE",
+      "local": "LICENSE",
+      "url": "https://raw.githubusercontent.com/nical/rust_debug/6878f274872334f5c5f644e08619ce52d24f85cd/LICENSE",
+      "sha256": "7e98bed7f100747aaae7d82ab94fbe6b76fd6b84b09a3aaa413bff8196d0fbb1",
+      "bytes": 1070
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+FFmpeg build shipped beside GOWA-cMc.exe
+=====================================
+
+FFmpeg 8.1.3, built unchanged from the official release tarball:
+  https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz
+  SHA-256 of that tarball: 7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3
+
+Command (from the repository, with the MSYS2 MinGW64 environment (bin directory) first on PATH):
+  python scripts\gowa.py ffmpeg
+
+Toolchain:
+  gcc (Rev7, Built by MSYS2 project) 16.2.0
+  NASM version 3.02 compiled on Jul 4 2026
+  GNU Make 4.4.1 (mingw32-make)
+
+Library versions:
+  libavcodec 62.28.103
+  libavutil  60.26.103
+
+License: GNU LGPL version 2.1 or later. avcodec_license() returns
+"LGPL version 2.1 or later". Text: LICENSES/FFmpeg-LGPL-2.1.txt (identical to
+FFmpeg's COPYING.LGPLv2.1). Source offer: SOURCE_OFFER.txt.
+
+The two DLLs shipped in build_hybrid\ffmpeg\bin:
+  618BA60D691DFEE20127C2E17CB41CDF32177F26E12A4AF61611D447971B7854  avcodec-62.dll  2441523 bytes
+  948016DEDB66EB5C593A9DB4794FA77555B238DC7D68F4286D4535981864172A  avutil-60.dll   1308300 bytes
+
+avcodec_configuration():
+--arch=x86_64 --target-os=mingw32 --prefix=/ffmpeg --cc=gcc --disable-everything --disable-autodetect --disable-programs --disable-doc --disable-debug --disable-network --disable-static --enable-shared --disable-avdevice --disable-avformat --disable-avfilter --disable-swresample --disable-swscale --enable-decoder=h264 --enable-decoder=mpeg2video --extra-ldflags=-static
+
+Only the H.264 and MPEG-2 video decoders are enabled. The build has no
+third-party --enable-lib* libraries; avcodec-62.dll imports only avutil-60.dll
+plus system DLLs (KERNEL32.dll, msvcrt.dll), and avutil-60.dll imports only
+system DLLs (bcrypt.dll, KERNEL32.dll, msvcrt.dll).
+
+The FFmpeg LICENSE.md credit for libjpeg's DCT files still applies:
+avcodec-62.dll contains ff_j_rev_dct, ff_j_rev_dct1, ff_j_rev_dct2,
+ff_j_rev_dct4, ff_jpeg_fdct_islow_8 and ff_jpeg_fdct_islow_10 (plus the
+source-file symbols jrevdct.c, jfdctfst.c and jfdctint.c), verified with
+nm -a and objdump -t.

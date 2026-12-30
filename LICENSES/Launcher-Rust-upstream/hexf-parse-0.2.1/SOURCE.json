@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/lifthrasiir/hexf",
+  "branch": "master",
+  "commit": "0e69bc4f63895feb51e9b738a8a2d4ec9398957b",
+  "files": [
+    {
+      "path": "LICENSE",
+      "local": "LICENSE",
+      "url": "https://raw.githubusercontent.com/lifthrasiir/hexf/0e69bc4f63895feb51e9b738a8a2d4ec9398957b/LICENSE",
+      "sha256": "3662a9adfe6feddb077f96dfad3cb30408540a2a3eae5a656b7ff4375e622be0",
+      "bytes": 607
+    }
+  ]
+}

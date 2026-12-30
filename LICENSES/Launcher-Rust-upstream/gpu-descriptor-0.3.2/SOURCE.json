@@ -1,0 +1,28 @@
+{
+  "repository": "https://github.com/zakarumych/gpu-descriptor",
+  "branch": "master",
+  "commit": "21e6b7526642ebf9abd48548434ba4599bf2190f",
+  "files": [
+    {
+      "path": "COPYING",
+      "local": "COPYING",
+      "url": "https://raw.githubusercontent.com/zakarumych/gpu-descriptor/21e6b7526642ebf9abd48548434ba4599bf2190f/COPYING",
+      "sha256": "f72143f7e9d9fb8bd336b139fa22f825a299591c29f2f7338c5566347b137613",
+      "bytes": 352
+    },
+    {
+      "path": "license/APACHE",
+      "local": "license/APACHE",
+      "url": "https://raw.githubusercontent.com/zakarumych/gpu-descriptor/21e6b7526642ebf9abd48548434ba4599bf2190f/license/APACHE",
+      "sha256": "6bec8c944a6d4251be50ac86bb4ca360bcce5aea472505dee2800e160bf1cdbf",
+      "bytes": 574
+    },
+    {
+      "path": "license/MIT",
+      "local": "license/MIT",
+      "url": "https://raw.githubusercontent.com/zakarumych/gpu-descriptor/21e6b7526642ebf9abd48548434ba4599bf2190f/license/MIT",
+      "sha256": "5226e27d5fbc683db56c52853cdb9d15b69abadb525a60f95c862c2dbd77cdc8",
+      "bytes": 1080
+    }
+  ]
+}

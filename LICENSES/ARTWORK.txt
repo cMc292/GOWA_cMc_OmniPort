@@ -1,0 +1,88 @@
+MATERIAL GRÁFICO Y MUSICAL DE GOWA_cMc_OmniPort
+===============================================
+
+Este aviso se aplica solo a los archivos indicados abajo. El código, las fuentes
+y los componentes de terceros tienen sus propias licencias.
+
+Las imágenes de los apartados 1 y 2 fueron creadas en 2026 para este proyecto:
+dibujadas mediante código (shaders, gráficos vectoriales SVG y scripts de
+Python) escrito por Claude, de Anthropic, a petición de cMc. No proceden de
+generadores de imágenes ni incluyen fotografías ni texturas de terceros.
+
+1. Fondos e iconos: CC0 1.0 Universal
+-------------------------------------
+  - port/assets/launcher-bg.jpg (fondo 1301x816)
+  - launcher-iced/assets/cMc OmniPort-fondo-sin-titulo-2560.jpg (fondo 2560)
+  - port/app.ico y launcher-iced/assets/app_icon.ico (icono)
+  - launcher-iced/assets/gowa-icon.png (icono 256x256, derivado del anterior)
+
+En la medida en que cMc tenga derechos sobre estos archivos, los dedica al
+dominio público mediante CC0 1.0 Universal. Cualquiera puede copiarlos,
+modificarlos y distribuirlos, también con fines comerciales, sin pedir permiso.
+
+Texto completo: CC0-1.0.txt
+https://creativecommons.org/publicdomain/zero/1.0/
+
+2. Título y logo: permiso limitado
+----------------------------------
+  - port/assets/launcher-logo.png
+  - launcher-iced/assets/cMc OmniPort-titulo-con-sombra.png
+  - launcher-iced/assets/GOWA cMc-logo-con-sombra.png
+
+Se aplica el permiso limitado del apartado 5.
+
+3. Música: permiso limitado
+---------------------------
+  - port/assets/launcher-music.mp3: pista del launcher
+  - port/assets/precompile-music.mp3: pista de la ventana de compilación de shaders
+
+Son composiciones de cMc, creadas con FL Studio usando únicamente contenido
+incluido en FL Studio. Se aplica el permiso limitado del apartado 5.
+Los sonidos y muestras de FL Studio siguen sujetos a la licencia de Image-Line;
+este aviso no concede derechos sobre ellos fuera de estas composiciones.
+
+4. Fotografía: permiso limitado
+-------------------------------
+  (sin elementos en esta versión)
+
+Se aplica el permiso limitado del apartado 5.
+
+5. Permiso limitado
+-------------------
+En la medida en que cMc tenga derechos sobre los archivos de los apartados 2, 3 y 4:
+
+  a) Se permite copiarlos y redistribuirlos sin modificar como parte de
+     GOWA_cMc_OmniPort, incluidas sus copias y bifurcaciones (forks).
+  b) Se permite cambiar su tamaño o formato, incluida la decodificación de las
+     pistas para reproducirlas, cuando sea técnicamente necesario para ese uso.
+  c) Cualquier otro uso requiere permiso previo de cMc.
+
+6. Sin garantía
+---------------
+Los archivos se ofrecen "tal cual", sin garantías de ningún tipo. Este aviso no
+concede derechos sobre nombres, marcas ni sobre la imagen personal del autor.
+
+7. Tipografía de las imágenes
+-----------------------------
+El título y los logos usan la fuente Cinzel (SIL Open Font License 1.1). Su
+licencia se distribuye en un archivo aparte.
+
+8. Marcas
+---------
+"God of War" y "PlayStation" son marcas de sus respectivos titulares. "FL Studio"
+es marca de Image-Line. Este proyecto no está afiliado a Sony Interactive
+Entertainment ni cuenta con su patrocinio o aprobación.
+
+9. Vídeo del fondo animado: CC0 1.0 Universal
+---------------------------------------------
+  - assets/video/launcher-background.mp4
+
+Este vídeo fue generado por cMc en 2026 para este proyecto, a partir de código
+escrito con Claude, de Anthropic.
+
+En la medida en que cMc tenga derechos sobre estos archivos, los dedica al
+dominio público mediante CC0 1.0 Universal. Cualquiera puede copiarlos,
+modificarlos y distribuirlos, también con fines comerciales, sin pedir permiso.
+
+Texto completo: CC0-1.0.txt
+https://creativecommons.org/publicdomain/zero/1.0/

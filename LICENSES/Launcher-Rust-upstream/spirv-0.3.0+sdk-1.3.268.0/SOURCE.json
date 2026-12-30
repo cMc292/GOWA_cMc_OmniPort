@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/gfx-rs/rspirv",
+  "branch": "master",
+  "commit": "7e6f38e1cf4b787a4d38409272c8c9f30541f0fd",
+  "files": [
+    {
+      "path": "LICENSE",
+      "local": "LICENSE",
+      "url": "https://raw.githubusercontent.com/gfx-rs/rspirv/7e6f38e1cf4b787a4d38409272c8c9f30541f0fd/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    }
+  ]
+}

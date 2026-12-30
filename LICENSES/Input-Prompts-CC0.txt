@@ -1,0 +1,10 @@
+﻿FREE Input Prompts Pack V7 — button icons
+
+Author: JulioCacko
+Official page: https://juliocacko.itch.io/free-input-prompts
+License: CC0 1.0 Universal (public domain dedication)
+License text: https://creativecommons.org/publicdomain/zero/1.0/
+
+The icons in port/icons/ (the Xbox set: xbox_a.png, xbox_b.png, xbox_x.png, xbox_y.png and
+the View bar xbox_view.png) are derived from the pack's Xbox set (T_X_A_Color.png,
+T_X_B_Color.png, T_X_X_Color.png, T_X_Y_Color.png) and from the shape of its T_X_Share glyph.

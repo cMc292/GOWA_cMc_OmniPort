@@ -1,95 +1,78 @@
-# Créditos — GOWA_cMc_OmniPort
+# Créditos
 
-**God of War: Ascension [BCUS98232] — port nativo a Windows x64 por recompilación estática.**
-Adaptación a la versión de **disco US `BCUS98232` v1.12** por **cMc-OmniPort (cMc292)**.
+**GOWA_cMc_OmniPort** es un port de aficionados de *God of War: Ascension*
+(PS3, BCUS98232) para Windows x64.
 
-Versión: **v0.1.0-alpha.10** · Base: **Ascension-R v0.1.0-alpha.10** (`62a7122`) · Rama del port: `bcus` (`62dfaa1`)
+Los textos completos de las licencias están en `LICENSES/` (índice en `LICENSES/README.md`),
+`THIRD_PARTY_NOTICES.md`, `THIRD-PARTY.txt` y `LICENSE`; el código del proyecto está bajo MIT
+(`LICENSE`). Esta lista recoge los componentes que se distribuyen en el paquete.
 
----
+## Motor y port original
 
-## 1. Port original (motor de recompilación estática)
+- **Ascension-R** — port nativo de referencia, motor y launcher original (MIT, © 2026 Ryan Bagas):
+  <https://github.com/rigaz29/Ascension-R>
+- **ps3recomp** — toolkit de recompilación estática y runtime de PS3 (MIT, © 2026 Ned Heller /
+  sp00nznet): <https://github.com/sp00nznet/ps3recomp>
+- **GoW-Ascension-Recomp** — SPURS y ST_POOL/ST_FPC adaptados (MIT, © 2026 BilalReloaded, v0.2.0):
+  <https://github.com/bc160201983/GoW-Ascension-Recomp>
+- **SpartanPort** — cuerpos de mando de la interfaz: <https://github.com/FelipePrado0/SpartanPort>
+- **gamepad-viewer** (© 2021 Dracula Theme) y **dualsense-tester** (© 2023 Xuezhou Dai) — dibujos de
+  mando (MIT); **FREE Input Prompts Pack V7** de JulioCacko — iconos de botones (CC0 1.0).
 
-| Proyecto | Autoría | Licencia |
-|---|---|---|
-| **Ascension-R** — port nativo de *God of War: Ascension* (PS3, NPUA80918 1.12) por recompilación estática | **Ryan Bagas** (GitHub [`rigaz29`](https://github.com/rigaz29/Ascension-R)) | MIT — «Copyright (c) 2026 Ryan Bagas» |
-| **ps3recomp** — toolkit y runtime: lifters PPU/SPU, HLE del sistema, RSX → Direct3D 12 | **Ned Heller** ([`sp00nznet`](https://github.com/sp00nznet/ps3recomp)) y colaboradores | MIT |
-| **`rigaz29/ps3recomp`, rama `gowa`** — fork del runtime que usa este port | Ryan Bagas | MIT |
+## Port BCUS98232
 
-El crédito del motor y del port original es de **Ryan Bagas (Ascension-R)** y de **Ned Heller / sp00nznet y
-colaboradores (ps3recomp)**.
+- **cMc-OmniPort** — adaptación a BCUS98232, launcher cMc, empaquetado portable y traducciones.
+- Repositorio: <https://github.com/cMc292/GOWA_cMc_OmniPort>
 
-## 2. Port a BCUS98232 (este paquete)
+## Launcher y bibliotecas del paquete
 
-**cMc-OmniPort (cMc292)** — adaptación del port a la versión de **disco US `BCUS98232` v1.12** y empaquetado
-portable para Windows.
+- **GOWA-cMc-Launcher.exe** — launcher Iced en Rust: el paquete propio `gowa-launcher 0.0.0` (MIT)
+  y, con **Iced** (iced_wgpu, iced_winit, etc.), 187 crates de terceros (grafo normal de Windows
+  x64), bajo licencias permisivas MIT/Apache-2.0/BSD/ISC/Unicode-3.0/BSL-1.0/0BSD/Zlib. Lista y
+  textos completos en `LICENSES/Launcher-Rust-crates.txt` y `LICENSES/Launcher-Rust-upstream/`.
+  Un crate, `hexf-parse 0.2.1`, queda documentado con sus dos fuentes: su `Cargo.toml` declara
+  `CC0-1.0`; el repositorio upstream incluye un `LICENSE` tipo ISC; se incluyen ambas fuentes
+  (`LICENSES/CC0-1.0.txt` y el texto ISC en `LICENSES/Launcher-Rust-crates.txt`), sin elegir cuál
+  aplica.
+- **Intel XeSS SDK 3.0.2** — superresolución XeSS: se distribuye solo `libxess.dll` (© 2025 Intel
+  Corporation), bajo Intel Simplified Software License (octubre 2022) y sus third-party programs;
+  `libxess_fg.dll` y `libxell.dll` no se distribuyen (Frame Generation en desarrollo).
+  Textos: `LICENSES/XeSS-SDK.txt`, `LICENSES/XeSS-SDK-third-party-programs.txt`.
+- **AMD FidelityFX SDK 2.4.0** — FSR 3/4 y Frame Generation: `amd_fidelityfx_*.dll`; licencia del
+  SDK (MIT) en `LICENSES/AMD-FidelityFX-SDK.txt`; **AMD FSR 1** (MIT) en `LICENSES/AMD-FSR1.txt`.
+- **FFmpeg 8.1.3** — decodificación de vídeo: `avcodec-62.dll`, `avutil-60.dll`, bajo GNU LGPL 2.1
+  o posterior (`LICENSES/FFmpeg-LGPL-2.1.txt`); incluye partes de libjpeg del Independent JPEG Group.
+  Configuración y hashes: `LICENSES/FFmpeg-build.txt`. <https://ffmpeg.org>
+- **SDL3 3.4.20** — mandos y entrada: `SDL3.dll`, licencia zlib (`LICENSES/SDL3.txt`).
+- **DirectX Shader Compiler (DXC) 1.8.2502.11** — compilación de shaders: `dxcompiler.dll` y
+  `dxil.dll`, University of Illinois/NCSA Open Source License (LLVM Release License;
+  `LICENSES/LLVM-DXC.txt`). <https://github.com/microsoft/DirectXShaderCompiler>
+- **zlib 1.3.1** — compresión (`LICENSES/zlib.txt`).
+- **Zstandard 1.5.7** — caché de shaders (BSD; `LICENSES/Zstandard.txt`).
+- **SMAA** — antialiasing (MIT; `LICENSES/SMAA.txt`).
+- **bcdec** — lectura de texturas DDS (MIT / dominio público; `LICENSES/bcdec.txt`).
+- **stb** (stb_image, stb_image_write, stb_truetype; Sean Barrett) — imágenes y fuentes
+  (MIT / dominio público; `LICENSES/stb.txt`).
+- **Cinzel** — tipografía del launcher (SIL OFL 1.1; `LICENSES/Cinzel-OFL.txt`).
+- **Silkscreen** — tipografía de títulos del launcher (SIL OFL 1.1; `LICENSES/Silkscreen-OFL.txt`).
+- **Source Sans 3** — tipografía del launcher (SIL OFL 1.1; `LICENSES/SourceSans3-OFL.txt`).
+- **JetBrains Mono** — tipografía del launcher (SIL OFL 1.1; `LICENSES/JetBrainsMono-OFL.txt`).
+- **Microsoft Visual C++ Runtime** — `msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`,
+  `concrt140.dll` (`LICENSES/Microsoft-Visual-C++-Runtime.txt`).
+- **Python 3.12 embebido** — `kit/python`, incluidas sus DLL y sus `.pyd` de la biblioteca estándar
+  (PSF License; `LICENSES/Python.txt`).
+- **PyCryptodome (`Cryptodome`)** — cifrado del kit: paquete y 42 `.pyd`, dominio público / BSD
+  2-Clause (`LICENSES/Cryptodome.txt`, copia del `CRYPTODOME-LICENSE.txt` del kit).
+- **OpenSSL 3.0.16** — `libcrypto-3.dll`, `libssl-3.dll` en el Python del kit (Apache License 2.0;
+  `LICENSES/OpenSSL.txt`).
+- **SQLite** — `sqlite3.dll` en el Python del kit (dominio público; ver `LICENSES/README.md`).
+- **libffi** — `libffi-8.dll` en el Python del kit (licencia de Python).
+- **RPCS3** — tablas de claves de descifrado SELF (GPL-2.0; `LICENSES/RPCS3-GPL-2.0.txt` y
+  `LICENSES/GPL-2.0.txt`; origen y alcance en `THIRD_PARTY_NOTICES.md`, «Material criptográfico»).
+  No se distribuye binario de RPCS3.
+- **RecompLauncher** — manifiesto de integración: <https://recomplauncher.com>
 
-Trabajo realizado:
+## Agradecimientos
 
-- Verificación por SHA-256 de que el `GOWA.elf` de `BCUS98232` 1.12 es **el mismo ejecutable** que el de
-  `NPUA80918` 1.12 (`4bf75c89…183462b5`): permite reutilizar el lift del port original sin volver a levantar el juego.
-- Ruta de descifrado del SELF **NPDRM de parche** mediante el **KLIC del parche 1.12**, inyectado por *stdin* en
-  `rpcs3.exe --decrypt` (RPCS3 no lo descifra sin licencia).
-- Vista fusionada **disco + parches 1.04–1.12** (36,8 GB sin duplicar archivos, con hardlinks).
-- Adaptación del pipeline de Ascension-R: título por entorno en `gowa.py`, `game_files.inc` regenerado desde la copia
-  de disco, compilación desde una unión sin corchetes (`[BCUS98232]` rompe el `file(GLOB)` de CMake).
-- Identidad `BCUS98232` en `port/game_find.cpp` y `port/launcher.cpp`; título de ventana con los créditos.
-- Integración de **FFmpeg** (cinemáticas y audio comprimido) y arranque verificado: entry OPD `0x8283F8`,
-  `libavcodec 62.28.103`, `cellVdec` decodificando, WASAPI 48 kHz, 41 000–88 000 draws por sesión.
-- **Interfaz nueva del launcher** (estilo *SpartanPort*, paleta de *Ascension*, textos en español): 10 páginas
-  (HOME, GRÁFICOS, PANTALLA, CONTROLES, PARCHES, CHEATS, SISTEMA, AVANZADO, LOG, TROFEOS), navegación inferior,
-  panel de ajustes con widgets reales, fuente **Cinzel** (OFL) incrustada, **visor de log** y **galería de trofeos**
-  con nombres y descripciones del `TROPHY.TRP` en el idioma del juego y progreso leído del `TROPUSR.DAT`.
-  La interfaz clásica sigue disponible con `[launcher] ui = classic`.
-- **Pantalla de precompilación** (lectura de archivos y compilación de shaders) redibujada con el estilo del launcher
-  nuevo (F7): a resolución de ventana, arte opcional, Cinzel y textos en español. Y corrección de la navegación:
-  **LOG** y **TROFEOS** ya se abren con el ratón, y volver a pulsar la pestaña activa pliega el panel a HOME.
-- **Integración de Ascension-R v0.1.0-alpha.9 y v0.1.0-alpha.10**: arreglo del corte de mips en el streaming de
-  texturas del juego (texturas rotas y caídas), revalidación de la copia de texturas en la GPU, relectura completa
-  con **F9** y línea `[tex]`, arreglo del parón tras los logos mientras se compila el *vertex pass*, shaders propios
-  con DXC en Linux y build del código del juego más rápido.
-- Corrección de las ventanas del launcher y del juego cuando se lanzan con la consola oculta.
-- **Lanzadores nativos `.exe`** (sin consola al jugar, icono y créditos embebidos) que calculan sus rutas desde su
-  propia carpeta.
-- **Empaquetado portable e independiente**: FFmpeg, MinGit y Python 3.12 embebidos, y **modo de actualización**
-  (`Update-BCUS` / `Promote-BCUS` / `Rollback-BCUS`) dentro del paquete.
-- Renombrado del producto: **`GOWA-cMc.exe`**, ajustes en **`build/gowa-cmc.ini`**, marca **GOWA-CMC** en el launcher.
-
-Estos créditos aparecen también en el **título de la ventana** del juego y del launcher:
-
-```
-GOW Ascension [BCUS98232] - port: cMc-OmniPort
-```
-
-## 3. Herramientas y bibliotecas de terceros
-
-| Componente | Uso | Licencia |
-|---|---|---|
-| **FFmpeg** (build shared `win64-lgpl-shared` de [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds), n8.1) | decodificación de vídeo y audio | LGPL 2.1+ (DLLs compartidas + `LICENSE.txt`) |
-| **RPCS3** | herramienta externa para descifrar el `GOWA.SELF`; **no** forma parte del ejecutable | GPL-2.0 |
-| **MinGit** (Git for Windows, portable) | git del modo de actualización | GPL-2.0 (con sus licencias incluidas) |
-| **Python 3.12** embebido + **capstone** | scripts del modo de actualización | PSF / BSD |
-| **DirectX Shader Compiler (DXC)**, Windows SDK | compilación de shaders | UIUC/NCSA y términos del SDK |
-| **zlib**, **Zstandard**, **SMAA**, **AMD FSR 1/3.1**, **Cinzel** (OFL), **Silkscreen** (OFL) | componentes del árbol de Ascension-R | ver `THIRD_PARTY_NOTICES.md` |
-
-## 4. Reconocimientos
-
-- **MaChInEgUn3** — [God-of-War-Ascension-Recompiled](https://github.com/MaChInEgUn3/God-of-War-Ascension-Recompiled)
-  y **arnaldolima1** — [gow-ascension-pc](https://github.com/arnaldolima1/gow-ascension-pc): proyectos hermanos
-  sobre ps3recomp que fueron referencia.
-- Comunidad de **RPCS3**: sus utilidades de descifrado y sus notas sobre el formato SELF/PKG hicieron posible el paso
-  del KLIC.
-
-## 5. Aviso legal
-
-- Este paquete **no contiene ni distribuye archivos del juego**. El ejecutable contiene código traducido del juego y
-  es una **obra derivada**: se ofrece para uso de quien posee una copia legítima y **no** queda cubierto por la
-  licencia MIT del código propio.
-- *God of War* es una marca de **Sony Interactive Entertainment LLC / Santa Monica Studio**. Este proyecto no está
-  afiliado ni respaldado por ellos.
-- Se mantienen los avisos de copyright de los proyectos de origen (MIT de Ascension-R y ps3recomp, LGPL de FFmpeg y
-  las licencias del resto de componentes).
-
-## 6. Cómo citar esta versión
-
-> «God of War: Ascension [BCUS98232] (PC Static Recompilation)». Port a `BCUS98232` por **cMc-OmniPort (cMc292)**,
-> sobre **Ascension-R** de **Ryan Bagas** y **ps3recomp** de **Ned Heller (sp00nznet)** y colaboradores.
+A la comunidad de ps3recomp y Ascension-R por el trabajo de ingeniería que
+hace posible este port, y a los jugadores que prueban y reportan problemas.

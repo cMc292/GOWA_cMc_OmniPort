@@ -1,0 +1,24 @@
+Written offer of source (GNU LGPL, FFmpeg)
+==========================================
+
+GOWA_cMc_OmniPort ships two FFmpeg shared libraries, avcodec-62.dll and avutil-60.dll,
+under the GNU Lesser General Public License, version 2.1 or later. They are built from the
+unmodified official FFmpeg 8.1.3 source tarball:
+
+  https://ffmpeg.org/releases/ffmpeg-8.1.3.tar.xz
+  SHA-256: 7138d28c96d9d3e3af4ee3d8cad72741f8ffb40da90c1112235dea3ecd3178a3
+
+That tarball is the source offered here and is the same file that will be attached to the
+release. The exact build procedure, toolchain, configure options, versions and DLL
+hashes are in LICENSES/FFmpeg-build.txt. In short, with the MSYS2 MinGW64 environment (bin directory) first on
+PATH, from the repository run:
+
+  python scripts\gowa.py ffmpeg
+
+The build makes no source modifications. The DLLs are dynamic and the user may replace
+them: they sit next to GOWA-cMc.exe and are loaded at run time by name.
+
+Written offer: the author of this package will provide the corresponding source code
+of the FFmpeg binaries shipped here on request, for at least three years from the date
+of distribution, at no charge beyond the cost of physical media and delivery.
+Contact: https://github.com/cMc292/GOWA_cMc_OmniPort/issues

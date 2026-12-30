@@ -1,0 +1,24 @@
+# RPCS3 — SELF decryption key tables
+
+The port decrypts the game's own files (`EBOOT.BIN`, `GOWA.SELF`, NPDRM) with its own
+implementation in `port/self_decrypt.cpp` and `port/aes_xt.h` (AES-128/256 and SHA-256
+in this port's code).
+
+The **key tables** that implementation uses come from RPCS3:
+
+- `NP_KLIC_KEY`, `NP_KLIC_FREE` and the NPDRM key of revision 0x1C (`erk`/`riv`)
+  are taken from RPCS3's `rpcs3/Crypto/key_vault.h` and `key_vault.cpp`.
+
+RPCS3 is licensed under the GNU General Public License v2.0 (GPL-2.0):
+<https://github.com/RPCS3/rpcs3> · <https://www.gnu.org/licenses/old-licenses/gpl-2.0.html>
+
+The RPCS3 source used for the tables is available at the URL above. No RPCS3 binary or
+executable is bundled with this port; the decryption code here is this port's own.
+
+## GPL-2.0 notice
+
+This program includes material from RPCS3, Copyright (c) RPCS3 contributors, licensed
+under the GNU General Public License version 2. This program is distributed in the hope
+that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License
+for more details.

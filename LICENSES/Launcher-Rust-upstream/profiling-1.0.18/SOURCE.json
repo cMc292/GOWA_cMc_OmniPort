@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/aclysma/profiling",
+  "branch": "master",
+  "commit": "da44bd1c5497c665c0f00e5d70594fc14d390b4b",
+  "files": [
+    {
+      "path": "LICENSE-APACHE",
+      "local": "LICENSE-APACHE",
+      "url": "https://raw.githubusercontent.com/aclysma/profiling/da44bd1c5497c665c0f00e5d70594fc14d390b4b/LICENSE-APACHE",
+      "sha256": "10d30a673cd5e9349bdc02aeb48f14b3386d27d0da32df8f0a555d4aa16aa551",
+      "bytes": 10818
+    },
+    {
+      "path": "LICENSE-MIT",
+      "local": "LICENSE-MIT",
+      "url": "https://raw.githubusercontent.com/aclysma/profiling/da44bd1c5497c665c0f00e5d70594fc14d390b4b/LICENSE-MIT",
+      "sha256": "c8167fdeeed46d3f244d3f85c5bf998ce889343691c32be2c61a8bc4b5c08333",
+      "bytes": 1093
+    }
+  ]
+}

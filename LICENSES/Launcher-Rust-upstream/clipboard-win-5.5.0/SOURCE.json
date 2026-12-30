@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/DoumanAsh/clipboard-win",
+  "branch": "master",
+  "commit": "f5c82a7986ab40b61fc11969cdc10a243e73c175",
+  "files": [
+    {
+      "path": "LICENSE",
+      "local": "LICENSE",
+      "url": "https://raw.githubusercontent.com/DoumanAsh/clipboard-win/f5c82a7986ab40b61fc11969cdc10a243e73c175/LICENSE",
+      "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+      "bytes": 1338
+    }
+  ]
+}
