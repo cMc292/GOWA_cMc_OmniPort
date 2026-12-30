@@ -149,7 +149,7 @@ and the LGPL 2.1 text belong beside the package only if this component is ever d
 ## Code taken from other ports
 
 Whenever code is copied from another repository, add it here with its source,
-commit and license before committing it. See [CONTRIBUTING.md](CONTRIBUTING.md)
+commit and license before committing it. See CONTRIBUTING.md
 for which sources may be copied and which may only be read.
 
 ### Ascension-R (MIT, © 2026 Ryan Bagas; version 0.4.1)

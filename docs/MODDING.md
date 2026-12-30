@@ -84,7 +84,7 @@ change; the Mods tab says what the last start made of each mod.
 - **A WAD, a `.TS` or a `.AS` file that the game's updates change** goes in as a `.PATCH` of one step: the game puts
   the newest `.PATCH` of a file over the base, so this one gives the mod's file as it is. A whole file in the update
   would not do: the game would put the older update's `.PATCH` over it, and the EU disc hangs at its load then
-  ([note](notes/2026-11-18-mods-archive-and-text.md)).
+  (note).
 - **Any other file** goes in whole, as the game's own updates bring its DCB files. A file the archives do not have is
   added.
 - **A `.PATCH` of the mod's own** goes in as it is.
